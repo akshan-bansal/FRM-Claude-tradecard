@@ -8,6 +8,8 @@ The service that runs on the GenMachine Ren 13-i4 and backs the Port.os apps. It
   alert levels with hysteresis
 - **the decision logic**: `POST /v1/logic/<name>`, the 11 functions the apps use, so the test suite
   can check them over HTTP
+- **two trained classifiers**: `triage_alert` (URGENT / WARNING / INFO) and `classify_intent`, trained
+  across ten sectors in [../training](../training/README.md) and shipped as JSON in `portos_agent/models/`
 
 It uses only the Python standard library (3.9+), so it installs on the device with nothing else.
 

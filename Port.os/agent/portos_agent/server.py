@@ -119,6 +119,8 @@ class Agent:
             "appstore_op": control.appstore_op,
             "validate_config": control.validate_config,
             "sanitize_command": control.sanitize_command,
+            "triage_alert": lambda text: self._classify("alert_triage", text),
+            "classify_intent": lambda text: self._classify("intent", text),
         }
 
     # ── dispatch ─────────────────────────────────────────────────────────────
@@ -171,6 +173,17 @@ class Agent:
         if not isinstance(data, dict):
             raise ApiError(400, "the body must be a JSON object")
         return data
+
+    @staticmethod
+    def _classify(model_name: str, text) -> dict:
+        from portos_agent import models
+
+        if not isinstance(text, str) or not text.strip():
+            raise ApiError(400, "'text' must be a non-empty string")
+        clf = models.get(model_name)
+        if clf is None:
+            raise ApiError(503, f"the {model_name} model is not trained; run training/classifiers/train.py")
+        return clf.predict(text)
 
     def _failover_params(self) -> dict:
         c = self.state.config

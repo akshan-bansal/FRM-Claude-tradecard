@@ -1,0 +1,5 @@
+# GPU machine only (CUDA). Install torch for your CUDA version first: https://pytorch.org/get-started/
+torch
+transformers
+peft
+accelerate

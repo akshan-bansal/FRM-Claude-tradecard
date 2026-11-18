@@ -189,6 +189,26 @@ def test_logic_endpoints(api):
     assert api("POST", "/v1/logic/route_intent", {"text": "x"}, scope=None)[0] == 401
 
 
+def test_trained_classifiers(api):
+    status, body = api("POST", "/v1/logic/triage_alert", {"text": "Chlorine gas leak detected at Lift Station 6."},
+                       scope="viewer")
+    assert status == 200 and body["label"] == "URGENT"
+    assert api("POST", "/v1/logic/triage_alert", {"text": "CIP cycle completed on Filler Line 3."},
+               scope="viewer")[1]["label"] == "INFO"
+    assert api("POST", "/v1/logic/classify_intent", {"text": "what is the H2S concentration on separator V-101"},
+               scope="viewer")[1]["label"] == "sensor.read"
+    assert api("POST", "/v1/logic/triage_alert", {"text": ""}, scope="viewer")[0] == 400
+
+
+def test_intent_rules_first_then_model(api):
+    rules = api("POST", "/v1/logic/route_intent", {"text": "pause line two"}, scope="viewer")[1]
+    assert rules["intent"] == "process.pause" and rules["source"] == "rules"
+    model = api("POST", "/v1/logic/route_intent", {"text": "put Retort 4 on hold"}, scope="viewer")[1]
+    assert model["intent"] == "process.pause" and model["source"] == "model"
+    chatter = api("POST", "/v1/logic/route_intent", {"text": "lunch is at twelve"}, scope="viewer")[1]
+    assert chatter["intent"] == "unknown"
+
+
 def test_bad_bodies(api):
     assert api("POST", "/v1/alerts/ack", {"alert_id": 7}, scope="operator")[0] == 400
     assert api("POST", "/v1/process/command", {"command": "launch"}, scope="operator")[0] == 400

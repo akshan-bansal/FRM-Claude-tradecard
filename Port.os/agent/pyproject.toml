@@ -18,6 +18,9 @@ portos-agent = "portos_agent.__main__:main"
 [tool.setuptools.packages.find]
 include = ["portos_agent*"]
 
+[tool.setuptools.package-data]
+portos_agent = ["models/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

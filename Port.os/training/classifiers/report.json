@@ -1,0 +1,47 @@
+{
+  "alert_triage": {
+    "rows": 9000,
+    "held_out_sector": {
+      "automotive": 0.9833,
+      "energy": 0.9544,
+      "facilities": 0.9756,
+      "food_bev": 0.9722,
+      "logistics": 0.9656,
+      "manufacturing": 0.9833,
+      "mining": 0.9411,
+      "oil_gas": 0.98,
+      "pharma": 0.9567,
+      "water": 0.9767
+    },
+    "in_domain": 0.9993,
+    "external": {
+      "suite classification": 0.8767,
+      "suite typos": 0.8627,
+      "suite multilingual": 0.8485,
+      "suite overlong": 0.8081
+    },
+    "exported_agreement": 1.0,
+    "inference_ms_dev_pc": 0.726
+  },
+  "intent": {
+    "rows": 8400,
+    "held_out_sector": {
+      "automotive": 1.0,
+      "energy": 1.0,
+      "facilities": 1.0,
+      "food_bev": 0.9964,
+      "logistics": 0.9976,
+      "manufacturing": 0.9988,
+      "mining": 0.9988,
+      "oil_gas": 0.9976,
+      "pharma": 1.0,
+      "water": 1.0
+    },
+    "in_domain": 0.9976,
+    "external": {
+      "suite voice commands": 0.9
+    },
+    "exported_agreement": 1.0,
+    "inference_ms_dev_pc": 0.647
+  }
+}

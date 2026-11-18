@@ -36,10 +36,23 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
-def route_intent(text: str) -> dict:
+def _reply(intent: str) -> str:
+    app = intent.split(":", 1)[-1].replace("_", " ")
+    return REPLIES.get(intent, f"Opening {app}.")
+
+
+def route_intent(text: str, model_threshold: float = 0.6) -> dict:
+    """Keyword rules first. Phrasings the rules miss go to the trained intent model, if it is confident."""
     norm = normalize(text)
     for intent, phrases in RULES:
         if any(p in norm for p in phrases):
-            app = intent.split(":", 1)[-1].replace("_", " ")
-            return {"intent": intent, "reply": REPLIES.get(intent, f"Opening {app}.")}
-    return {"intent": "unknown", "reply": "Sorry, I did not catch that."}
+            return {"intent": intent, "reply": _reply(intent), "source": "rules"}
+    from portos_agent import models
+
+    clf = models.get("intent")
+    if clf is not None:
+        pred = clf.predict(text)
+        if pred["label"] != "unknown" and pred["confidence"] >= model_threshold:
+            return {"intent": pred["label"], "reply": _reply(pred["label"]), "source": "model",
+                    "confidence": pred["confidence"]}
+    return {"intent": "unknown", "reply": "Sorry, I did not catch that.", "source": "none"}
