@@ -1,0 +1,25 @@
+# systemd unit for the Port.os agent on the GenMachine.
+# Install: copy to /etc/systemd/system/, then `systemctl daemon-reload && systemctl enable --now genmachine-agent`.
+# /etc/portos/agent.env must contain GENM_TOKEN_SECRET=<long random string> and be readable by root only.
+
+[Unit]
+Description=Port.os device agent (GenMachine Ren 13-i4)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=portos
+Group=portos
+EnvironmentFile=/etc/portos/agent.env
+ExecStart=/opt/portos/venv/bin/portos-agent serve --host 127.0.0.1 --port 8700 --state-dir /var/lib/portos-agent --commands /etc/portos/commands.json --actuate --quiet
+Restart=on-failure
+RestartSec=3
+StateDirectory=portos-agent
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

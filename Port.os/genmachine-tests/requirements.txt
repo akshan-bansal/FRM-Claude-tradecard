@@ -1,0 +1,5 @@
+# The framework itself needs only pytest (Python 3.9+).
+pytest>=7.4
+
+# Device mode calls these tools on the GenMachine when present (not pip packages):
+#   whisper.cpp (whisper-cli), piper, tesseract, zbarimg, ollama
