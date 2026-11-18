@@ -1,0 +1,58 @@
+{"text": "is the genmachine all good", "label": "system.status", "sector": "water"}
+{"text": "how's the system doing tonight", "label": "system.status", "sector": "water"}
+{"text": "give me the health of the box", "label": "system.status", "sector": "water"}
+{"text": "is everything running alright on this unit", "label": "system.status", "sector": "water"}
+{"text": "are we talking to the lift stations", "label": "network.status", "sector": "water"}
+{"text": "is the telemetry link up", "label": "network.status", "sector": "water"}
+{"text": "did the radio to the reservoir drop", "label": "network.status", "sector": "water"}
+{"text": "check if we're online", "label": "network.status", "sector": "water"}
+{"text": "what's the turbidity coming off filter five", "label": "sensor.read", "sector": "water"}
+{"text": "how much free chlorine are we showing", "label": "sensor.read", "sector": "water"}
+{"text": "what's the wet well level at lift station six", "label": "sensor.read", "sector": "water"}
+{"text": "what's the dissolved oxygen in basin two", "label": "sensor.read", "sector": "water"}
+{"text": "what alarms are up at the headworks", "label": "alert.list", "sector": "water"}
+{"text": "any alarms on the lift stations", "label": "alert.list", "sector": "water"}
+{"text": "read out what's active", "label": "alert.list", "sector": "water"}
+{"text": "are there any critical alarms tonight", "label": "alert.list", "sector": "water"}
+{"text": "hold the sludge press for ten minutes", "label": "process.pause", "sector": "water"}
+{"text": "pause the backwash on filter five", "label": "process.pause", "sector": "water"}
+{"text": "put the blower sequence on hold", "label": "process.pause", "sector": "water"}
+{"text": "hold the chemical transfer", "label": "process.pause", "sector": "water"}
+{"text": "carry on with the backwash", "label": "process.resume", "sector": "water"}
+{"text": "start the sludge press again", "label": "process.resume", "sector": "water"}
+{"text": "release the blowers", "label": "process.resume", "sector": "water"}
+{"text": "get the chemical transfer going again", "label": "process.resume", "sector": "water"}
+{"text": "emergency stop the chlorine dosing", "label": "process.estop", "sector": "water"}
+{"text": "shut everything down there's a chlorine leak", "label": "process.estop", "sector": "water"}
+{"text": "emergency stop the press someone's caught", "label": "process.estop", "sector": "water"}
+{"text": "stop the lift station pumps now emergency", "label": "process.estop", "sector": "water"}
+{"text": "read the serial number on this pump", "label": "app.open:ocr_scanner", "sector": "water"}
+{"text": "what's the tag on this chemical tote", "label": "app.open:ocr_scanner", "sector": "water"}
+{"text": "read this sample bottle label", "label": "app.open:ocr_scanner", "sector": "water"}
+{"text": "grab the model off the uv reactor plate", "label": "app.open:ocr_scanner", "sector": "water"}
+{"text": "is anyone near the clarifier on camera", "label": "app.open:object_detection", "sector": "water"}
+{"text": "count the trucks at the chemical building", "label": "app.open:object_detection", "sector": "water"}
+{"text": "check the camera at the outfall", "label": "app.open:object_detection", "sector": "water"}
+{"text": "is there someone in the wet well area on camera", "label": "app.open:object_detection", "sector": "water"}
+{"text": "did anyone jump the fence at the reservoir", "label": "app.open:security_monitor", "sector": "water"}
+{"text": "who opened the chemical building door overnight", "label": "app.open:security_monitor", "sector": "water"}
+{"text": "any intrusion at the lift stations", "label": "app.open:security_monitor", "sector": "water"}
+{"text": "show the access log for the pump gallery", "label": "app.open:security_monitor", "sector": "water"}
+{"text": "is the uv reactor behaving normally", "label": "app.open:anomaly_detect", "sector": "water"}
+{"text": "anything unusual with the chlorine residual", "label": "app.open:anomaly_detect", "sector": "water"}
+{"text": "has lift station six been acting odd", "label": "app.open:anomaly_detect", "sector": "water"}
+{"text": "spot anything abnormal on train a", "label": "app.open:anomaly_detect", "sector": "water"}
+{"text": "why does blower four keep tripping", "label": "app.open:machine_diagnostics", "sector": "water"}
+{"text": "what's wrong with the sludge press", "label": "app.open:machine_diagnostics", "sector": "water"}
+{"text": "diagnose the clarifier drive", "label": "app.open:machine_diagnostics", "sector": "water"}
+{"text": "find out why pump two won't start", "label": "app.open:machine_diagnostics", "sector": "water"}
+{"text": "plot turbidity for the last 24 hours", "label": "app.open:data_dashboard", "sector": "water"}
+{"text": "show me the chlorine trend this week", "label": "app.open:data_dashboard", "sector": "water"}
+{"text": "graph wet well levels overnight", "label": "app.open:data_dashboard", "sector": "water"}
+{"text": "chart the dissolved oxygen in basin two", "label": "app.open:data_dashboard", "sector": "water"}
+{"text": "smells pretty bad at the headworks today", "label": "unknown", "sector": "water"}
+{"text": "who took the sample cooler", "label": "unknown", "sector": "water"}
+{"text": "the inspector is coming tuesday", "label": "unknown", "sector": "water"}
+{"text": "it's raining hard out there", "label": "unknown", "sector": "water"}
+{"text": "hey jan pass me the clipboard", "label": "unknown", "sector": "water"}
+{"text": "the truck driver needs a signature", "label": "unknown", "sector": "water"}

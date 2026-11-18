@@ -1,0 +1,58 @@
+{"text": "is the genmachine running fine", "label": "system.status", "sector": "logistics"}
+{"text": "how's the system holding up", "label": "system.status", "sector": "logistics"}
+{"text": "give me a status check on the box", "label": "system.status", "sector": "logistics"}
+{"text": "is everything okay with this unit", "label": "system.status", "sector": "logistics"}
+{"text": "is the wms connection up", "label": "network.status", "sector": "logistics"}
+{"text": "are the scanners online", "label": "network.status", "sector": "logistics"}
+{"text": "is the wifi down in pick zone c", "label": "network.status", "sector": "logistics"}
+{"text": "check if we're connected to the network", "label": "network.status", "sector": "logistics"}
+{"text": "what's the sorter throughput right now", "label": "sensor.read", "sector": "logistics"}
+{"text": "what temperature is cold store four at", "label": "sensor.read", "sector": "logistics"}
+{"text": "how fast is the spiral conveyor going", "label": "sensor.read", "sector": "logistics"}
+{"text": "what's the battery temp on the agvs", "label": "sensor.read", "sector": "logistics"}
+{"text": "any alarms on the sorter", "label": "alert.list", "sector": "logistics"}
+{"text": "what's alarming in outbound", "label": "alert.list", "sector": "logistics"}
+{"text": "read me the open alerts", "label": "alert.list", "sector": "logistics"}
+{"text": "any warnings on the agv fleet", "label": "alert.list", "sector": "logistics"}
+{"text": "hold the sorter for a minute", "label": "process.pause", "sector": "logistics"}
+{"text": "pause the spiral conveyor", "label": "process.pause", "sector": "logistics"}
+{"text": "put the agvs on hold", "label": "process.pause", "sector": "logistics"}
+{"text": "hold the wrapper while i change the roll", "label": "process.pause", "sector": "logistics"}
+{"text": "start the sorter again", "label": "process.resume", "sector": "logistics"}
+{"text": "release the agvs", "label": "process.resume", "sector": "logistics"}
+{"text": "bring the spiral back up", "label": "process.resume", "sector": "logistics"}
+{"text": "we can go again on the wrapper", "label": "process.resume", "sector": "logistics"}
+{"text": "emergency stop the sorter someone's on it", "label": "process.estop", "sector": "logistics"}
+{"text": "stop all agvs now emergency", "label": "process.estop", "sector": "logistics"}
+{"text": "emergency stop the crane now", "label": "process.estop", "sector": "logistics"}
+{"text": "kill the conveyor emergency", "label": "process.estop", "sector": "logistics"}
+{"text": "read the label on this pallet", "label": "app.open:ocr_scanner", "sector": "logistics"}
+{"text": "scan this tote barcode", "label": "app.open:ocr_scanner", "sector": "logistics"}
+{"text": "what's the tracking number on this box", "label": "app.open:ocr_scanner", "sector": "logistics"}
+{"text": "read the asn label from the trailer", "label": "app.open:ocr_scanner", "sector": "logistics"}
+{"text": "how many pallets are on the dock on camera", "label": "app.open:object_detection", "sector": "logistics"}
+{"text": "is there a forklift near door twelve", "label": "app.open:object_detection", "sector": "logistics"}
+{"text": "check the camera for people in the high bay", "label": "app.open:object_detection", "sector": "logistics"}
+{"text": "count the trucks in the yard", "label": "app.open:object_detection", "sector": "logistics"}
+{"text": "did anyone enter the high bay without clearance", "label": "app.open:security_monitor", "sector": "logistics"}
+{"text": "who opened the cage room last night", "label": "app.open:security_monitor", "sector": "logistics"}
+{"text": "any yard gate breaches overnight", "label": "app.open:security_monitor", "sector": "logistics"}
+{"text": "show me security events at the docks", "label": "app.open:security_monitor", "sector": "logistics"}
+{"text": "is the sorter behaving normally", "label": "app.open:anomaly_detect", "sector": "logistics"}
+{"text": "anything weird with the agv fleet today", "label": "app.open:anomaly_detect", "sector": "logistics"}
+{"text": "any unusual patterns on cold store four", "label": "app.open:anomaly_detect", "sector": "logistics"}
+{"text": "has the crane done anything odd", "label": "app.open:anomaly_detect", "sector": "logistics"}
+{"text": "why does induct three keep jamming", "label": "app.open:machine_diagnostics", "sector": "logistics"}
+{"text": "what's wrong with the asrs crane", "label": "app.open:machine_diagnostics", "sector": "logistics"}
+{"text": "diagnose the wrapper", "label": "app.open:machine_diagnostics", "sector": "logistics"}
+{"text": "work out why agv nine keeps stopping", "label": "app.open:machine_diagnostics", "sector": "logistics"}
+{"text": "show me sorter throughput for the shift", "label": "app.open:data_dashboard", "sector": "logistics"}
+{"text": "graph cold store temperatures overnight", "label": "app.open:data_dashboard", "sector": "logistics"}
+{"text": "chart dock door cycles for today", "label": "app.open:data_dashboard", "sector": "logistics"}
+{"text": "trend agv battery temperatures this week", "label": "app.open:data_dashboard", "sector": "logistics"}
+{"text": "the trailer for route nine is late again", "label": "unknown", "sector": "logistics"}
+{"text": "who parked across door eight", "label": "unknown", "sector": "logistics"}
+{"text": "we need more pallets in returns", "label": "unknown", "sector": "logistics"}
+{"text": "the coffee in the break room is cold", "label": "unknown", "sector": "logistics"}
+{"text": "hey kevin grab that pallet jack", "label": "unknown", "sector": "logistics"}
+{"text": "shift party is on friday", "label": "unknown", "sector": "logistics"}

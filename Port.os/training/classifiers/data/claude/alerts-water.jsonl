@@ -1,0 +1,75 @@
+{"text": "Work management system: Aeration Blower 4 inlet filter change overdue by a week.", "label": "WARNING", "sector": "water"}
+{"text": "Sodium hypochlorite bulk tank at 16%, about 2 days of dosing left.", "label": "WARNING", "sector": "water"}
+{"text": "UV Reactor 3 lamp hours at 94% of rated life.", "label": "WARNING", "sector": "water"}
+{"text": "Chlorine analyzer CL-2 reagent bottle running low, replace before Monday.", "label": "WARNING", "sector": "water"}
+{"text": "Turbidity meter TU-5 verification with standards is due this week.", "label": "WARNING", "sector": "water"}
+{"text": "Lift Station 6 pump 2 drawing 96% of rated motor current.", "label": "WARNING", "sector": "water"}
+{"text": "Filter Bed 5 headloss at 2.1 m, backwash at 2.4 m.", "label": "WARNING", "sector": "water"}
+{"text": "Polymer make-up tank for Sludge Press 1 at 12%.", "label": "WARNING", "sector": "water"}
+{"text": "Clarifier 2 sludge blanket rising, now 1.6 m from the surface.", "label": "WARNING", "sector": "water"}
+{"text": "Dissolved oxygen in Treatment Train A basin 2 falling, 1.3 mg/L against a 2 mg/L target.", "label": "WARNING", "sector": "water"}
+{"text": "Chemical Building eyewash and shower weekly check not recorded.", "label": "WARNING", "sector": "water"}
+{"text": "Reservoir Inlet valve actuator service is past its due date.", "label": "WARNING", "sector": "water"}
+{"text": "UV Reactor 3 UV intensity down 15%, sleeves may need cleaning.", "label": "WARNING", "sector": "water"}
+{"text": "Lift Station 6 wet well level higher than normal for this time of day.", "label": "WARNING", "sector": "water"}
+{"text": "Free chlorine at the outlet trending down, 0.6 mg/L and nearing the 0.5 mg/L minimum.", "label": "WARNING", "sector": "water"}
+{"text": "Outfall flow meter calibration certificate expires on the 28th.", "label": "WARNING", "sector": "water"}
+{"text": "Sludge Press 1 belt tracking sensor intermittent.", "label": "WARNING", "sector": "water"}
+{"text": "Headworks screen rake motor running at 90% of its torque rating.", "label": "WARNING", "sector": "water"}
+{"text": "Ferric chloride day tank at 20%, transfer from bulk before night shift.", "label": "WARNING", "sector": "water"}
+{"text": "Aeration Blower 4 bearing temperature up 9 °C since yesterday.", "label": "WARNING", "sector": "water"}
+{"text": "pH probe on the final effluent drifting, last two grab samples disagree by 0.3.", "label": "WARNING", "sector": "water"}
+{"text": "Standby generator for the Pump Gallery missed its weekly test run.", "label": "WARNING", "sector": "water"}
+{"text": "Chlorine gas leak alarm in the Chemical Building. Evacuate and do not enter without SCBA.", "label": "URGENT", "sector": "water"}
+{"text": "Lift Station 6 wet well high-high, overflow to the creek imminent.", "label": "URGENT", "sector": "water"}
+{"text": "Final effluent free chlorine at 0 mg/L, disinfection lost.", "label": "URGENT", "sector": "water"}
+{"text": "Worker entered the confined space at the Headworks without a permit and the gas monitor is alarming.", "label": "URGENT", "sector": "water"}
+{"text": "Turbidity at the filtered water outlet 4.8 NTU, above the regulatory limit. Divert flow.", "label": "URGENT", "sector": "water"}
+{"text": "Clarifier 2 drive torque high-high, mechanism stalled.", "label": "URGENT", "sector": "water"}
+{"text": "Reservoir Inlet pipe burst, flooding the Pump Gallery.", "label": "URGENT", "sector": "water"}
+{"text": "Hydrogen sulfide 25 ppm at the Headworks wet well.", "label": "URGENT", "sector": "water"}
+{"text": "Power failure at Lift Station 6 and standby generator failed to start.", "label": "URGENT", "sector": "water"}
+{"text": "Aeration Blower 4 inlet filters changed, work order closed.", "label": "INFO", "sector": "water"}
+{"text": "Hypochlorite delivery received, bulk tank at 85%.", "label": "INFO", "sector": "water"}
+{"text": "UV Reactor 3 lamps replaced, hour counters reset.", "label": "INFO", "sector": "water"}
+{"text": "Turbidity meter TU-5 verification passed.", "label": "INFO", "sector": "water"}
+{"text": "Filter Bed 5 backwash completed, headloss back to 0.6 m.", "label": "INFO", "sector": "water"}
+{"text": "Lift Station 6 pump 2 load 58% of rated current, normal.", "label": "INFO", "sector": "water"}
+{"text": "Polymer batch made up for Sludge Press 1.", "label": "INFO", "sector": "water"}
+{"text": "Daily compliance sample results all within permit.", "label": "INFO", "sector": "water"}
+{"text": "Outfall flow meter recalibrated, certificate valid for 1 year.", "label": "INFO", "sector": "water"}
+{"text": "Treatment Train A returned to service after cleaning.", "label": "INFO", "sector": "water"}
+{"text": "Standby generator weekly test run completed.", "label": "INFO", "sector": "water"}
+{"text": "Monthly discharge monitoring report submitted.", "label": "INFO", "sector": "water"}
+{"text": "Reservoir level at 72%, normal for the season.", "label": "INFO", "sector": "water"}
+{"text": "Nivel de hipoclorito bajo en el tanque principal", "label": "WARNING", "sector": "water"}
+{"text": "Die UV-Lampen erreichen bald ihre Lebensdauer", "label": "WARNING", "sector": "water"}
+{"text": "La pompe 2 du poste de relevage consomme beaucoup de courant", "label": "WARNING", "sector": "water"}
+{"text": "Work management priority 1: Chlorine Dosing Pump 1 overdosing, free chlorine 6.5 mg/L entering the distribution system.", "label": "URGENT", "sector": "water"}
+{"text": "Wet well level at 98% of capacity at Lift Station 6 with both pumps tripped.", "label": "URGENT", "sector": "water"}
+{"text": "pH at the final effluent 11.8 after a caustic overfeed. Stop discharge.", "label": "URGENT", "sector": "water"}
+{"text": "Turbidity 12 NTU leaving Filter Bed 5, filter breakthrough.", "label": "URGENT", "sector": "water"}
+{"text": "Aeration Blower 4 casing fire.", "label": "URGENT", "sector": "water"}
+{"text": "Sodium hypochlorite and acid tanks mixing in the Chemical Building bund, gas forming.", "label": "URGENT", "sector": "water"}
+{"text": "Worker fell into Clarifier 2.", "label": "URGENT", "sector": "water"}
+{"text": "Chlorine cylinder valve sheared, gas release in the Chemical Building.", "label": "URGENT", "sector": "water"}
+{"text": "Sewage overflow at Lift Station 6 entering the creek.", "label": "URGENT", "sector": "water"}
+{"text": "UV Reactor 3 all lamps failed with flow still passing to supply.", "label": "URGENT", "sector": "water"}
+{"text": "Reservoir Inlet water quality alarm: contamination suspected, isolate the reservoir.", "label": "URGENT", "sector": "water"}
+{"text": "Pump Gallery flooding up to the motor terminals.", "label": "URGENT", "sector": "water"}
+{"text": "Methane detected at 25% LEL in the digester building.", "label": "URGENT", "sector": "water"}
+{"text": "Ozone generator leak alarm, ambient ozone 0.5 ppm.", "label": "URGENT", "sector": "water"}
+{"text": "Outfall flow meter shows 3 times permitted flow, bypass open.", "label": "URGENT", "sector": "water"}
+{"text": "Gas monitor alarm for a worker in the Headworks channel.", "label": "URGENT", "sector": "water"}
+{"text": "Work management system: Aeration Blower 4 bearing inspection completed.", "label": "INFO", "sector": "water"}
+{"text": "Turbidity on Filter Bed 5 at 0.08 NTU.", "label": "INFO", "sector": "water"}
+{"text": "Free chlorine at the outlet 1.1 mg/L.", "label": "INFO", "sector": "water"}
+{"text": "Wet well level at Lift Station 6 at 1.4 m, pumps cycling normally.", "label": "INFO", "sector": "water"}
+{"text": "Dissolved oxygen in Treatment Train A at 2.3 mg/L.", "label": "INFO", "sector": "water"}
+{"text": "pH of the final effluent 7.2.", "label": "INFO", "sector": "water"}
+{"text": "Chlorine analyzer reagent bottles replaced.", "label": "INFO", "sector": "water"}
+{"text": "Ferric chloride day tank filled from bulk.", "label": "INFO", "sector": "water"}
+{"text": "Headworks screen rake motor at 48% of torque rating.", "label": "INFO", "sector": "water"}
+{"text": "UV intensity back to 98% after sleeve cleaning.", "label": "INFO", "sector": "water"}
+{"text": "Sludge Press 1 belt tracking sensor replaced.", "label": "INFO", "sector": "water"}
+{"text": "Eyewash and shower weekly checks completed in the Chemical Building.", "label": "INFO", "sector": "water"}

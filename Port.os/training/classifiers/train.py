@@ -1,7 +1,7 @@
 """Train the alert-triage and intent classifiers on CPU and install them into the agent.
 
   python train.py                      # template data across all ten sectors
-  python train.py --extra data/claude  # also use Claude-written data (see claude_data.py)
+  python train.py --extra data/claude  # also use the extra JSONL there (hand-written, or from claude_data.py)
 
 Evaluation, in order of how much it says about the real world:
   held-out sector  train on nine sectors, test on the tenth, for each sector in turn
@@ -115,13 +115,13 @@ def load_extra(folder: Path, task: str) -> list[dict]:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 item = json.loads(line)
-                rows.append({"text": item["text"], "label": item["label"], "sector": item["sector"], "source": "claude"})
+                rows.append({"text": item["text"], "label": item["label"], "sector": item["sector"], "source": "extra"})
     return rows
 
 
 def train_task(name: str, rows: list[dict], labels: list[str], external: dict, out: Path) -> dict:
     print(f"\n== {name}: {len(rows)} rows, {len(labels)} labels, "
-          f"{len({r['sector'] for r in rows})} sectors ({sum(r['source'] == 'claude' for r in rows)} from Claude)")
+          f"{len({r['sector'] for r in rows})} sectors ({sum(r['source'] == 'extra' for r in rows)} extra)")
     index = {label: i for i, label in enumerate(labels)}
 
     t0 = time.time()
@@ -172,7 +172,7 @@ def train_task(name: str, rows: list[dict], labels: list[str], external: dict, o
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--extra", type=Path, help="folder of Claude-written JSONL from claude_data.py")
+    ap.add_argument("--extra", type=Path, help="folder of extra JSONL rows: {text, label, sector} per line")
     args = ap.parse_args()
 
     alerts, intents = D.alert_rows(), D.intent_rows()

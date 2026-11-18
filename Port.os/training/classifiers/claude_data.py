@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -128,11 +129,14 @@ def plan() -> None:
 
 
 def _client():
+    """Client from the environment. Keys not scoped to a workspace also need ANTHROPIC_WORKSPACE_ID."""
     try:
         import anthropic
     except ImportError:
         sys.exit("Install the SDK first: pip install anthropic")
-    return anthropic, anthropic.Anthropic()
+    workspace = os.environ.get("ANTHROPIC_WORKSPACE_ID")
+    headers = {"anthropic-workspace-id": workspace} if workspace else None
+    return anthropic, anthropic.Anthropic(default_headers=headers)
 
 
 def submit() -> None:
@@ -148,6 +152,9 @@ def submit() -> None:
     except anthropic.RateLimitError as err:
         sys.exit(f"Rate limited; try again shortly: {err}")
     except anthropic.APIStatusError as err:
+        if "workspace" in str(err.message).lower():
+            sys.exit("This key is not scoped to a workspace. Set ANTHROPIC_WORKSPACE_ID to the workspace's ID "
+                     "(wrkspc_..., in the Console under Settings > Workspaces), or use a workspace-scoped key.")
         sys.exit(f"The API rejected the batch ({err.status_code}): {err.message}")
     except anthropic.APIConnectionError as err:
         sys.exit(f"Could not reach the API: {err}")

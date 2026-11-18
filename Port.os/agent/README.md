@@ -45,7 +45,10 @@ External commands are the integration points with the device: reboot, OTA update
 removal, the process (PLC) driver and the speaker. Each is an argv list in a JSON file passed with
 `--commands` (see [commands.example.json](commands.example.json)). The agent ships with only
 `systemctl reboot`. An action with no command configured answers **501**.
-The scripts named in the example file are placeholders for your installer, OTA tool and PLC driver.
+The scripts the example file names are in [scripts/](scripts/README.md): `install-app`, `remove-app`,
+`apply-ota`, `plc-command` and `say`. They verify signed packages, switch versions atomically, and
+refuse until configured. The PLC driver is a stub with a documented interface, so no command reaches
+a machine until you add a driver for your controller.
 
 `--actuate` refuses to start with `--test-secret`.
 
@@ -80,11 +83,15 @@ python runner.py --backend device --realm 2 --realm 3 --realm 5
 
 ## Deploy on the device
 
-1. Install into a virtualenv: `python3 -m venv /opt/portos/venv && /opt/portos/venv/bin/pip install ./agent`
+1. Build a release bundle with `python tools/make_bundle.py release out/ --key <private key>` and install it
+   in the release layout described in [scripts/README.md](scripts/README.md#device-layout-and-install), so
+   `apply-ota` can update it later. `/opt/portos/venv` and `/opt/portos/bin` are symlinks into the live release.
 2. Create a `portos` system user, and `/etc/portos/agent.env` (root only) with `GENM_TOKEN_SECRET=<long random string>`.
-3. Copy `commands.example.json` to `/etc/portos/commands.json` and point each action at a real script.
-4. Install [genmachine-agent.service](genmachine-agent.service) and enable it.
-   `systemctl reboot` as the `portos` user needs a polkit rule allowing `org.freedesktop.login1.reboot`.
+3. Copy `commands.example.json` to `/etc/portos/commands.json`, and `scripts/scripts.example.json` to
+   `/etc/portos/scripts.json`. Fill in the repository and update URLs and the PLC driver.
+4. Install [genmachine-agent.service](genmachine-agent.service) and enable it. Install
+   [scripts/50-portos.rules](scripts/50-portos.rules) so the `portos` user may reboot and restart only
+   `genmachine-app-*` units and the agent.
 
 The unit binds to `127.0.0.1`. To reach the agent over the plant network, put it behind a reverse proxy
 with TLS. Tokens are bearer secrets, and plain HTTP on a shared LAN exposes them.
@@ -102,5 +109,7 @@ portos_agent/
   state.py      settings and app registry (persisted), process state, sensors, alerts
   system.py     metrics, network links, journal, read-only diagnostics, the gated actuator
   server.py     routing, auth, dry run, handlers
-tests/          agent behaviour: dry run, actuation, persistence, live alerts
+scripts/        device scripts behind commands.example.json, their config example and polkit rule
+tools/          make_bundle.py: builds signed app packages and agent releases (build machine)
+tests/          agent behaviour (dry run, actuation, persistence, live alerts) and the device scripts
 ```

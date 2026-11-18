@@ -1,0 +1,58 @@
+{"text": "how's the genmachine doing", "label": "system.status", "sector": "energy"}
+{"text": "quick system check please", "label": "system.status", "sector": "energy"}
+{"text": "is this unit running normally", "label": "system.status", "sector": "energy"}
+{"text": "are all the services healthy", "label": "system.status", "sector": "energy"}
+{"text": "is the scada link up", "label": "network.status", "sector": "energy"}
+{"text": "can you reach the control building network", "label": "network.status", "sector": "energy"}
+{"text": "are we online with the grid operator", "label": "network.status", "sector": "energy"}
+{"text": "is the fiber to the switchyard okay", "label": "network.status", "sector": "energy"}
+{"text": "what's transformer two's oil temp", "label": "sensor.read", "sector": "energy"}
+{"text": "how many megawatts is generator three putting out", "label": "sensor.read", "sector": "energy"}
+{"text": "what's the steam pressure on boiler two", "label": "sensor.read", "sector": "energy"}
+{"text": "read me the turbine vibration", "label": "sensor.read", "sector": "energy"}
+{"text": "what's alarming in the switchyard", "label": "alert.list", "sector": "energy"}
+{"text": "any trips on unit two", "label": "alert.list", "sector": "energy"}
+{"text": "list the current alarms", "label": "alert.list", "sector": "energy"}
+{"text": "anything on the annunciator right now", "label": "alert.list", "sector": "energy"}
+{"text": "hold the feedwater pump test for now", "label": "process.pause", "sector": "energy"}
+{"text": "put the turbine wash sequence on hold", "label": "process.pause", "sector": "energy"}
+{"text": "pause the cooling tower fan sequence", "label": "process.pause", "sector": "energy"}
+{"text": "hold the boiler sootblowing", "label": "process.pause", "sector": "energy"}
+{"text": "carry on with the turbine wash", "label": "process.resume", "sector": "energy"}
+{"text": "start the sootblowing back up", "label": "process.resume", "sector": "energy"}
+{"text": "release the hold on the fan sequence", "label": "process.resume", "sector": "energy"}
+{"text": "pick up the feedwater pump test again", "label": "process.resume", "sector": "energy"}
+{"text": "emergency shutdown on gas turbine one", "label": "process.estop", "sector": "energy"}
+{"text": "trip the boiler now emergency", "label": "process.estop", "sector": "energy"}
+{"text": "stop it all there's a fire in the hall", "label": "process.estop", "sector": "energy"}
+{"text": "emergency stop the feedwater pump now", "label": "process.estop", "sector": "energy"}
+{"text": "read the nameplate on transformer two", "label": "app.open:ocr_scanner", "sector": "energy"}
+{"text": "what's the serial on this breaker", "label": "app.open:ocr_scanner", "sector": "energy"}
+{"text": "grab the rating off this motor plate", "label": "app.open:ocr_scanner", "sector": "energy"}
+{"text": "read this cable tag for me", "label": "app.open:ocr_scanner", "sector": "energy"}
+{"text": "is anyone in the switchyard on camera", "label": "app.open:object_detection", "sector": "energy"}
+{"text": "count the vehicles at the gate", "label": "app.open:object_detection", "sector": "energy"}
+{"text": "is the crew wearing arc flash suits on camera", "label": "app.open:object_detection", "sector": "energy"}
+{"text": "check the camera for people near the transformer", "label": "app.open:object_detection", "sector": "energy"}
+{"text": "did anyone breach the substation fence", "label": "app.open:security_monitor", "sector": "energy"}
+{"text": "who entered the switchgear room", "label": "app.open:security_monitor", "sector": "energy"}
+{"text": "any intruders at the switchyard overnight", "label": "app.open:security_monitor", "sector": "energy"}
+{"text": "show the security events for unit one", "label": "app.open:security_monitor", "sector": "energy"}
+{"text": "is generator three doing anything strange", "label": "app.open:anomaly_detect", "sector": "energy"}
+{"text": "anything abnormal in the transformer data", "label": "app.open:anomaly_detect", "sector": "energy"}
+{"text": "has the turbine been acting up", "label": "app.open:anomaly_detect", "sector": "energy"}
+{"text": "check for odd readings on the feedwater pump", "label": "app.open:anomaly_detect", "sector": "energy"}
+{"text": "why did the turbine trip", "label": "app.open:machine_diagnostics", "sector": "energy"}
+{"text": "work out what's wrong with feedwater pump two", "label": "app.open:machine_diagnostics", "sector": "energy"}
+{"text": "diagnose the cooling tower fan", "label": "app.open:machine_diagnostics", "sector": "energy"}
+{"text": "what caused the breaker to open", "label": "app.open:machine_diagnostics", "sector": "energy"}
+{"text": "graph generator load for today", "label": "app.open:data_dashboard", "sector": "energy"}
+{"text": "show me the oil temperature trend on t2", "label": "app.open:data_dashboard", "sector": "energy"}
+{"text": "plot grid frequency over the last hour", "label": "app.open:data_dashboard", "sector": "energy"}
+{"text": "put the steam pressure history on screen", "label": "app.open:data_dashboard", "sector": "energy"}
+{"text": "the turbine hall is roasting", "label": "unknown", "sector": "energy"}
+{"text": "who's on call this weekend", "label": "unknown", "sector": "energy"}
+{"text": "the gate code changed again", "label": "unknown", "sector": "energy"}
+{"text": "did the lab send the oil results by email", "label": "unknown", "sector": "energy"}
+{"text": "hey ken can you sign this", "label": "unknown", "sector": "energy"}
+{"text": "outage planning meeting moved to thursday", "label": "unknown", "sector": "energy"}

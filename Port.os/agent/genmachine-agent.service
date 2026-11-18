@@ -18,6 +18,9 @@ RestartSec=3
 StateDirectory=portos-agent
 NoNewPrivileges=true
 ProtectSystem=strict
+# The device scripts (scripts/README.md) install apps and agent releases here; `say` needs the sound card.
+ReadWritePaths=-/opt/portos/releases -/opt/portos/apps
+SupplementaryGroups=audio
 ProtectHome=true
 PrivateTmp=true
 

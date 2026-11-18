@@ -1,0 +1,58 @@
+{"text": "how's the box doing", "label": "system.status", "sector": "manufacturing"}
+{"text": "everything healthy on the genmachine", "label": "system.status", "sector": "manufacturing"}
+{"text": "give me a quick health report", "label": "system.status", "sector": "manufacturing"}
+{"text": "is the controller running okay today", "label": "system.status", "sector": "manufacturing"}
+{"text": "are we still connected to the plant network", "label": "network.status", "sector": "manufacturing"}
+{"text": "is the line one switch up", "label": "network.status", "sector": "manufacturing"}
+{"text": "how's our connection doing", "label": "network.status", "sector": "manufacturing"}
+{"text": "is the wifi dropping out again in the machining bay", "label": "network.status", "sector": "manufacturing"}
+{"text": "what's the spindle load on mill three right now", "label": "sensor.read", "sector": "manufacturing"}
+{"text": "give me the coolant temp on the grinder", "label": "sensor.read", "sector": "manufacturing"}
+{"text": "how much hydraulic pressure is the press brake holding", "label": "sensor.read", "sector": "manufacturing"}
+{"text": "what cycle time is lathe seven doing", "label": "sensor.read", "sector": "manufacturing"}
+{"text": "anything going off right now", "label": "alert.list", "sector": "manufacturing"}
+{"text": "what's flashing on the board", "label": "alert.list", "sector": "manufacturing"}
+{"text": "are there any open faults on line two", "label": "alert.list", "sector": "manufacturing"}
+{"text": "any active trips i should know about", "label": "alert.list", "sector": "manufacturing"}
+{"text": "hold the packaging line a sec", "label": "process.pause", "sector": "manufacturing"}
+{"text": "put conveyor b on hold for a minute while i clear this", "label": "process.pause", "sector": "manufacturing"}
+{"text": "pause lathe seven i need to check a part", "label": "process.pause", "sector": "manufacturing"}
+{"text": "can we hold line one for a bit", "label": "process.pause", "sector": "manufacturing"}
+{"text": "okay start line one back up where it left off", "label": "process.resume", "sector": "manufacturing"}
+{"text": "release the hold on conveyor b", "label": "process.resume", "sector": "manufacturing"}
+{"text": "pick up where we left off on the molder", "label": "process.resume", "sector": "manufacturing"}
+{"text": "we're good carry on with the packaging line", "label": "process.resume", "sector": "manufacturing"}
+{"text": "stop everything now someone's hurt", "label": "process.estop", "sector": "manufacturing"}
+{"text": "emergency stop the press brake now", "label": "process.estop", "sector": "manufacturing"}
+{"text": "kill the robot cell now now now", "label": "process.estop", "sector": "manufacturing"}
+{"text": "hit the big red button on line three", "label": "process.estop", "sector": "manufacturing"}
+{"text": "read me the plate on the injection molder", "label": "app.open:ocr_scanner", "sector": "manufacturing"}
+{"text": "what does the serial tag on this motor say", "label": "app.open:ocr_scanner", "sector": "manufacturing"}
+{"text": "grab the part number off this label", "label": "app.open:ocr_scanner", "sector": "manufacturing"}
+{"text": "read the stamped code on this casting", "label": "app.open:ocr_scanner", "sector": "manufacturing"}
+{"text": "how many people are on the camera in the assembly hall", "label": "app.open:object_detection", "sector": "manufacturing"}
+{"text": "is there a forklift in the aisle on camera", "label": "app.open:object_detection", "sector": "manufacturing"}
+{"text": "spot any open guards on the cameras", "label": "app.open:object_detection", "sector": "manufacturing"}
+{"text": "count the pallets at the end of line two", "label": "app.open:object_detection", "sector": "manufacturing"}
+{"text": "who's been in the robot cell enclosure today", "label": "app.open:security_monitor", "sector": "manufacturing"}
+{"text": "did anyone go through the fenced area after hours", "label": "app.open:security_monitor", "sector": "manufacturing"}
+{"text": "show me who badged into the machining bay", "label": "app.open:security_monitor", "sector": "manufacturing"}
+{"text": "any break ins at the back door overnight", "label": "app.open:security_monitor", "sector": "manufacturing"}
+{"text": "is mill three acting strange today", "label": "app.open:anomaly_detect", "sector": "manufacturing"}
+{"text": "anything odd in the press data", "label": "app.open:anomaly_detect", "sector": "manufacturing"}
+{"text": "has the grinder been doing anything unusual", "label": "app.open:anomaly_detect", "sector": "manufacturing"}
+{"text": "flag anything abnormal on line one", "label": "app.open:anomaly_detect", "sector": "manufacturing"}
+{"text": "why does the molder keep throwing a fault", "label": "app.open:machine_diagnostics", "sector": "manufacturing"}
+{"text": "what's up with lathe seven it keeps stopping", "label": "app.open:machine_diagnostics", "sector": "manufacturing"}
+{"text": "work out what's wrong with the robot cell", "label": "app.open:machine_diagnostics", "sector": "manufacturing"}
+{"text": "figure out why the press brake won't cycle", "label": "app.open:machine_diagnostics", "sector": "manufacturing"}
+{"text": "put up the spindle load for the last eight hours", "label": "app.open:data_dashboard", "sector": "manufacturing"}
+{"text": "let me see how the coolant temp has trended this week", "label": "app.open:data_dashboard", "sector": "manufacturing"}
+{"text": "show cycle times across line one on a graph", "label": "app.open:data_dashboard", "sector": "manufacturing"}
+{"text": "bring up the vibration history for the grinder", "label": "app.open:data_dashboard", "sector": "manufacturing"}
+{"text": "the coolant smells off again", "label": "unknown", "sector": "manufacturing"}
+{"text": "who left their gloves on the bench", "label": "unknown", "sector": "manufacturing"}
+{"text": "we're out of shop towels", "label": "unknown", "sector": "manufacturing"}
+{"text": "did the toolroom guy call back", "label": "unknown", "sector": "manufacturing"}
+{"text": "hey gentlemen meeting at two", "label": "unknown", "sector": "manufacturing"}
+{"text": "gen x guys always do this", "label": "unknown", "sector": "manufacturing"}

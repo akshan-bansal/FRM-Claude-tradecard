@@ -23,3 +23,6 @@ training/wakeword/out/
 training/detector/dataset/
 training/detector/runs/
 training/detector/data.yaml
+
+# GPU runbook upload zips (python training/colab/pack.py)
+training/colab/out/

@@ -1,0 +1,75 @@
+{"text": "Weld Robot 12 tip dresser cutter blade at 90% of rated dress cycles, replace at next break.", "label": "WARNING", "sector": "automotive"}
+{"text": "Maintenance system: Stamping Press 4 die lube tank at 12%.", "label": "WARNING", "sector": "automotive"}
+{"text": "Paint Oven 2 burner service is 5 days past its scheduled date.", "label": "WARNING", "sector": "automotive"}
+{"text": "EOL Test Rig 1 high-voltage tester calibration lapses on the 30th; arrange the external cal visit.", "label": "WARNING", "sector": "automotive"}
+{"text": "Battery Module Line laser welder protective window transmission down to 82%, swap the cover glass soon.", "label": "WARNING", "sector": "automotive"}
+{"text": "Sealer Robot 3 sealant drum at 8%, next drum not staged yet.", "label": "WARNING", "sector": "automotive"}
+{"text": "Torque Station 9 nutrunner NR-4 reached 95% of its 500k-cycle overhaul interval.", "label": "WARNING", "sector": "automotive"}
+{"text": "Body Shop Conveyor drive gearbox oil sample shows rising iron content.", "label": "WARNING", "sector": "automotive"}
+{"text": "Paint Shop booth intake filters at 240 Pa, change-out point is 250 Pa.", "label": "WARNING", "sector": "automotive"}
+{"text": "Stamping Press 4 main motor running at 97% of rated load on the hood panel die.", "label": "WARNING", "sector": "automotive"}
+{"text": "Battery Hall dry room dew point at -32 °C, spec is -35 °C or drier.", "label": "WARNING", "sector": "automotive"}
+{"text": "Paint Oven 2 zone 3 temperature reading 4 °C below recipe for the last 20 bodies.", "label": "WARNING", "sector": "automotive"}
+{"text": "Weld Robot 12 cap wear compensation near the end of travel, change caps this shift.", "label": "WARNING", "sector": "automotive"}
+{"text": "Cell voltage spread on module 14 widened to 38 mV, check balancing before shipping.", "label": "WARNING", "sector": "automotive"}
+{"text": "Final Assembly glass primer lot expires tomorrow; use or quarantine.", "label": "WARNING", "sector": "automotive"}
+{"text": "Torque Station 9 audit: 2 of the last 50 bolts torqued at the low limit.", "label": "WARNING", "sector": "automotive"}
+{"text": "EOL Test Rig 1 coolant chiller filter clogging, flow down 15%.", "label": "WARNING", "sector": "automotive"}
+{"text": "Robot gripper vacuum on Sealer Robot 3 takes 0.6 s to build, normally 0.3 s.", "label": "WARNING", "sector": "automotive"}
+{"text": "Body Shop: spot weld current on gun G7 drifting up 6% over the shift.", "label": "WARNING", "sector": "automotive"}
+{"text": "Fire suppression cylinder inspection for the Battery Hall is due this month.", "label": "WARNING", "sector": "automotive"}
+{"text": "Stamping Press 4 counterbalance air pressure trending low, check the supply regulator.", "label": "WARNING", "sector": "automotive"}
+{"text": "Paint Shop deionized water conductivity at 9 µS/cm, approaching the 10 µS/cm limit.", "label": "WARNING", "sector": "automotive"}
+{"text": "Battery Hall: module 27 venting smoke on the formation rack. Evacuate and alert the fire team.", "label": "URGENT", "sector": "automotive"}
+{"text": "Paint booth LEL at 31% and rising - stop spraying and ventilate now.", "label": "URGENT", "sector": "automotive"}
+{"text": "Person detected inside Weld Robot 12 cell while robots in automatic. Cell halted.", "label": "URGENT", "sector": "automotive"}
+{"text": "Stamping Press 4 slide drifted down after stop - brake failure suspected, keep clear of the die area.", "label": "URGENT", "sector": "automotive"}
+{"text": "EOL Test Rig 1 high-voltage interlock failed open with the pack energized.", "label": "URGENT", "sector": "automotive"}
+{"text": "Hydrogen detector in the battery charging room at 1.2% vol, fans to boost and isolate chargers.", "label": "URGENT", "sector": "automotive"}
+{"text": "Paint Oven 2 burner flame failure with gas valve still reported open.", "label": "URGENT", "sector": "automotive"}
+{"text": "Body Shop Conveyor carrier dropped a body onto the walkway. Stop the conveyor and clear the area.", "label": "URGENT", "sector": "automotive"}
+{"text": "Coolant leak detected inside battery pack 88 on the EOL rig, isolation resistance collapsing.", "label": "URGENT", "sector": "automotive"}
+{"text": "Weld Robot 12 tips changed and dresser blade replaced, cycle counters reset.", "label": "INFO", "sector": "automotive"}
+{"text": "Sealant drum swapped on Sealer Robot 3, purge complete.", "label": "INFO", "sector": "automotive"}
+{"text": "Stamping Press 4 die change to the RH door inner done in 14 minutes.", "label": "INFO", "sector": "automotive"}
+{"text": "EOL Test Rig 1 high-voltage tester calibration renewed, valid for 12 months.", "label": "INFO", "sector": "automotive"}
+{"text": "Paint Oven 2 burner service completed and signed off.", "label": "INFO", "sector": "automotive"}
+{"text": "Battery module line yield 99.2% for first shift.", "label": "INFO", "sector": "automotive"}
+{"text": "Torque Station 9 nutrunner NR-4 returned from overhaul, counter set to zero.", "label": "INFO", "sector": "automotive"}
+{"text": "Body Shop Conveyor running at 61% of rated drive load, normal.", "label": "INFO", "sector": "automotive"}
+{"text": "Paint booth filters changed, pressure drop back to 90 Pa.", "label": "INFO", "sector": "automotive"}
+{"text": "Final Assembly line rate set to 52 jobs per hour for today.", "label": "INFO", "sector": "automotive"}
+{"text": "Robot backup for Body Shop cell 3 archived to the server.", "label": "INFO", "sector": "automotive"}
+{"text": "Dry room dew point steady at -41 °C.", "label": "INFO", "sector": "automotive"}
+{"text": "Model year changeover checklist signed for Final Assembly.", "label": "INFO", "sector": "automotive"}
+{"text": "Mantenimiento del horno de pintura vencido hace 5 días", "label": "WARNING", "sector": "automotive"}
+{"text": "Kühlwasserfilter am EOL-Prüfstand fast verstopft", "label": "WARNING", "sector": "automotive"}
+{"text": "Le bac de lubrifiant de la presse 4 est presque vide", "label": "WARNING", "sector": "automotive"}
+{"text": "CMMS priority 1: Stamping Press 4 clutch-brake monitor failed, press must not be cycled.", "label": "URGENT", "sector": "automotive"}
+{"text": "Battery module cell temperature 92 °C and climbing 3 °C per minute, thermal runaway risk.", "label": "URGENT", "sector": "automotive"}
+{"text": "Paint booth LEL at 48% with the extraction fans stopped.", "label": "URGENT", "sector": "automotive"}
+{"text": "Weld Robot 12 drew 19 kA, cable insulation burning at the gun.", "label": "URGENT", "sector": "automotive"}
+{"text": "Torque Station 9 nutrunner spun free and struck an operator's hand.", "label": "URGENT", "sector": "automotive"}
+{"text": "Paint Oven 2 at 260 °C, over-temperature cutout did not open.", "label": "URGENT", "sector": "automotive"}
+{"text": "EOL Test Rig 1 pack isolation resistance 12 kΩ with technicians touching the pack.", "label": "URGENT", "sector": "automotive"}
+{"text": "Battery Hall forklift punctured a module crate, electrolyte smell.", "label": "URGENT", "sector": "automotive"}
+{"text": "Final Assembly lift assist dropped an engine onto the line.", "label": "URGENT", "sector": "automotive"}
+{"text": "Body Shop Conveyor guard gone at the drive sprocket with the line running.", "label": "URGENT", "sector": "automotive"}
+{"text": "Sealer Robot 3 hydraulic line burst, oil spraying across the walkway.", "label": "URGENT", "sector": "automotive"}
+{"text": "Paint Shop solvent drum fire at the mixing room.", "label": "URGENT", "sector": "automotive"}
+{"text": "Person fell from the Stamping Press 4 die platform.", "label": "URGENT", "sector": "automotive"}
+{"text": "Battery Module Line laser enclosure door opened during welding, laser not stopped.", "label": "URGENT", "sector": "automotive"}
+{"text": "Charging station short circuit, cable melting at Battery Hall bay 6.", "label": "URGENT", "sector": "automotive"}
+{"text": "Final Assembly fuel fill station leak, petrol on the floor.", "label": "URGENT", "sector": "automotive"}
+{"text": "CMMS: weld tip dressing for Weld Robot 12 logged, next dress at 250 welds.", "label": "INFO", "sector": "automotive"}
+{"text": "Weld current on Weld Robot 12 averaging 9.8 kA, within the schedule.", "label": "INFO", "sector": "automotive"}
+{"text": "Oven temperature on Paint Oven 2 holding 182 °C.", "label": "INFO", "sector": "automotive"}
+{"text": "Cell temperature across the Battery Module Line between 24 and 27 °C.", "label": "INFO", "sector": "automotive"}
+{"text": "Paint booth LEL at 3%, normal during spraying.", "label": "INFO", "sector": "automotive"}
+{"text": "Torque Station 9 results 100% in tolerance this hour.", "label": "INFO", "sector": "automotive"}
+{"text": "Stamping Press 4 die lube tank refilled.", "label": "INFO", "sector": "automotive"}
+{"text": "Battery Hall fire suppression cylinders inspected, all in date.", "label": "INFO", "sector": "automotive"}
+{"text": "Booth humidity steady at 62%.", "label": "INFO", "sector": "automotive"}
+{"text": "Conveyor chain stretch measured at 0.8%, well within the 2% limit.", "label": "INFO", "sector": "automotive"}
+{"text": "Sealer bead width on target on the last 100 bodies.", "label": "INFO", "sector": "automotive"}
+{"text": "Battery Hall dry room dew point steady at -42 °C.", "label": "INFO", "sector": "automotive"}

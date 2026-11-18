@@ -5,7 +5,7 @@
 Five Port.os tasks, in the exact prompt formats the apps send. Targets are computed from the
 generated facts, not written by a model. Assets, wording and seeds differ from the test suite,
 so its realm-4 cases stay a fair held-out check after training.
-If classifiers/data/claude holds Claude-written alerts, the triage task uses them too.
+Extra alerts in classifiers/data/claude (hand-written, or from claude_data.py) feed the triage task too.
 """
 from __future__ import annotations
 
@@ -158,7 +158,7 @@ def main() -> None:
         (OUT / f"{name}.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in part),
                                            encoding="utf-8")
     print(f"{len(rows)} examples ({cut} train, {len(rows) - cut} val) across {len(SECTORS)} sectors; "
-          f"{len(claude_alerts)} Claude-written alerts available. Wrote {OUT.relative_to(HERE.parent)}")
+          f"{len(claude_alerts)} extra alerts available. Wrote {OUT.relative_to(HERE.parent)}")
 
 
 if __name__ == "__main__":

@@ -57,6 +57,13 @@ Anything missing makes its tests **skip with a reason** instead of failing.
 `python runner.py --manifest` writes `data/manifest.csv`, which lists every WAV and PNG to capture
 and the conditions for each (speaker, distance, SNR, lighting, skew).
 
+`python capture.py suite` walks that list one item at a time and puts each file where the suite looks for
+it. It checks the format (16 kHz 16-bit mono WAV, PNG), asks for the box around each detection target,
+and picks up where it stopped. `--record` captures with `arecord` and `ffmpeg` on the device,
+`--import-dir` takes files recorded elsewhere by name, and `--list` shows progress. The same tool covers
+the detector photos (`capture.py detector`) and the wake-word noise (`capture.py noise`) for
+[../training](../training/README.md). Its tests: `python -m pytest -q tools_tests`.
+
 Budget for a full device run: realm 4 alone is 3,500 local LLM calls. At a few tokens per second
 on this CPU that is many hours, so start with `--sample-pct`.
 
