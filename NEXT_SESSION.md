@@ -2551,11 +2551,19 @@ Notes: `uv` isn't on PATH on this machine; use `.venv/Scripts/python.exe`. QT la
 16:00 ET opens nothing. ARX.TO and RIG.TO were removed for 404-on-candles; pre-flight symbol
 validation now catches that class of failure at launch.
 
-## 18. Quantum-state engine (QuantPort Q-HFT): stage 2 frozen, the data run is next  🔴 NEXT (2026-11-28)
+## 18. Quantum-state engine (QuantPort Q-HFT): stage 2 RUN, every test FAILED  🟡 USER DECISION (2026-11-28)
 
 Research only. Nothing in `src/trading_live_claude/quantum/` reaches the Router, the gates or a broker.
 
-**Where it stands.**
+**Outcome, 2026-11-28.**
+- Stage 2 ran once, 19:26–19:55Z, after the freeze and the validity checks.
+- P1 (field) and P2 (quantum) were significantly **worse** than B: +0.020 [+0.002, +0.041] and +0.024 [+0.004, +0.046].
+- S1 and S2 had no effect.
+- Details are in `reports/qhft/stage2/README.md`, and the verbatim output is in `results/run_stage2.txt`.
+- 18.1 and 18.2 below are done. What is open is the 18.3 choice: retire the coupled network, or frame a
+  new stage with fresh data. It is the user's call.
+
+**Where it stood before the run.**
 - **Stage 1 FAILED its pre-registered test.** A 10-qubit network over ten Bansal_Spectre (BSM_Spectral)
   atoms lost to the 2-atom GJR + VIX baseline on next-week S&P volatility regimes: +0.156 nats per week
   [+0.084, +0.236] over 233 weeks. Record: `reports/qhft/stage1_2026-11-28/`.

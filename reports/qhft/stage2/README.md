@@ -1,13 +1,38 @@
-# Quantum state network, stage 2: built, validated and frozen, not yet run on data
+# Quantum state network, stage 2: RUN 2026-11-28. Every pre-registered test FAILS
 
 **Status:**
-- **Protocol frozen 2026-11-28T08:49:01Z**, before any stage-2 data was fetched.
-  - `PREREGISTRATION.md`: SHA-256 `755e3d6f…`.
-  - Spec `974b5b54…`.
-  - `FROZEN.json` binds 14 code files: the `quantum` package, `bsm_event.py` and the stage-2 scripts.
+- **Protocol frozen** 2026-11-28T08:49:01Z, before any stage-2 data: prereg `755e3d6f…`, spec `974b5b54…`,
+  14 code files bound in `FROZEN.json`.
+- **Data** fetched afterwards (`results/fred_hashes.txt`).
+- **Run once**, 19:26:54–19:55:11Z (`results/run_stage2.txt`).
+- **Data:** 329 weeks (2020-04-09 to 2026-11-18), 225 evaluated, scored on the 7 non-SPX assets.
+- **Validity:** every atom finite, and the run cut at week 200 reproduced all 97 overlapping weeks for every model.
+
+| Test | Mean log-loss difference (nats per asset-week) | Interval | Verdict |
+|---|---|---|---|
+| **P1** field equations, learned couplings, minus B | +0.0200 | [+0.0016, +0.0412] at 97.5% | **FAIL**, worse than B |
+| **P2** 8-qubit quantum, learned couplings, minus B | +0.0240 | [+0.0039, +0.0458] at 97.5% | **FAIL**, worse than B |
+| **S1** complementarity minus unconstrained (joint) | +0.0000 | [−0.0004, +0.0004] at 95% | **FAIL**, no effect (moved 2.0% of asset-weeks) |
+| **S2** Christoffersen–Diebold minus base rate | −0.0007 | [−0.0039, +0.0025] at 95% | **FAIL**, no effect |
+
+**What the diagnostics say** (95%; they change no verdict):
+- **The loss comes from the atom level, not from coupling.**
+  - `uncoupled - B` = +0.0172 [+0.0025, +0.0330]: shared weights over ten atoms lose to B's per-asset
+    model on two atoms.
+  - `field - uncoupled` = +0.0028 [−0.0091, +0.0143]: learned coupling neither helps nor hurts measurably.
+- **No quantum advantage.** `quantum - field` = +0.0040 [−0.0038, +0.0115]. All 8 quantum refits
+  stopped at the 200-iteration cap; the field refits all converged.
+- **The composite only tied.** `composite - B` = −0.0017 [−0.0073, +0.0042]. The final pool weights
+  were B 0.65, quantum 0.20, uncoupled 0.16, field 0.00.
+- **Direction is not forecastable from these atoms.** `dir_logit - base` = +0.0048 [−0.0019, +0.0123].
+- **The test was well powered.** The cross-asset correlation of loss differences was +0.03, so the
+  seven assets were close to independent evidence. The population was large enough; the effect was
+  absent, and the intervals sit on the wrong side of zero.
+- **Post-hoc only, not a finding.** `uncoupled` beat B on EURUSD (0.962 vs 0.992) and USDJPY
+  (0.909 vs 0.967). Those are the assets where B's `vol_premium` is a GJR-vs-GJR gap. Any use of
+  this needs fresh data and a new pre-registration.
+
 - **The code** is in `src/trading_live_claude/quantum/`, with 49 tests.
-- **Not yet run:** no stage-2 data has been fetched. The next session fetches it and runs once.
-- **Changes from here** go only through an appended, dated amendment and `freeze.py --amend`.
 - Nothing here touches the Router or any broker.
 
 ## What was built, and the validity test behind each piece
@@ -48,7 +73,7 @@ independent.
 
 The real machinery detects planted spillover 8/8 at 2, 4 and 8 assets, with 0/8 false passes.
 
-## Next session (data)
+## The data session (as run)
 
 ```bash
 reports/qhft/stage2/fetch_stage2.sh /tmp/fred2             # 1. fetch (frozen already; refuses otherwise)
