@@ -234,6 +234,11 @@ Gap-closure objectives live in `NEXT_SESSION.md` section 11.
   - Both uncertainty relations (S1, S2) had no effect.
   - The loss comes from the shared 10-atom layer, not from coupling. There was no quantum advantage over the field twin.
   - Never re-tune its constants on those weeks. Any follow-up is a new stage with fresh data and its own freeze.
+- **What is being incorporated next** (user, 2026-11-28; plan in NEXT_SESSION.md §18.6):
+  - Only the 2-atom regime forecaster **B**, moved to `analysis/vol_regime.py`. It climbs shadow (12+ weeks)
+    → §17 promotion gate → user approval, and only then becomes a trim-only entry overlay and a spectral-VaR supplement.
+  - The networks stay in shadow as challengers. Their jump-change claim is untested and needs its own freeze.
+  - Until it passes, nothing of theirs feeds society or the Router.
 - **Simulation.** The exact NumPy simulator is the reference. Qiskit is the optional `quantum` extra and only
   cross-checks it.
 - **Field equations.** Their coupling must stay contractive (`||J||_2 < 1`), or the solution is not unique.

@@ -2551,7 +2551,7 @@ Notes: `uv` isn't on PATH on this machine; use `.venv/Scripts/python.exe`. QT la
 16:00 ET opens nothing. ARX.TO and RIG.TO were removed for 404-on-candles; pre-flight symbol
 validation now catches that class of failure at launch.
 
-## 18. Quantum-state engine (QuantPort Q-HFT): stage 2 RUN, every test FAILED  🟡 USER DECISION (2026-11-28)
+## 18. Quantum-state engine (QuantPort Q-HFT): stage 2 RUN, every test FAILED; B to be incorporated (§18.6)  🔴 NEXT (2026-11-28)
 
 Research only. Nothing in `src/trading_live_claude/quantum/` reaches the Router, the gates or a broker.
 
@@ -2560,8 +2560,11 @@ Research only. Nothing in `src/trading_live_claude/quantum/` reaches the Router,
 - P1 (field) and P2 (quantum) were significantly **worse** than B: +0.020 [+0.002, +0.041] and +0.024 [+0.004, +0.046].
 - S1 and S2 had no effect.
 - Details are in `reports/qhft/stage2/README.md`, and the verbatim output is in `results/run_stage2.txt`.
-- 18.1 and 18.2 below are done. What is open is the 18.3 choice: retire the coupled network, or frame a
-  new stage with fresh data. It is the user's call.
+- 18.1 and 18.2 below are done.
+- **The 18.3 choice was made by the user on 2026-11-28.**
+  - Incorporate B into the model and the Router through the shadow → §17 gate → approval ladder.
+  - The networks run in shadow as challengers and as an untested jump-change signal.
+  - The plan is in **18.6**.
 
 **Where it stood before the run.**
 - **Stage 1 FAILED its pre-registered test.** A 10-qubit network over ten Bansal_Spectre (BSM_Spectral)
@@ -2695,6 +2698,120 @@ The same weeks cannot be reused to tune κ, Γ, t, the bounds or the readout.
     and diverge at strong coupling.
   - **Population hypothesis:** confirmed only for a real effect, and only as far as assets are
     independent. 16 assets at ρ = 0.5 count like about 2.
+
+### 18.6 Incorporating it into the model and the Router (user, 2026-11-28)  🔴 NEXT
+
+**Decided by the user, 2026-11-28.**
+- **What goes in.** The 2-atom regime forecaster **B** (`gjr_vol` + `vol_premium`, per asset) climbs the
+  promotion ladder. The field and quantum networks keep running in shadow as challengers.
+- **How it reaches the Router, once promoted.** A **trim-only entry overlay**: a multiplier in (0, 1] that
+  shrinks entries when next week is forecast Stress. Exits are never touched.
+  - It also **supplements the spectral VaR gate**, for detecting change in jump processes.
+  - Its output **feeds the graph representation and the simulated-society layer**.
+  - The user's view: the network output is useful there even though it does not beat B.
+- **Bar to act on paper:** at least **12 weeks** of forward shadow record, then the **§17 promotion gate**, then
+  the user's approval. §17's rule is the gate first and approval after, never the gate alone.
+
+**Reconciling this with the standing rule.**
+- CLAUDE.md says the quantum package may reach an order path only after passing a pre-registered test.
+- Stages 1 and 2 tested *regime forecasting*. **Jump-process change detection is a different claim and has
+  never been tested.** It gets its own definition, its own freeze, and its own shadow record (step A3).
+- Until it passes, the network's output may be journaled and written to the graph, but only under a
+  shadow predicate that the society and thesis readers do not consume.
+- The society multiplier reaches the Router, so feeding society before a pass would be wiring a failed
+  component into the order path. That needs the user to change the CLAUDE.md rule expressly, not by default.
+
+**Power at 12 weeks, stated in advance.**
+- 12 weeks × 7 assets is 84 asset-weeks.
+- That is enough to show **B beating climatology**. In stage 1, B scored 0.861 nats against the uniform 1.099.
+- It is **not** enough to separate the network from B: stage-2 differences were about 0.02 nats, and 225
+  weeks gave intervals about ±0.02 wide.
+- So at 12 weeks the gate can promote B. A challenger overtaking B would need far longer.
+
+#### A. Shadow record (build first; acts on nothing)
+
+- **A0. Move B out of the quantum package**, to `analysis/vol_regime.py`.
+  - The forecaster is plain logistic regression and needs nothing quantum.
+  - `quantum/panel.py` keeps importing it, so nothing is removed and the frozen stage-2 code stays
+    reproducible at its commit.
+  - Then the CLAUDE.md quantum rule governs only the networks.
+- **A1. `REGIME_FORECAST`**, a new name added to `LedgerEvent` first, on the shared, locked `thesis` stream.
+  - **One row per asset per decision week:** the decision date, the horizon (5 trading days), each model's
+    three regime probabilities, the panel fingerprint, the spec fingerprint, the code content hash, and
+    `replay: false`.
+  - **No outcome is stored.** Outcomes are derived when scoring, from point-in-time prices, the same rule
+    as `audit/semantics.py`.
+- **A2. A weekly shadow job**, `scripts/regime_shadow.py` (or `trading regime shadow`).
+  - It builds the panel with `quantum.atoms.load_panel` and fits B and the challengers on matured weeks only.
+  - It journals next week's forecasts **before** their labels exist.
+  - Data comes from FRED, behind the "FRM-Claude market data" environment. The FX H.10 series lag about a week.
+  - 🔴 **User decision:** run it as a scheduled weekly task or by hand.
+- **A3. Define, then freeze, the jump-change claim before its record counts.** Test first: a statement, a
+  score, a baseline, a pass rule.
+  - **Candidate statement:** changes in the network's state forecast next week's jump events
+    (`|r| > k * sigma_GJR`) across the panel, measured as the shift in node states `m` or in the coupling norm.
+  - **Score:** log loss / AUC on the jump indicator.
+  - **Baseline:** B's Stress probability plus BSM's own `breach_rate`.
+  - **Pass rule:** frozen with `freeze.py`, same discipline as stage 2.
+  - 🔴 **User decision:** the jump definition (`k`) and the baseline.
+- **A4. Graph feed, shadow only.** Edges `asset —regime→ Stress` (weight = probability) and the jump signal go
+  into `state/intel_graph.jsonl` under a `quantum_shadow` predicate. A test proves the society and thesis
+  readers ignore that predicate.
+
+#### B. Promotion gate
+
+- Reuse the §17 phase-5 `promotion_gate` once it is built. Do not write a second one.
+- **For B:**
+  - **Score:** forward rows only (`replay` false, recorded before their outcome, chain verified).
+  - **Test:** log loss against per-asset climatology, with the week-clustered bootstrap.
+  - **Minimum:** 12 weeks.
+- **For a challenger:** the same, against B, at a stricter level.
+- **For the jump signal:** its own frozen rule from A3.
+
+#### C. Router integration (only after the gate passes and the user approves)
+
+**C1. The regime overlay**, modelled on `_apply_society_influence`.
+- **Dependency direction:** `Router.regime_view: Callable[[str], tuple[float, str] | None]` supplies
+  `(multiplier, forecast_id)`, so the Router imports nothing from `analysis/` or `quantum/`.
+- **Intent fields:** `OrderIntent.regime_multiplier`, `regime_forecast_id` and `regime_applied`. The last
+  keeps it idempotent across the card path.
+- **Scope:** BUY entries only, before the size gates. It never enlarges, and it never touches an exit or a
+  reducing order.
+- **Formula:** `multiplier = clip(1 - alpha * P(Stress), floor, 1)`, with `alpha` and `floor` in
+  `config/trading.yaml`, carried by `SessionPlan` (paper equals money, so nothing is added to
+  `NECESSARY_DIFFERENCES`).
+- **Recording:** each trim is a `RISK_TRIMMED` row with reason `regime_stress=…`. The forecast id, the
+  probabilities and the multiplier go into `GateDecision.observed`, so `trading audit replay` re-runs it.
+  The thresholds move `risk_check_version`.
+- 🔴 **User decisions:** `alpha` and `floor`, and the **symbol → regime-asset map** (an IB equity uses the
+  SPX or NDX regime? crypto uses BTC? FX uses EURUSD or USDJPY?). Draft the map from `desk_policy.py`
+  asset classes.
+
+**C2. Supplementing the spectral VaR gate.**
+- When `P(Stress)` is high, the gate's cap tightens: `cap * (1 - beta * P(Stress))`.
+- It stays opt-in, entries only, and trim-or-reject only. The regime input is recorded in `observed`.
+- Optionally, the promoted jump signal from A3 widens the horizon or switches it to GJR paths.
+
+**C3. Graph and society.**
+- Once promoted, the `quantum_shadow` edges are re-emitted under an acting predicate.
+- The society brief gains the regime state.
+- The society influence is already trim-only, so this adds no new way to enlarge an order.
+
+**Tests, written before each piece:**
+- point-in-time / lookahead (truncation);
+- the overlay never enlarges an order, and exits and reducing orders pass;
+- replay reproduces the trim;
+- paper equals money (`tests/test_session.py`);
+- an import-boundary test: neither `execution/` nor `risk/` imports `quantum/`;
+- `tests/test_runbook.py` updated for any new desk command.
+
+#### D. Order of work for the next session
+
+1. A0, then A1 and A2: B and the challengers start journaling.
+2. A3: the user settles `k` and the baseline, then the claim is frozen. A4 follows.
+3. B when §17's gate exists. C is built and tested on paper only after the gate passes and the user approves.
+   C is never switched on in money until paper has run a full week under it, and the money session's
+   fingerprint matches.
 
 ## Queue — correctness bugs
 
