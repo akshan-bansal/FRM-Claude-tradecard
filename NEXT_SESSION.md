@@ -5,6 +5,60 @@ superseded, or closed by an explicit user decision; the full pre-prune text is i
 (last committed version: `4d471f3`) and in the session scratchpad backup
 `NEXT_SESSION.backup-2026-09-16.md`.
 
+## Session 2026-12-03 — QuantMedia research incorporated (code-complete, unit-tested; not run on real data)
+
+The comparison with quantmedia.io and what each piece does is in `docs/QUANTMEDIA_COMPARISON.md`.
+
+**First pass: research tools (read-only).**
+- `backtest/sharpe_inference.py`: PSR, DSR, MinTRL and the effective trial count. Every backtest
+  report now carries PSR and MinTRL, and `tune` prints PSR and DSR columns.
+- `portfolio/hrp.py`: HRP, with an optional RMT-denoised variant.
+- `microstructure/vpin.py`: VPIN (BVC, tick rule, true aggressor side).
+- `signals/confluence.py` and `analysis/breadth.py`: the 30-check score, breadth and sector
+  confluence, plus the `confluence_30` strategy.
+- `backtest/liquidity.py`: Roll and Corwin-Schultz spread estimators, square-root impact, and
+  `CostModel.from_bars`.
+- New commands: `sharpe-stats`, `hrp`, `breadth`, `vpin`, `backtest --net-costs`.
+
+**Second pass: wired into the desk. All of it is opt-in and off by default.**
+- **DSR tune filter.**
+  - `pick_config(dsr_min=, deflation=)`. Turn it on with `tune_dsr_min` or `tune --dsr-min`.
+  - `walk_forward_dsr_filter` and `trading tune-wf` compare selection with and without the filter
+    out of sample. Folds with nothing eligible hold cash.
+- **VPIN gate.**
+  - `risk/toxicity.py`, as `Router._gate` step 11b: entries only, reject only.
+  - It is recorded in `observed["vpin"]` and `thresholds.vpin`, and has a replay stub in
+    `audit/replay.py`.
+  - The new `LedgerEvent`s `QUOTES_WITHDRAWN` and `QUOTES_RESTORED` cover the paper market
+    maker's stand-down (`kraken-mm --vpin-max-cdf`, ledger stream `mm`).
+  - Session knobs: `vpin_max_cdf`, `vpin_max_age_s`, `vpin_lookback_hours`,
+    `vpin_buckets_per_day` and `vpin_window`, all in `SessionPlan.vpin`, plus
+    `--vpin-max-cdf` on every runner.
+- **HRP allocator mode.**
+  - `PortfolioAllocator(method="hrp", hrp_denoise=)`, reached through `allocator_method` /
+    `allocator_hrp_denoise` (`SessionPlan`, `--allocator-method`) for the QT, IB and Kraken
+    size bias.
+  - `backtest_books` and `compare_allocators` run every allocator on one set of ranker fits.
+    The command is `trading book-compare`.
+- **Breadth in the regime.**
+  - The `RegimeClassifier` breadth gate (floor at or below 10%, 1 at or above 30%, shifted a bar).
+  - `universe_breadth`, and `regime_breadth=` on `build_book` / `backtest_book`.
+  - `trading book-compare --benchmark XIC.TO --breadth`.
+
+**Before relying on any of it:**
+- Run `trading tune-wf --dsr-min 0.95` and `trading book-compare --benchmark XIC.TO --breadth` on
+  real history. Turning on `tune_dsr_min` or `allocator_method: hrp` is the desk's call after that.
+  One history is one draw, and `scripts/risk_guard_analysis.py` rules still apply to judging guards.
+- The VPIN gate needs a live Kraken tape. Start a Kraken paper session with `--vpin-max-cdf 0.9`
+  and check that the `RISK_CHECK` rows carry `observed.vpin` with `covered: true` and a fresh
+  `age_s`.
+- **Every risk-check version moved.** `Router._gate` gained step 11b and `gate_thresholds` gained a
+  `vpin` key. As with any gate change, ledger rows written before this replay as `code changed`.
+  That is the designed signal, not a fault.
+- Sessions still do not use the regime classifier at all; their allocators run at
+  `regime_scalar=1.0`. Breadth reaches the pipeline, not the live runners. Whether runners should
+  read a regime at all is a separate decision.
+
 ## Session 2026-09-30 — QuantPort.io basket gate (code-complete, unit-tested; not run live)
 
 Dash renamed QuantPort.io. New **BASKET** tab (first) beside **IB ACCESS**, both ahead of Approvals.

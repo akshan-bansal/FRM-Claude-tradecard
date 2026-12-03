@@ -33,6 +33,7 @@ STRATEGY_FAMILY: dict[str, str] = {
     "ts_momentum": "momentum",
     "dual_ma": "momentum",
     "high_52w_breakout": "momentum",
+    "confluence_30": "momentum",  # 10 of its 30 checks are trend, 8 more momentum/ROC
     "atr_channel": "volatility",
     "bbwidth_squeeze": "volatility",
     "vol_target": "volatility",

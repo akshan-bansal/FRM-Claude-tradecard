@@ -11,6 +11,7 @@ from .base import Strategy, StrategyContext
 from .candlestick import CANDLE_STRATEGIES, CandlestickStrategy
 from .composite import CompositeStrategy, DefaultComposite
 from .examples.bollinger import BollingerMeanRevert
+from .examples.confluence import Confluence30
 from .examples.ema_crossover import EmaCrossover
 from .examples.macd import MacdSignalCross
 from .examples.mean_reversion import BbRsiCombo, Rsi2Connors, ZScoreOU
@@ -43,6 +44,8 @@ STRATEGIES: dict[str, type[Strategy]] = {
     "ts_momentum": TsMomentum,
     "dual_ma": DualMa,
     "high_52w_breakout": High52wBreakout,
+    # multi-indicator confluence (QuantMedia's 30-check scan, per bar)
+    "confluence_30": Confluence30,
     # volatility
     "atr_channel": AtrChannel,
     "bbwidth_squeeze": BbWidthSqueeze,

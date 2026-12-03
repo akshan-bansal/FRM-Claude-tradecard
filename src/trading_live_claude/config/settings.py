@@ -180,6 +180,18 @@ class Settings(BaseSettings):
     spectral_var_cap: float | None = Field(default=None, gt=0.0, le=1.0)  # None = gate off
     spectral_var_level: float = Field(default=0.99, gt=0.5, lt=1.0)
     spectral_var_horizon: int = Field(default=1, ge=1, le=60)
+    # VPIN order-flow toxicity gate (risk/toxicity.py): entries wait while a covered symbol's VPIN sits at
+    # or above this percentile of its own history. None = gate off. Kraken is the venue with a public tape.
+    vpin_max_cdf: float | None = Field(default=None, gt=0.0, le=1.0)
+    vpin_max_age_s: float = Field(default=900.0, gt=0.0)        # an older reading rejects, never passes
+    vpin_lookback_hours: float = Field(default=6.0, gt=0.0)
+    vpin_buckets_per_day: int = Field(default=500, ge=10)
+    vpin_window: int = Field(default=50, ge=5)
+    # Allocator weighting for the session's size bias: "score_vol" (score / vol, de-crowded) or "hrp".
+    allocator_method: Literal["score_vol", "hrp"] = "score_vol"
+    allocator_hrp_denoise: bool = False                         # Marchenko-Pastur filter before HRP
+    # `trading tune`: only combos whose deflated Sharpe reaches this are eligible. None = off.
+    tune_dsr_min: float | None = Field(default=None, gt=0.0, lt=1.0)
     hedge_symbol: str = ""                   # UUP to run the dollar-hedge overlay
     # Set this to the money you plan to trade. Whole-unit rounding, the minimum ticket and fees all scale
     # with it, so a rehearsal at another size does not translate.
@@ -333,6 +345,14 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "spectral_var_cap",
     "spectral_var_level",
     "spectral_var_horizon",
+    "vpin_max_cdf",
+    "vpin_max_age_s",
+    "vpin_lookback_hours",
+    "vpin_buckets_per_day",
+    "vpin_window",
+    "allocator_method",
+    "allocator_hrp_denoise",
+    "tune_dsr_min",
     "hedge_symbol",
     "paper_starting_equity",
     "paper_costs",

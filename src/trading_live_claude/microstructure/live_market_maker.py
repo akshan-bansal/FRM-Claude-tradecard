@@ -15,17 +15,27 @@ This is the bridge between the live feed (:mod:`.kraken_l2`) and the A-S quoting
 **Paper only.** Nothing here places an order or touches a broker. Live quoting stays behind the
 project's human go-live gate; this loop just shows what the policy would do and tracks paper P&L
 and inventory. Fill randomness is seedable for reproducible tests.
+
+**Toxicity stand-down (opt-in).** Given ``toxicity`` (a ``risk.toxicity.VpinGate.check`` bound to
+the pair), the maker withdraws both quotes while the gate rejects: no quotes, no modeled fills,
+inventory held. ``on_toxicity(withdrawn, check)`` fires on each change of state, which the CLI
+journals as ``QUOTES_WITHDRAWN`` / ``QUOTES_RESTORED``. Without it, behaviour is unchanged.
 """
 from __future__ import annotations
 
+import math
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from .kraken_l2 import BookUpdate
 from .simulator import FillModel
+
+if TYPE_CHECKING:
+    from ..risk.toxicity import ToxicityCheck
 
 
 @dataclass(frozen=True)
@@ -56,6 +66,8 @@ class MMState:
     cash: float
     pnl: float           # marked to microprice
     fills: int
+    withdrawn: bool = False       # quotes pulled by the toxicity gate (bid/ask are NaN)
+    withdraw_reason: str = ""
 
 
 @dataclass
@@ -70,6 +82,9 @@ class PaperMarketMaker:
     step: int = 0
     _mids: deque[float] = field(default_factory=lambda: deque(maxlen=60))
     _ofi_scale: float = 1.0
+    toxicity: Callable[[], ToxicityCheck] | None = None
+    on_toxicity: Callable[[bool, ToxicityCheck], None] | None = None
+    withdrawn: bool = False
 
     def __post_init__(self) -> None:
         self._mids = deque(maxlen=self.cfg.sigma_window)
@@ -98,6 +113,22 @@ class PaperMarketMaker:
         self._mids.append(micro)
         bid, ask, reservation, half = self.quotes(micro, update.ofi)
 
+        reason = ""
+        if self.toxicity is not None:
+            check = self.toxicity()
+            reason = check.reason or ""
+            if bool(reason) != self.withdrawn:
+                self.withdrawn = bool(reason)
+                if self.on_toxicity is not None:
+                    self.on_toxicity(self.withdrawn, check)
+        if self.withdrawn:
+            self.step += 1
+            return MMState(step=self.step, microprice=micro, sigma=self._sigma(), ofi=update.ofi,
+                           reservation=reservation, bid=math.nan, ask=math.nan, half_spread=half,
+                           inventory=self.inventory, cash=self.cash,
+                           pnl=self.cash + self.inventory * micro, fills=self.fills,
+                           withdrawn=True, withdraw_reason=reason)
+
         # Modeled fills: Poisson intensity on each quote's distance from the microprice.
         if self.inventory < c.inventory_limit and self._fill.fills(micro - bid, c.fill_dt, self.rng):
             self.inventory += c.quote_size
@@ -117,7 +148,10 @@ class PaperMarketMaker:
 
 async def run_paper_market_maker(symbol: str, *, on_state: Callable[[MMState], None],
                                  cfg: MMConfig | None = None, depth: int = 10,
-                                 max_messages: int | None = None) -> PaperMarketMaker:
+                                 max_messages: int | None = None,
+                                 toxicity: Callable[[], ToxicityCheck] | None = None,
+                                 on_toxicity: Callable[[bool, ToxicityCheck], None] | None = None,
+                                 ) -> PaperMarketMaker:
     """Drive a :class:`PaperMarketMaker` off the live Kraken book, calling ``on_state`` each update.
 
     Paper only — subscribes to public L2 data and never posts an order. Returns the maker so the
@@ -125,7 +159,7 @@ async def run_paper_market_maker(symbol: str, *, on_state: Callable[[MMState], N
     """
     from .kraken_l2 import stream_order_book
 
-    mm = PaperMarketMaker(cfg=cfg or MMConfig())
+    mm = PaperMarketMaker(cfg=cfg or MMConfig(), toxicity=toxicity, on_toxicity=on_toxicity)
     await stream_order_book(symbol, depth=depth, max_messages=max_messages,
                             on_update=lambda u: on_state(mm.on_book(u)))
     return mm

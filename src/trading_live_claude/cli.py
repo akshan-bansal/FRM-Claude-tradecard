@@ -5,6 +5,7 @@ across the board is ``paper``.
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 from dataclasses import fields
@@ -18,6 +19,7 @@ from rich.table import Table
 from .analysis import build_signal_matrix, render_matrix_markdown
 from .audit.ledger import Ledger
 from .backtest import BacktestEngine
+from .backtest.sharpe_inference import TrialDeflation
 from .brokers import PaperBroker, QuestradeBroker
 from .brokers.fresh import guard_feed
 from .config import get_settings
@@ -129,6 +131,9 @@ _O_BASKET = typer.Option(
 _O_SPECTRAL_CAP = typer.Option(None, help="Spectral VaR gate: cap an entry's tail loss at this fraction of equity.")
 _O_SPECTRAL_LEVEL = typer.Option(None, help="Spectral VaR confidence level.")
 _O_SPECTRAL_HORIZON = typer.Option(None, help="Spectral VaR horizon in days.")
+_O_VPIN = typer.Option(None, help="VPIN toxicity gate: entries wait at or above this VPIN percentile "
+                                  "(e.g. 0.9). Kraken's public tape only; exits are never gated.")
+_O_ALLOCATOR = typer.Option(None, help="Size-bias weighting for this run: score_vol (default) or hrp.")
 _O_FUTURES = typer.Option("", help="IB only: futures roots to resolve as FUT front-month, e.g. 'ES,NQ,GC'.")
 _O_TRANSPORT = typer.Option("web", help="IB only: web (Client Portal Gateway) or socket (TWS/IB Gateway).")
 
@@ -314,6 +319,8 @@ def backtest(
     years: float = typer.Option(3.0, help="Years of history to fetch"),
     interval: str = typer.Option("1d", help="Candle interval: 1d, 1h, 30m, 15m, 5m, 1m"),
     out: Path = typer.Option(_DEFAULT_REPORTS_DIR, help="Output dir for report"),
+    net_costs: bool = typer.Option(
+        False, help="Charge spread (Corwin-Schultz) + square-root impact estimated from the bars"),
 ) -> None:
     """Run a single-symbol backtest and save a markdown report."""
     settings = get_settings()
@@ -327,13 +334,299 @@ def backtest(
 
     strat = _strategy_or_die(strategy)
     engine = BacktestEngine()
+    cost_note = ""
+    if net_costs:
+        from .analysis.asset_spec import EquitySpec, spec_for
+        from .backtest.costs import CostModel
+
+        spec = spec_for(symbol)
+        # Estimated from the first 63 bars only, so the costs do not read later liquidity.
+        cm = CostModel.from_bars(df.head(63), notional=engine.starting_equity,
+                                 is_etf=isinstance(spec, EquitySpec) and spec.is_etf)
+        engine = BacktestEngine(cost_model=cm)
+        cost_note = (f"\n\n## Costs\n- Per side: {cm.per_side_bps:.1f} bps (half-spread {cm.half_spread_bps:.1f}, "
+                     f"impact {cm.impact_bps:.1f}, commission {cm.commission_bps:.1f}, "
+                     f"slippage {cm.slippage_bps:.1f}; estimated from the first 63 bars)")
     result = engine.run(strategy=strat, df=df, symbol=symbol, timeframe=interval)
-    md = result.summary_markdown()
+    md = result.summary_markdown() + cost_note
     out.mkdir(parents=True, exist_ok=True)
     report_path = out / f"{strategy}_{symbol.replace('.', '_')}.md"
     report_path.write_text(md, encoding="utf-8")
     console.print(md)
     console.print(f"\n[green]Report written:[/green] {report_path}")
+
+
+@app.command(name="sharpe-stats")
+def sharpe_stats(
+    sharpe: float = typer.Option(..., help="Observed Sharpe ratio (annualised unless --per-period)"),
+    n: int = typer.Option(..., help="Number of return observations behind it"),
+    skew: float = typer.Option(0.0, help="Skewness of the returns"),
+    kurtosis: float = typer.Option(3.0, help="Raw kurtosis (normal = 3, not excess)"),
+    benchmark: float = typer.Option(0.0, help="Benchmark Sharpe, same units as --sharpe"),
+    trials: float = typer.Option(1.0, help="Strategies tried before picking this one (effective)"),
+    sd_sharpe: float = typer.Option(
+        0.0, help="Std of Sharpe across those trials, same units; 0 = sqrt(1/n) null dispersion"),
+    periods_per_year: int = typer.Option(252, help="Periods per year, to de-annualise"),
+    per_period: bool = typer.Option(False, help="Inputs are already per-period Sharpe ratios"),
+) -> None:
+    """PSR, DSR and minimum track record length for a Sharpe ratio. Offline calculator."""
+    from .backtest.sharpe_inference import (
+        expected_max_sharpe,
+        min_track_record_length,
+        psr,
+    )
+
+    k = 1.0 if per_period else math.sqrt(periods_per_year)
+    sr, bench = sharpe / k, benchmark / k
+    sd = sd_sharpe / k if sd_sharpe > 0 else math.sqrt(1.0 / max(n, 1))
+    max_sr = expected_max_sharpe(sd, trials)
+    t = Table(title="Sharpe inference (per-period figures in brackets)")
+    t.add_column("measure")
+    t.add_column("value")
+    t.add_row("Sharpe", f"{sharpe:.3f}  [{sr:.4f}]")
+    t.add_row("PSR vs benchmark", f"{psr(sr, bench, n, skew, kurtosis):.2%}")
+    t.add_row(r"E\[max Sharpe] of luck",f"{max_sr * k:.3f}  [{max_sr:.4f}]  over {trials:g} trials")
+    t.add_row("DSR", f"{psr(sr, max(bench, max_sr), n, skew, kurtosis):.2%}")
+    trl = min_track_record_length(sr, bench, skew, kurtosis)
+    t.add_row("MinTRL @95%", "never (Sharpe <= benchmark)" if math.isinf(trl)
+              else f"{trl:,.0f} periods ({trl / periods_per_year:.1f} years)")
+    console.print(t)
+    console.print("[dim]Assumes i.i.d. returns and net-of-cost figures. A PSR on gross returns "
+                  "measures a stream that could not have been captured.[/dim]")
+
+
+@app.command(name="hrp")
+def hrp(
+    symbols: str = typer.Option(..., help="Comma-separated symbols (at least 2)"),
+    years: float = typer.Option(3.0, help="Years of daily history"),
+    holdout: float = typer.Option(0.3, help="Fraction of the window kept out-of-sample"),
+    linkage: str = typer.Option("single", help="single | average | complete"),
+    shrinkage: float = typer.Option(0.3, help="Min-variance baseline shrinkage toward diagonal"),
+) -> None:
+    """Compare HRP (raw and RMT-denoised) with inverse-vol, min-variance and equal weight.
+
+    Research view: fits on the first part of the window, reports realised volatility and drawdown
+    on the held-out part. Nothing here sizes an order; the live book's allocator is unchanged.
+    """
+    from .portfolio.hrp import (
+        hrp_weights,
+        inverse_volatility_weights,
+        min_variance_weights,
+        portfolio_stats,
+    )
+
+    if linkage not in ("single", "average", "complete"):
+        console.print(f"[red]Unknown linkage {linkage!r}.[/red]")
+        raise typer.Exit(code=2)
+    sym_list = [s.strip().upper() for s in symbols.split(",") if s.strip()]
+    if len(sym_list) < 2:
+        console.print("[red]Need at least two symbols.[/red]")
+        raise typer.Exit(code=2)
+    settings = get_settings()
+    market = MarketData(_make_questrade(settings), cache=CandleCache(settings.data_cache_dir))
+    closes: dict[str, pd.Series] = {}
+    for s in sym_list:
+        df = market.history(symbol=s, years=years, interval="1d")
+        if df.empty:
+            console.print(f"[yellow]{s}: no data, left out.[/yellow]")
+            continue
+        closes[s] = pd.Series(df["close"].to_numpy(), index=pd.to_datetime(df["time"]).dt.normalize())
+    rets = pd.DataFrame(closes).sort_index().pct_change().dropna()
+    rets = rets.loc[:, rets.var() > 0]
+    if rets.shape[1] < 2 or len(rets) < 60:
+        console.print("[red]Too few aligned assets or observations for a comparison.[/red]")
+        raise typer.Exit(code=1)
+    split = int(len(rets) * (1.0 - holdout))
+    fit, test = rets.iloc[:split], rets.iloc[split:]
+    raw = hrp_weights(fit, linkage=linkage)  # type: ignore[arg-type]
+    den = hrp_weights(fit, linkage=linkage, denoise=True)  # type: ignore[arg-type]
+    books = {
+        f"HRP ({linkage})": raw.weights,
+        "HRP denoised": den.weights,
+        "Inverse vol": inverse_volatility_weights(fit),
+        f"MinVar shrunk {shrinkage:g}": min_variance_weights(fit, shrinkage=shrinkage),
+        "Equal weight": pd.Series(1.0 / fit.shape[1], index=fit.columns),
+    }
+    wt = Table(title=f"Weights fitted on {len(fit)} days, quasi-diagonal order")
+    wt.add_column("symbol")
+    for name in books:
+        wt.add_column(name)
+    for s in raw.order:
+        wt.add_row(s, *(f"{w[s]:.1%}" for w in books.values()))
+    console.print(wt)
+    st = Table(title=f"Held-out {len(test)} days (fixed weights, no costs)")
+    for col in ("book", "vol in", "vol out", "drift", "max DD out", "max w", "shorts", "N eff"):
+        st.add_column(col)
+    for name, w in books.items():
+        a, b = portfolio_stats(w, fit), portfolio_stats(w, test)
+        st.add_row(name, f"{a['annual_vol']:.1%}", f"{b['annual_vol']:.1%}",
+                   f"{b['annual_vol'] / a['annual_vol'] - 1:+.0%}", f"{b['max_drawdown']:.1%}",
+                   f"{a['max_weight']:.1%}", f"{a['short_weight']:.1%}", f"{a['n_effective']:.1f}")
+    console.print(st)
+    for note in den.notes:
+        console.print(f"[yellow]{note}[/yellow]")
+    console.print("[dim]Drift = held-out vol vs fitted vol; smaller means the book kept its risk "
+                  "promise. One window is one draw, not a verdict.[/dim]")
+
+
+@app.command(name="book-compare")
+def book_compare(
+    symbols: str = typer.Option("", help="Comma-separated universe (empty = curated tune universe)"),
+    years: float = typer.Option(6.0, help="Years of daily history"),
+    horizon: int = typer.Option(21, help="Rebalance / label horizon in bars"),
+    train_min: int = typer.Option(504, help="Bars before the first out-of-sample rebalance"),
+    benchmark: str = typer.Option("", help="Regime benchmark symbol (e.g. XIC.TO). Empty = no regime"),
+    breadth: bool = typer.Option(False, help="Also run the current book with breadth in the regime"),
+    cost_bps: float = typer.Option(10.0, help="Per-side turnover cost in bps"),
+) -> None:
+    """Walk the ranker book forward under the current allocator and HRP (raw, denoised).
+
+    One ranker fit per rebalance feeds every allocator, so the curves differ by the weighting alone.
+    With --benchmark and --breadth it also shows the current book with the breadth gate in the
+    regime. Research view: writes nothing, places nothing. Needs the 'ml' extra.
+    """
+    from .analysis.breadth import universe_breadth
+    from .backtest.costs import CostModel
+    from .portfolio import PortfolioAllocator, backtest_book, compare_allocators
+
+    if breadth and not benchmark:
+        console.print("[red]--breadth is a gate of the regime: pass --benchmark too.[/red]")
+        raise typer.Exit(code=2)
+    settings = get_settings()
+    market = MarketData(_make_questrade(settings), cache=CandleCache(settings.data_cache_dir))
+    sym_list = [s.strip().upper() for s in symbols.split(",") if s.strip()] or list(DEFAULT_TUNE_UNIVERSE)
+    prices = {s: df for s in sym_list if not (df := market.history(symbol=s, years=years, interval="1d")).empty}
+    if len(prices) < 5:
+        console.print("[red]Need at least 5 symbols with data.[/red]")
+        raise typer.Exit(code=1)
+    bench = None
+    if benchmark:
+        bdf = market.history(symbol=benchmark, years=years, interval="1d")
+        bench = pd.Series(bdf["close"].to_numpy(), index=pd.Index(bdf["time"]))
+    cost = CostModel(slippage_bps=0.0, half_spread_bps=cost_bps)
+    books = compare_allocators(prices, horizon=horizon, train_min=train_min, cost=cost, regime_benchmark=bench)
+    if breadth:
+        books["current + breadth regime"] = backtest_book(
+            prices, allocator=PortfolioAllocator(), horizon=horizon, train_min=train_min, cost=cost,
+            regime_benchmark=bench, regime_breadth=universe_breadth(prices))
+    t = Table(title=f"Ranker book, walk-forward net of {cost_bps:g} bps/side ({len(prices)} names)")
+    for col in ("book", "net return", "Sharpe (net)", "max DD", "turnover", "cost drag", "rebalances"):
+        t.add_column(col)
+    for name, r in books.items():
+        t.add_row(name, f"{r.net_return:+.1%}", f"{r.sharpe_net:.2f}", f"{r.max_drawdown_net:.1%}",
+                  f"{r.avg_turnover:.2f}", f"{r.cost_drag:.1%}", str(r.n_rebalances))
+    first = next(iter(books.values()))
+    t.add_row("equal-weight universe", f"{first.bench_return:+.1%}", "", "", "", "", "")
+    console.print(t)
+    console.print("[dim]allocator_method / allocator_hrp_denoise in trading.yaml switch the sessions' size "
+                  "bias; nothing here changes them. One history is one draw.[/dim]")
+
+
+@app.command(name="breadth")
+def breadth_cmd(
+    symbols: str = typer.Option("", help="Comma-separated symbols (empty = curated tune universe)"),
+    years: float = typer.Option(2.0, help="Years of daily history per name"),
+    threshold: int = typer.Option(22, help="Confluence score (of 30) that counts a name in"),
+    sector_map: Path | None = typer.Option(
+        None, help="JSON {symbol: sector}; default reads each symbol's AssetSpec sector"),
+    history: int = typer.Option(10, help="Trailing dates of the breadth series to print"),
+) -> None:
+    """Signal breadth and sector confluence of the 30-check score across a universe (read-only)."""
+    import json
+
+    from .analysis.asset_spec import spec_for
+    from .analysis.breadth import breadth_series, breadth_snapshot, score_panel, sector_confluence
+
+    sym_list = [s.strip().upper() for s in symbols.split(",") if s.strip()] or list(DEFAULT_TUNE_UNIVERSE)
+    settings = get_settings()
+    market = MarketData(_make_questrade(settings), cache=CandleCache(settings.data_cache_dir))
+    frames: dict[str, pd.DataFrame] = {}
+    for s in sym_list:
+        try:
+            frames[s] = market.history(symbol=s, years=years, interval="1d")
+        except Exception as exc:  # one bad symbol must not sink the cross-section
+            console.print(f"[yellow]{s}: {exc}[/yellow]")
+    panel = score_panel(frames)
+    if panel.empty:
+        console.print("[red]No names could be scored.[/red]")
+        raise typer.Exit(code=1)
+    snap = breadth_snapshot(panel, threshold=threshold)
+    console.print(f"[bold]Breadth {snap.date.date()}[/bold]: {snap.at_threshold}/{snap.scored} names "
+                  f"at >= {threshold}/30 = {snap.breadth_pct:.1f}% ({snap.band}); "
+                  f"median score {snap.median_score:.0f}, mean {snap.mean_score:.1f}")
+    series = breadth_series(panel, threshold=threshold).tail(history)
+    t = Table(title="Breadth history (point-in-time, recomputed from each bar)")
+    for col in ("date", "scored", "at threshold", "breadth", "median"):
+        t.add_column(col)
+    for d, r in series.iterrows():
+        t.add_row(str(pd.Timestamp(d).date()), str(int(r["scored"])), str(int(r["at_threshold"])),
+                  f"{r['breadth_pct']:.1f}%", f"{r['median_score']:.0f}")
+    console.print(t)
+    if sector_map is not None:
+        sectors = {str(k).upper(): str(v) for k, v in json.loads(sector_map.read_text(encoding="utf-8")).items()}
+    else:
+        sectors = {s: getattr(spec_for(s), "sector", "") for s in panel.columns}
+    sc = sector_confluence(panel, sectors, threshold=threshold)
+    if sc.empty:
+        console.print("[dim]No sector has 3+ scored names with a known sector; pass --sector-map.[/dim]")
+        return
+    st = Table(title="Sector confluence")
+    for col in ("rank", "sector", "scored", "breadth", "mean", "top"):
+        st.add_column(col)
+    for _, r in sc.iterrows():
+        st.add_row(str(r["rank"]), r["sector"], str(r["scored"]), f"{r['breadth_pct']:.0f}%",
+                   f"{r['mean_score']:.1f}", f"{r['top_symbol']} ({r['top_score']:.0f})")
+    console.print(st)
+
+
+@app.command(name="vpin")
+def vpin_cmd(
+    pair: str = typer.Option("XBTUSD", help="Kraken pair (public trades, no key needed)"),
+    hours: float = typer.Option(6.0, help="Hours of trades to fetch, ending now"),
+    buckets_per_day: int = typer.Option(
+        500, help="Bucket size = average daily volume / this (500 gives ~125 buckets in 6h)"),
+    window: int = typer.Option(50, help="Buckets per VPIN reading"),
+    dof: float = typer.Option(3.0, help="Student-t degrees of freedom for BVC (0 = normal)"),
+    max_pages: int = typer.Option(200, help="Cap on Kraken Trades pages fetched"),
+) -> None:
+    """Order-flow toxicity (VPIN) on Kraken's public tape, BVC and tick rule vs the true side.
+
+    Read-only research view: it places nothing and gates nothing. Kraken's trades carry the
+    aggressor flag, so the table also shows how far each inferred classifier is from the truth.
+    """
+    import time as _time
+
+    from .data.kraken_ohlc import kraken_trades_paginated
+    from .microstructure.vpin import default_bucket_size, vpin_from_trades
+
+    since_ns = str(int((_time.time() - hours * 3600.0) * 1e9))
+    tape = kraken_trades_paginated(pair, since_ns=since_ns, max_pages=max_pages)
+    if tape.empty:
+        console.print(f"[red]No trades returned for {pair}.[/red]")
+        raise typer.Exit(code=1)
+    span_days = max((tape["time"].iloc[-1] - tape["time"].iloc[0]).total_seconds() / 86400.0, 1e-6)
+    size = default_bucket_size(float(tape["volume"].sum()), span_days, buckets_per_day)
+    t = Table(title=f"VPIN {pair}: {len(tape):,} trades over {span_days * 24:.1f}h, bucket {size:,.4g}")
+    for col in ("classifier", "buckets", "VPIN now", "CDF now", "mean VPIN", "corr w/ true side"):
+        t.add_column(col)
+    truth = None
+    for method in ("side", "bvc", "tick"):
+        try:
+            res = vpin_from_trades(tape, size, window=window, method=method,
+                                   dof=dof or None)
+        except ValueError as exc:
+            console.print(f"[yellow]{method}: {exc}[/yellow]")
+            continue
+        v = res.buckets["vpin"]
+        if method == "side":
+            truth = v
+        corr = "-" if truth is None or method == "side" else f"{v.corr(truth):.2f}"
+        cdf = res.buckets["vpin_cdf"].dropna()
+        t.add_row(method, str(len(res.buckets)), f"{res.latest:.3f}",
+                  f"{cdf.iloc[-1]:.0%}" if len(cdf) else "n/a", f"{v.mean():.3f}", corr)
+    console.print(t)
+    console.print("[dim]Levels are not comparable across pairs or bucket sizes; read the CDF "
+                  "(trailing percentile). The paper flags CDF > 90%. Measurement only.[/dim]")
 
 
 @app.command()
@@ -362,6 +655,8 @@ def signal(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    vpin_max_cdf: float = _O_VPIN,
+    allocator_method: str = _O_ALLOCATOR,
     card_shim_host: str = _O_CARD_HOST,
     card_attach: bool = _O_CARD_ATTACH,
     warmup_interval: int = _O_WARMUP_INTERVAL,
@@ -445,6 +740,8 @@ def paper(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    vpin_max_cdf: float = _O_VPIN,
+    allocator_method: str = _O_ALLOCATOR,
     futures: str = _O_FUTURES,
     transport: str = _O_TRANSPORT,
     card_shim_host: str = _O_CARD_HOST,
@@ -500,6 +797,8 @@ def live(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    vpin_max_cdf: float = _O_VPIN,
+    allocator_method: str = _O_ALLOCATOR,
     futures: str = _O_FUTURES,
     transport: str = _O_TRANSPORT,
     card_shim_host: str = _O_CARD_HOST,
@@ -684,9 +983,13 @@ def tune(
         False, help="Also print an advisory lens audit; never changes ranking or trading.yaml"),
     lens_permutations: int = typer.Option(
         500, help="Permutation draws per lens verdict (more = slower, finer p-values)"),
+    dsr_min: float | None = typer.Option(
+        None, help="Only combos whose deflated Sharpe reaches this are eligible (e.g. 0.95). "
+                   "Default: tune_dsr_min in trading.yaml, which is off"),
 ) -> None:
     """Backtest a strategy x symbol grid; write the winning config to config/trading.yaml."""
     settings = get_settings()
+    dsr_min = dsr_min if dsr_min is not None else getattr(settings, "tune_dsr_min", None)
     broker = _make_questrade(settings)
     cache = CandleCache(settings.data_cache_dir)
 
@@ -698,14 +1001,25 @@ def tune(
         f"years={years}, parallel={parallel}"
     )
     audit_sink: list[CandidateEvents] | None = [] if lens_audit else None
+    deflation: list[TrialDeflation] = []
     results = run_tune(broker, cache, symbols=sym_list, strategies=strat_list, years=years,
-                       parallel=parallel, audit_sink=audit_sink)
+                       parallel=parallel, audit_sink=audit_sink, deflation_sink=deflation)
     if not results:
         console.print("[red]No backtests succeeded.[/red]")
         raise typer.Exit(code=1)
 
+    td = deflation[0] if deflation else None
+
+    def _pct(v: float | None) -> str:
+        return "n/a" if v is None or not math.isfinite(v) else f"{v:.0%}"
+
+    def _defl(r: TuneResult) -> tuple[str, str]:
+        row = td.rows.get((r.strategy, r.symbol)) if td else None
+        return (_pct(row.psr), _pct(row.dsr)) if row else ("n/a", "n/a")
+
     table = Table(title="Scoreboard (top 15) — scored by Sortino / |maxDD|")
-    for col in ("strategy", "symbol", "Sortino", "Sharpe", "MaxDD", "CAGR", "Win%", "trades", "score"):
+    for col in ("strategy", "symbol", "Sortino", "Sharpe", "MaxDD", "CAGR", "Win%", "trades",
+                "score", "PSR", "DSR"):
         table.add_column(col)
     for r in results[:15]:
         table.add_row(
@@ -718,8 +1032,16 @@ def tune(
             f"{r.win_rate:.2%}",
             str(r.num_trades),
             f"{r.score:.2f}",
+            *_defl(r),
         )
     console.print(table)
+    if td is not None:
+        console.print(
+            f"[dim]PSR: P(true Sharpe > 0) for the row alone. DSR: the same against the best Sharpe "
+            f"luck gives from {td.n_trials} trials ({td.n_effective:.1f} effective after correlation; "
+            f"benchmark {td.sr_benchmark * math.sqrt(252):.2f} annualised). Advisory: ranking and "
+            "trading.yaml do not read it. Below 95% the winner is not separable from selection luck.[/dim]"
+        )
 
     if audit_sink is not None:
         try:
@@ -728,10 +1050,16 @@ def tune(
             log.warning("tune.lens_audit.failed", error=str(exc))
             console.print(f"[yellow]Lens audit skipped ({exc}). Ranking and trading.yaml unaffected.[/yellow]")
 
-    update = apply_tune(results, dry_run=dry_run)
+    if dsr_min is not None and td is None:
+        console.print("[red]--dsr-min needs at least two successful trials to deflate against.[/red]")
+        raise typer.Exit(code=1)
+    update = (apply_tune(results, dry_run=dry_run) if dsr_min is None
+              else apply_tune(results, dry_run=dry_run, dsr_min=dsr_min, deflation=td))
     if update is None:
+        dsr_note = f", DSR >= {dsr_min:.0%}" if dsr_min is not None else ""
         console.print(
-            "[yellow]No combo passed filters (>= 15 trades, max DD >= -20%). trading.yaml unchanged.[/yellow]"
+            f"[yellow]No combo passed filters (>= 15 trades, max DD >= -20%{dsr_note}). "
+            "trading.yaml unchanged.[/yellow]"
         )
         raise typer.Exit(code=1)
     if dry_run:
@@ -741,6 +1069,56 @@ def tune(
             f"[green]trading.yaml updated:[/green] strategy={update['default_strategy']}  "
             f"symbols={update['default_symbols']}"
         )
+
+
+@app.command(name="tune-wf")
+def tune_wf(
+    years: float = typer.Option(6.0, help="Years of daily history per symbol"),
+    symbols: str = typer.Option("", help="Comma-separated symbols (empty = curated tune universe)"),
+    strategies: str = typer.Option("", help="Comma-separated strategy keys (empty = tune's defaults)"),
+    dsr_min: float = typer.Option(0.95, help="Deflated-Sharpe bar the filtered policy applies"),
+    folds: int = typer.Option(4, help="Consecutive out-of-sample windows"),
+    train_years: float = typer.Option(3.0, help="Training window before each fold"),
+    test_months: float = typer.Option(6.0, help="Length of each out-of-sample window"),
+) -> None:
+    """Walk the tune selection forward with and without the DSR filter (writes nothing).
+
+    Each fold tunes on its training window, picks as `tune` would (plain, and with --dsr-min), then
+    trades the pick on the next unseen window. A policy that picks nothing holds cash that fold.
+    """
+    from .tune import walk_forward_dsr_filter
+
+    settings = get_settings()
+    market = MarketData(_make_questrade(settings), cache=CandleCache(settings.data_cache_dir))
+    sym_list = [s.strip().upper() for s in symbols.split(",") if s.strip()] or list(DEFAULT_TUNE_UNIVERSE)
+    strat_list = [s.strip() for s in strategies.split(",") if s.strip()] or list(DEFAULT_TUNE_STRATEGIES)
+    frames: dict[str, pd.DataFrame] = {}
+    for s in sym_list:
+        df = market.history(symbol=s, years=years, interval="1d")
+        if not df.empty:
+            frames[s] = df
+    if not frames:
+        console.print("[red]No data returned.[/red]")
+        raise typer.Exit(code=1)
+    wf = walk_forward_dsr_filter(frames, strat_list, dsr_min=dsr_min, folds=folds,
+                                 train_days=int(train_years * 365), test_days=int(test_months * 30.4))
+    t = Table(title=f"DSR filter walk-forward ({len(strat_list)} strategies x {len(frames)} symbols)")
+    for col in ("test window", "trials", "baseline pick", "baseline OOS", f"DSR>={dsr_min:.0%} pick", "DSR OOS"):
+        t.add_column(col)
+
+    def _pick(p: tuple[str, tuple[str, ...]] | None) -> str:
+        return "cash (nothing eligible)" if p is None else f"{p[0]}: {','.join(p[1])}"
+
+    for f in wf.folds:
+        t.add_row(f"{f.test_start.date()} .. {f.test_end.date()}", str(f.n_trials),
+                  _pick(f.picks["baseline"]), f"{f.oos_return['baseline']:+.1%}",
+                  _pick(f.picks["dsr"]), f"{f.oos_return['dsr']:+.1%}")
+    console.print(t)
+    for policy, stats in wf.summary.items():
+        console.print(f"[bold]{policy}[/bold]: OOS total {stats['total_return']:+.1%}, "
+                      f"Sharpe {stats['sharpe']:.2f}, in cash {stats['abstained']:.0f}/{stats['folds']:.0f} folds")
+    console.print("[dim]Few folds are few draws. Read this as evidence about the filter, not a verdict; "
+                  "turning it on for `tune` is tune_dsr_min in trading.yaml or --dsr-min.[/dim]")
 
 
 @app.command(name="qc-backtest")
@@ -1756,23 +2134,57 @@ def kraken_mm(
     gamma: float = typer.Option(0.1, help="Inventory risk aversion"),
     quote_size: float = typer.Option(0.001, help="Size quoted per side (base units)"),
     inventory_limit: float = typer.Option(0.02, help="Max +/- inventory before standing a side down"),
+    vpin_max_cdf: float | None = typer.Option(
+        None, help="Withdraw both quotes while VPIN sits at/above this percentile (e.g. 0.9). Off by default"),
+    vpin_lookback_hours: float = typer.Option(6.0, help="Trade tape kept for VPIN"),
+    vpin_refresh: float = typer.Option(30.0, help="Seconds between tape refreshes"),
 ) -> None:
     """PAPER Avellaneda-Stoikov market maker on the live Kraken book — no orders are placed.
 
     Quotes are centered on the live microprice, spread by the A-S formula, and skewed by inventory
     and order-flow imbalance. Fills are modeled (we don't post), P&L/inventory are paper. Live
     quoting stays behind the human go-live gate. Needs the optional 'l2' extra.
+
+    With --vpin-max-cdf the maker stands down while order flow is toxic, and each withdrawal and
+    restoration is written to the audit ledger (stream ``mm``).
     """
     import asyncio
 
     from .microstructure.live_market_maker import MMConfig, MMState, run_paper_market_maker
 
     cfg = MMConfig(gamma=gamma, quote_size=quote_size, inventory_limit=inventory_limit)
+    toxicity = on_toxicity = None
+    if vpin_max_cdf is not None:
+        from .brokers.kraken import to_kraken_pair
+        from .risk.toxicity import TapeVpinFeed, ToxicityCheck, VpinGate, kraken_tape_fetch
+
+        feed = TapeVpinFeed([symbol], kraken_tape_fetch(), pair_for=to_kraken_pair,
+                            lookback_hours=vpin_lookback_hours)
+        feed.start(vpin_refresh)
+        gate = VpinGate(feed.reading_for, max_cdf=vpin_max_cdf, max_age_s=max(4 * vpin_refresh, 120.0),
+                        feed_params={"venue": "kraken", "covered": [symbol],
+                                     "lookback_hours": vpin_lookback_hours, "refresh_s": vpin_refresh})
+        led = _session_ledger(get_settings(), "mm", mode="paper", shared=True)
+
+        def toxicity() -> ToxicityCheck:
+            return gate.check(symbol)
+
+        def on_toxicity(withdrawn: bool, check: ToxicityCheck) -> None:
+            event = "QUOTES_WITHDRAWN" if withdrawn else "QUOTES_RESTORED"
+            console.print(f"[yellow]{event}[/yellow] {symbol}: {check.reason or 'flow back below cap'}")
+            if led is not None:
+                led.append(event, {"symbol": symbol, "reason": check.reason, "observed": check.observed,
+                                   "thresholds": gate.thresholds()})
 
     last: list[MMState] = []
 
     def _show(s: MMState) -> None:
         last.append(s)
+        if s.withdrawn:
+            if s.step % 10 == 0:
+                console.print(f"[dim]{s.step:4d}[/dim] micro={s.microprice:.2f}  quotes withdrawn: "
+                              f"{s.withdraw_reason}  inv={s.inventory:+.4f}")
+            return
         if s.step % 10 == 0 or s.fills:
             console.print(
                 f"[dim]{s.step:4d}[/dim] micro={s.microprice:.2f} vol={s.sigma:.3f} ofi={s.ofi:+.3f}  "
@@ -1782,7 +2194,8 @@ def kraken_mm(
     console.print(f"[cyan]PAPER market-making[/cyan] {symbol} (no orders placed)…")
     try:
         mm = asyncio.run(run_paper_market_maker(symbol, on_state=_show, cfg=cfg,
-                                                max_messages=messages or None))
+                                                max_messages=messages or None,
+                                                toxicity=toxicity, on_toxicity=on_toxicity))
         pnl = last[-1].pnl if last else mm.cash
         console.print(f"[green]done[/green] fills={mm.fills} inventory={mm.inventory:+.4f} paper-pnl={pnl:+.4f}")
     except KeyboardInterrupt:

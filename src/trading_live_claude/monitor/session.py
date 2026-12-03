@@ -59,6 +59,7 @@ from ..risk.position_cap import position_cap_for
 from ..risk.sizing import PositionSizer
 from ..risk.sizing_policy import SizingPolicy, calendar_days
 from ..risk.spectral_var import attach_spectral_gate
+from ..risk.toxicity import attach_vpin_gate
 from ..signals.candle_exit import CandleExit
 from ..signals.overbought_exit import OverboughtExit
 from ..signals.oversold_entry import OversoldEntry
@@ -147,6 +148,8 @@ class SessionOptions:
     spectral_var_cap: float | None = None
     spectral_var_level: float | None = None
     spectral_var_horizon: int | None = None
+    vpin_max_cdf: float | None = None
+    allocator_method: str | None = None
     paper_equity: float | None = None
     audit_ledger: bool = True
     allow_screened: bool = False
@@ -224,6 +227,9 @@ class SessionPlan:
     spectral_var_cap: float | None
     spectral_var_level: float
     spectral_var_horizon: int
+    vpin: dict[str, Any] | None
+    allocator_method: str
+    allocator_hrp_denoise: bool
     intel_overlay: bool
     intel_refresh_seconds: float
     hedge_symbol: str
@@ -387,6 +393,9 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         spectral_var_cap=pick(o.spectral_var_cap, settings.spectral_var_cap),
         spectral_var_level=float(pick(o.spectral_var_level, settings.spectral_var_level)),
         spectral_var_horizon=int(pick(o.spectral_var_horizon, settings.spectral_var_horizon)),
+        vpin=_vpin_plan(pick(o.vpin_max_cdf, settings.vpin_max_cdf), settings),
+        allocator_method=_allocator_method(pick(o.allocator_method, settings.allocator_method)),
+        allocator_hrp_denoise=bool(settings.allocator_hrp_denoise),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
         intel_refresh_seconds=float(pick(o.intel_refresh, settings.intel_refresh_seconds)),
         hedge_symbol="UUP" if o.hedge else (settings.hedge_symbol if o.hedge is None else ""),
@@ -397,6 +406,22 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         flatten_on_exit=mode == "paper" and bool(pick(o.flatten_on_exit, settings.flatten_on_exit)),
         resume_session=o.resume_session if simulated else "",
     )
+
+
+def _allocator_method(method: object) -> str:
+    from ..portfolio.allocator import ALLOCATOR_METHODS
+    if method not in ALLOCATOR_METHODS:
+        raise SessionError(f"allocator_method {method!r} is not one of {', '.join(ALLOCATOR_METHODS)}.")
+    return str(method)
+
+
+def _vpin_plan(max_cdf: float | None, settings: Any) -> dict[str, Any] | None:
+    """The VPIN gate's settings, or None when it is off. Plain data, so it is part of the fingerprint."""
+    if max_cdf is None:
+        return None
+    return {"max_cdf": float(max_cdf), "max_age_s": float(settings.vpin_max_age_s),
+            "lookback_hours": float(settings.vpin_lookback_hours),
+            "buckets_per_day": int(settings.vpin_buckets_per_day), "window": int(settings.vpin_window)}
 
 
 # ---------------------------------------------------------------- feed and data
@@ -529,7 +554,7 @@ def _print_bias(bias: Mapping[str, float], emit: Emit) -> None:
 
 
 def allocator_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any = None, *,
-                          emit: Emit = _quiet) -> Any:
+                          emit: Emit = _quiet, method: str = "score_vol", hrp_denoise: bool = False) -> Any:
     """Correlation-aware per-symbol size bias for the equity pool, or ``None`` when it cannot be computed.
 
     Computes bias from OOS score + return covariance, so a redundant name (bank ETFs correlated with bank
@@ -552,7 +577,8 @@ def allocator_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any 
                 log.warning("session.allocator.fetch_failed", symbol=s, error=str(e))
         if not returns:
             return None
-        res = PortfolioAllocator(max_weight=0.20, max_sleeve_weight=1.0, min_score=0.0).allocate(
+        res = PortfolioAllocator(max_weight=0.20, max_sleeve_weight=1.0, min_score=0.0,
+                                 method=method, hrp_denoise=hrp_denoise).allocate(  # type: ignore[arg-type]
             returns, scores, regime_scalar=1.0)
         eqw = 1.0 / len(returns)
         bias = {s: res.weights.get(s, 0.0) / eqw for s in returns}
@@ -566,7 +592,8 @@ def allocator_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any 
         return None
 
 
-def _ib_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any, *, emit: Emit = _quiet) -> Any:
+def _ib_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any, *, emit: Emit = _quiet,
+                    method: str = "score_vol", hrp_denoise: bool = False) -> Any:
     """IB's bias: a Sharpe proxy over two years of daily returns, with government bonds as hedges only."""
     import numpy as np
 
@@ -586,7 +613,8 @@ def _ib_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any, *, em
             emit(f"allocator: {sym} fetch failed ({e}); bias defaults to 1.0")
     bias = {s: 1.0 for s in symbols}
     if returns:
-        result = PortfolioAllocator(max_weight=0.30, max_sleeve_weight=1.0, min_score=0.0).allocate(
+        result = PortfolioAllocator(max_weight=0.30, max_sleeve_weight=1.0, min_score=0.0,
+                                    method=method, hrp_denoise=hrp_denoise).allocate(  # type: ignore[arg-type]
             returns, scores, regime_scalar=1.0)
         if result.weights:
             bias.update({s: result.weights.get(s, 0.0) * len(returns) for s in symbols})
@@ -607,19 +635,19 @@ def _ib_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any, *, em
 
 
 def venue_weight_bias(venue: str, market: Any, symbols: Sequence[str], overlay_for: Any, *,
-                      emit: Emit = _quiet) -> Any:
+                      emit: Emit = _quiet, method: str = "score_vol", hrp_denoise: bool = False) -> Any:
     """Each venue's allocator. Same function for paper and money, so a practised bias is the real one."""
     if venue == "kraken":
         from ..portfolio.sleeve_bias import sleeve_allocation
-        bias, allocation, equal_weight = sleeve_allocation(CRYPTO_SLEEVE)
+        bias, allocation, equal_weight = sleeve_allocation(CRYPTO_SLEEVE, method=method, hrp_denoise=hrp_denoise)
         _print_bias(bias, emit)
         if overlay_for is not None and allocation is not None:
             emit("live overlay applied to the allocation through apply_overlay.")
             return OverlaidBias(allocation, equal_weight, bias, overlay_for)
         return lambda sym, _m=bias: _m.get(sym, 1.0)
     if venue == "ib":
-        return _ib_weight_bias(market, symbols, overlay_for, emit=emit)
-    return allocator_weight_bias(market, symbols, overlay_for, emit=emit)
+        return _ib_weight_bias(market, symbols, overlay_for, emit=emit, method=method, hrp_denoise=hrp_denoise)
+    return allocator_weight_bias(market, symbols, overlay_for, emit=emit, method=method, hrp_denoise=hrp_denoise)
 
 
 class RefreshingBias:
@@ -919,9 +947,15 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
                                                          emit=emit)
     if overlay_for is None:
         emit("intel overlay OFF " + ("(no WORLDMONITOR_API_KEY)." if plan.intel_overlay else "(turned off)."))
-    weight_bias = venue_weight_bias(plan.venue, market, symbols, overlay_for, emit=emit)
+    method, denoise = plan.allocator_method, plan.allocator_hrp_denoise
+    weight_bias = venue_weight_bias(plan.venue, market, symbols, overlay_for, emit=emit, method=method,
+                                    hrp_denoise=denoise)
+    if plan.allocator_method != "score_vol":
+        emit(f"allocator method: {plan.allocator_method}{' (denoised)' if plan.allocator_hrp_denoise else ''}.")
     if plan.allocator_refresh_seconds > 0:
-        weight_bias = RefreshingBias(lambda: venue_weight_bias(plan.venue, market, symbols, overlay_for), weight_bias,
+        weight_bias = RefreshingBias(lambda: venue_weight_bias(plan.venue, market, symbols, overlay_for,
+                                                               method=method, hrp_denoise=denoise),
+                                     weight_bias,
                                      plan.allocator_refresh_seconds, symbols=symbols, ledger=ledger)
 
     # Risk gates.
@@ -942,6 +976,16 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
                                     horizon_days=plan.spectral_var_horizon)
     if spectral is not None:
         emit(f"spectral VaR gate ON: {spectral.thresholds()}")
+    if plan.vpin is not None:
+        v = plan.vpin
+        vpin = attach_vpin_gate(router, plan.venue, symbols, max_cdf=v["max_cdf"], max_age_s=v["max_age_s"],
+                                lookback_hours=v["lookback_hours"], buckets_per_day=v["buckets_per_day"],
+                                window=v["window"])
+        if vpin is not None:
+            covered = vpin.thresholds()["feed"].get("covered") or []
+            emit(f"VPIN toxicity gate ON: entries wait at VPIN CDF >= {v['max_cdf']:.0%}; "
+                 + (f"covers {', '.join(covered)}." if covered else
+                    f"no public tape on {plan.venue}, so it covers no symbol here."))
     router.price_currency = plan.account_currency
     sizing_policy = _sizing_policy(plan, feed, router, state_dir, session_id, rates, emit)
     monitor_ref: list[LiveMonitor] = []
@@ -1077,6 +1121,11 @@ def add_session_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--spectral-var-level", dest="spectral_var_level", type=float, default=None)
     ap.add_argument("--spectral-var-horizon", dest="spectral_var_horizon", type=int, default=None,
                     help="VaR horizon in trading days.")
+    ap.add_argument("--vpin-max-cdf", dest="vpin_max_cdf", type=float, default=None,
+                    help="VPIN toxicity gate: an ENTRY waits while the symbol's VPIN is at or above this "
+                         "percentile of its own history, e.g. 0.9. Kraken's public tape only. Exits are never gated.")
+    ap.add_argument("--allocator-method", dest="allocator_method", default=None, choices=("score_vol", "hrp"),
+                    help="Size-bias weighting for this run: score_vol (default) or hrp.")
     ap.add_argument("--flatten-on-exit", dest="flatten_on_exit", action=bool_flag, default=None,
                     help="PAPER ONLY. Close every open position through the Router when the session stops. To stop "
                          "cleanly, touch state/STOP_<session_id>; a hard kill skips this.")
@@ -1111,6 +1160,8 @@ def options_from_args(args: argparse.Namespace, *, level: bool | None = None) ->
                           card_shim_host=args.card_shim_host, card_attach=args.card_attach, card_ttl=args.card_ttl,
                           require_basket=args.require_basket, spectral_var_cap=args.spectral_var_cap,
                           spectral_var_level=args.spectral_var_level, spectral_var_horizon=args.spectral_var_horizon,
+                          vpin_max_cdf=getattr(args, "vpin_max_cdf", None),
+                          allocator_method=getattr(args, "allocator_method", None),
                           paper_equity=args.paper_equity, audit_ledger=args.audit_ledger,
                           flatten_on_exit=args.flatten_on_exit, warmup_interval=args.warmup_interval,
                           warmup_minutes=args.warmup_minutes, parallel_sizing=args.parallel_sizing,

@@ -2,8 +2,8 @@
 
 A ``RISK_CHECK`` / ``RISK_REJECTED`` row records the intent as it reached the gate, every input
 ``Router._gate`` read (equity, existing risk, open positions, open notional), every observation it
-took from outside the intent (kill-switch, basket, daily budget, spectral VaR, the book, the size
-rule and cap for the symbol, a society's influence), and the thresholds.
+took from outside the intent (kill-switch, basket, daily budget, spectral VaR, VPIN toxicity, the
+book, the size rule and cap for the symbol, a society's influence), and the thresholds.
 Replay builds a Router with those thresholds, stubs the outside observations with the recorded
 values, runs ``_gate`` and compares the outcome: accepted, reasons, and the size it left.
 
@@ -34,6 +34,7 @@ from ..risk.spectral_var import (
     summary_text,
     unavailable_reason,
 )
+from ..risk.toxicity import ToxicityCheck, toxicity_reason
 from .versioning import content_hash
 
 
@@ -109,6 +110,19 @@ class _Spectral:
         return SpectralCheck(None, float(o["max_shares"]), summary, o)
 
 
+class _Vpin:
+    """The toxicity gate answered from the record: the same rule over the same numbers."""
+
+    def __init__(self, observed: Mapping[str, Any], thr: Mapping[str, Any]) -> None:
+        self.observed, self.thr = dict(observed), dict(thr)
+
+    def thresholds(self) -> dict[str, Any]:
+        return self.thr
+
+    def check(self, symbol: str) -> ToxicityCheck:
+        return ToxicityCheck(toxicity_reason(symbol, self.observed, self.thr), self.observed)
+
+
 def gate_version_now(thresholds: Mapping[str, Any]) -> str:
     return content_hash({"gate_source": inspect.getsource(Router._gate),
                          "thresholds": dict(thresholds)})
@@ -157,6 +171,8 @@ def replay_row(row: Mapping[str, Any]) -> dict[str, Any]:
     if thr.get("spectral_var") and "spectral_var" in observed:
         router.spectral_gate = _Spectral(observed["spectral_var"], thr["spectral_var"],  # type: ignore[assignment]
                                          str(p["symbol"]))
+    if thr.get("vpin") and "vpin" in observed:
+        router.vpin_gate = _Vpin(observed["vpin"], thr["vpin"])  # type: ignore[assignment]
     intent = OrderIntent(symbol=str(p["symbol"]), action=OrderAction(p["action"]),
                          shares=float(p["requested_shares"]), entry=float(p["entry"]),
                          stop=float(p["stop"]),

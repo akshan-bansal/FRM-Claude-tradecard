@@ -180,6 +180,9 @@ Gap-closure objectives live in `NEXT_SESSION.md` section 11.
   `config/audit_vocabulary.yaml`. Never redefine a vocabulary term; add one and bump `vocab`.
 - The spectral VaR gate (`risk/spectral_var.py`, over `BSM_Spectral/`) is opt-in, entries only, and may
   only trim or reject.
+- The VPIN toxicity gate (`risk/toxicity.py`, `vpin_max_cdf`) is opt-in, entries only, and may only reject. It reads
+  a cached reading and never fetches in the order path. A covered symbol with no fresh reading waits, and an
+  uncovered one passes. The paper market maker's stand-downs are `QUOTES_WITHDRAWN` / `QUOTES_RESTORED` rows.
 
 ## Routing and monitor policy
 

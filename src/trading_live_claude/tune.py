@@ -6,7 +6,7 @@ The CLI command `trading tune` calls into this. Results are written to
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Hashable, Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
@@ -15,17 +15,18 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
+from .analysis.calibration import calibrate_for
 from .analysis.classification import confusion
 from .analysis.labeling import forward_return, label_events
 from .analysis.lens_audit import MAX_EVENTS, LensResult, future_by_group, reliability_by_group
 from .backtest import BacktestEngine
 from .backtest.metrics import Metrics
+from .backtest.sharpe_inference import TrialDeflation, deflate_trials
 from .brokers.base import Broker
 from .config import write_trading_yaml
 from .data import CandleCache, MarketData
 from .logging_setup import get_logger
 from .scoring.objective import ObjectiveAdapter, ObjectiveInput
-from .analysis.calibration import calibrate_for
 from .strategies import STRATEGIES
 from .strategies.base import StrategyContext
 
@@ -87,6 +88,19 @@ class TuneResult:
             precision=precision,
             recall=recall,
         )
+
+
+def deflate_grid(returns: dict[tuple[str, str], pd.Series]) -> TrialDeflation | None:
+    """Each trial's PSR and deflated Sharpe, against every trial the grid ran.
+
+    ``returns`` maps ``(strategy, symbol)`` to that backtest's per-bar returns, time-indexed. The
+    verdicts live in the returned ``rows`` keyed the same way, never on ``TuneResult``: the
+    persisted scoreboard does not grow (``tests/test_tune_lens.py``). ``None`` under two trials.
+    """
+    keyed: dict[Hashable, pd.Series] = {k: v for k, v in returns.items() if len(v.dropna()) >= 2}
+    if len(keyed) < 2:
+        return None
+    return deflate_trials(keyed)
 
 
 # Curated universe: broad ETFs first (lower idiosyncratic risk), megacaps second.
@@ -248,6 +262,7 @@ def run_tune(
     label_horizon: int = DEFAULT_LABEL_HORIZON,
     label_up_threshold: float = 0.03,
     audit_sink: list[CandidateEvents] | None = None,
+    deflation_sink: list[TrialDeflation] | None = None,
 ) -> list[TuneResult]:
     """Run every (strategy, symbol) combo and return ranked results.
 
@@ -258,9 +273,15 @@ def run_tune(
     ``audit_sink``, when given, collects each successful combo's entry-bar events for the optional
     lens audit. It is write-only from here: results, ranking and scores are identical with or
     without it.
+
+    ``deflation_sink``, when given, receives one :class:`TrialDeflation`: every row's Sharpe
+    deflated against the best that luck would produce from this many (correlation-netted) trials,
+    keyed by ``(strategy, symbol)``. Like the audit sink it is write-only: ranking, scores and the
+    persisted scoreboard are identical with or without it.
     """
     market = MarketData(broker, cache=cache)
     engine = BacktestEngine()
+    trial_returns: dict[tuple[str, str], pd.Series] = {}
 
     def _one(strategy_name: str, symbol: str) -> TuneResult | None:
         try:
@@ -285,6 +306,11 @@ def run_tune(
                 recall=rep.recall,
                 objective=objective,
             )
+            if deflation_sink is not None:
+                rets = result.returns
+                if "time" in df.columns and len(df) == len(rets):
+                    rets = pd.Series(rets.to_numpy(), index=pd.to_datetime(df["time"]).to_numpy())
+                trial_returns[(strategy_name, symbol)] = rets  # one key per worker
             if audit_sink is not None:
                 # Own handler: a fault in the optional audit must never cost a candidate its row.
                 try:
@@ -308,6 +334,16 @@ def run_tune(
             if r is not None:
                 out.append(r)
     out.sort(key=lambda r: r.score, reverse=True)
+    if deflation_sink is not None:
+        try:
+            td = deflate_grid(trial_returns)
+        except Exception as exc:  # advisory: a fault here must never cost the tune its scoreboard
+            log.warning("tune.deflation.failed", error=str(exc))
+            td = None
+        if td is not None:
+            log.info("tune.deflation", n_trials=td.n_trials, n_effective=round(td.n_effective, 1),
+                     sr_benchmark_per_bar=round(td.sr_benchmark, 4))
+            deflation_sink.append(td)
     return out
 
 
@@ -327,13 +363,28 @@ def best_strategy_per_symbol(results: list[TuneResult], *, min_trades: int = 5) 
     return {symbol: r.strategy for symbol, r in best.items()}
 
 
-def pick_config(results: list[TuneResult], *, min_trades: int = 15, max_drawdown_cap: float = -0.20) -> dict[str, object] | None:
+def _dsr_of(r: TuneResult, deflation: TrialDeflation | None) -> float:
+    row = deflation.rows.get((r.strategy, r.symbol)) if deflation is not None else None
+    return float(row.dsr) if row is not None else math.nan
+
+
+def pick_config(results: list[TuneResult], *, min_trades: int = 15, max_drawdown_cap: float = -0.20,
+                dsr_min: float | None = None,
+                deflation: TrialDeflation | None = None) -> dict[str, object] | None:
     """From ranked results pick: best strategy, top 3 symbols for that strategy.
 
     Filters: require >= min_trades and max_drawdown >= max_drawdown_cap (i.e. not worse than -20%).
+    ``dsr_min`` (opt-in; None = off, the default) also requires each row's deflated Sharpe, from
+    ``deflation`` (``run_tune(deflation_sink=...)``), to reach it: a row whose Sharpe is not
+    separable from the best that luck gives from this many trials is not eligible. A row with no
+    DSR (unmeasurable) is not eligible either. The ranking itself is unchanged.
     Returns the trading.yaml update dict, or None if nothing passes filters.
     """
+    if dsr_min is not None and deflation is None:
+        raise ValueError("dsr_min needs the grid's deflation (run_tune(deflation_sink=...))")
     eligible = [r for r in results if r.num_trades >= min_trades and r.max_drawdown >= max_drawdown_cap]
+    if dsr_min is not None:
+        eligible = [r for r in eligible if _dsr_of(r, deflation) >= dsr_min]
     if not eligible:
         return None
     winner = eligible[0]
@@ -353,13 +404,140 @@ def pick_config(results: list[TuneResult], *, min_trades: int = 15, max_drawdown
             "scoreboard": [asdict(r) for r in eligible[:20]],
         },
     }
+    if dsr_min is not None and deflation is not None:
+        last = update["last_tune"]
+        assert isinstance(last, dict)
+        last["dsr_filter"] = {
+            "dsr_min": dsr_min, "n_trials": deflation.n_trials,
+            "n_effective": deflation.n_effective, "sr_benchmark_per_bar": deflation.sr_benchmark,
+            "picked_dsr": {r.symbol: _dsr_of(r, deflation) for r in same_strategy},
+        }
     return update
 
 
-def apply_tune(results: list[TuneResult], *, dry_run: bool = False) -> dict[str, object] | None:
-    update = pick_config(results)
+def apply_tune(results: list[TuneResult], *, dry_run: bool = False, dsr_min: float | None = None,
+               deflation: TrialDeflation | None = None) -> dict[str, object] | None:
+    update = pick_config(results, dsr_min=dsr_min, deflation=deflation)
     if update is None:
         return None
     if not dry_run:
         write_trading_yaml(update)
     return update
+
+
+# --------------------------------------------------------------------------- DSR filter walk-forward
+#
+# Does requiring a deflated Sharpe pick better out of sample than the plain ranking? Each fold runs
+# the grid on a training window, picks with and without the filter exactly as pick_config does, and
+# trades the pick (equal weight across its symbols) on the next, unseen window. A policy that picks
+# nothing holds cash for that fold, which is the filter's whole point and is scored as such.
+
+POLICIES: tuple[str, ...] = ("baseline", "dsr")
+
+
+@dataclass(frozen=True)
+class FilterFold:
+    train_start: pd.Timestamp
+    test_start: pd.Timestamp
+    test_end: pd.Timestamp
+    n_trials: int
+    picks: dict[str, tuple[str, tuple[str, ...]] | None]  # policy -> (strategy, symbols) or None
+    oos_return: dict[str, float]                              # policy -> total return over the test window
+
+
+@dataclass(frozen=True)
+class FilterWalkForward:
+    folds: list[FilterFold]
+    summary: dict[str, dict[str, float]]  # policy -> {total_return, sharpe, abstained, folds}
+    dsr_min: float
+
+
+def _window(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    t = pd.to_datetime(df["time"], utc=True)
+    return df.loc[(t >= start) & (t < end)].reset_index(drop=True)
+
+
+def walk_forward_dsr_filter(
+    frames: dict[str, pd.DataFrame], strategies: Iterable[str], *, dsr_min: float = 0.95,
+    folds: int = 4, train_days: int = 3 * 365, test_days: int = 182, min_trades: int = 15,
+    max_drawdown_cap: float = -0.20, objective: str = DEFAULT_OBJECTIVE, warmup_bars: int = 252,
+) -> FilterWalkForward:
+    """Walk the tune selection forward with and without the DSR filter. Frames need ``time`` + OHLCV.
+
+    Folds are consecutive ``test_days`` windows ending at the last bar any frame has, each trained
+    on the ``train_days`` before it. Pure over the frames: no broker, no file writes.
+    """
+    strategies = [s for s in strategies if s in STRATEGIES]
+    end = max(pd.to_datetime(df["time"], utc=True).max() for df in frames.values() if not df.empty)
+    engine = BacktestEngine()
+    out: list[FilterFold] = []
+    oos: dict[str, list[float]] = {p: [] for p in POLICIES}
+    for f in range(folds):
+        test_end = end + pd.Timedelta(days=1) - pd.Timedelta(days=test_days * (folds - 1 - f))
+        test_start = test_end - pd.Timedelta(days=test_days)
+        train_start = test_start - pd.Timedelta(days=train_days)
+        results: list[TuneResult] = []
+        rets: dict[tuple[str, str], pd.Series] = {}
+        for sym, df in frames.items():
+            train = _window(df, train_start, test_start)
+            if len(train) < 252:
+                continue
+            for name in strategies:
+                try:
+                    res = engine.run(calibrate_for(name, sym), train, symbol=sym)
+                except Exception as e:
+                    log.warning("tune.wf.train_failed", strategy=name, symbol=sym, error=str(e))
+                    continue
+                results.append(TuneResult.from_backtest(name, sym, res.metrics, objective=objective))
+                rets[(name, sym)] = pd.Series(res.returns.to_numpy(),
+                                              index=pd.to_datetime(train["time"], utc=True).to_numpy())
+        results.sort(key=lambda r: r.score, reverse=True)
+        td = deflate_grid(rets)
+        picks: dict[str, tuple[str, tuple[str, ...]] | None] = {}
+        fold_ret: dict[str, float] = {}
+        for policy in POLICIES:
+            if policy == "baseline":
+                upd = pick_config(results, min_trades=min_trades, max_drawdown_cap=max_drawdown_cap)
+            elif td is None:            # under two trials there is nothing to deflate against
+                upd = None
+            else:
+                upd = pick_config(results, min_trades=min_trades, max_drawdown_cap=max_drawdown_cap,
+                                  dsr_min=dsr_min, deflation=td)
+            if upd is None:
+                picks[policy] = None
+                fold_ret[policy] = 0.0
+                n_days = max(1, len(pd.bdate_range(test_start, test_end)) - 1)
+                oos[policy].extend([0.0] * n_days)
+                continue
+            strat = str(upd["default_strategy"])
+            syms = tuple(str(upd["default_symbols"]).split(","))
+            picks[policy] = (strat, syms)
+            legs = []
+            for sym in syms:
+                df = frames[sym]
+                t = pd.to_datetime(df["time"], utc=True)
+                hist = df.loc[t < test_end].reset_index(drop=True)
+                n_warm = int((pd.to_datetime(hist["time"], utc=True) < test_start).sum())
+                if n_warm == 0 or n_warm >= len(hist):
+                    continue
+                warm = min(n_warm, warmup_bars)
+                hist = hist.iloc[n_warm - warm:].reset_index(drop=True)
+                res = engine.run(calibrate_for(strat, sym), hist, symbol=sym, warmup_bars=warm)
+                legs.append(pd.Series(res.returns.to_numpy(),
+                                      index=pd.to_datetime(hist["time"], utc=True).iloc[warm:].dt.normalize().to_numpy()))
+            book = pd.concat(legs, axis=1).mean(axis=1).fillna(0.0) if legs else pd.Series(dtype=float)
+            fold_ret[policy] = float((1.0 + book).prod() - 1.0) if len(book) else 0.0
+            oos[policy].extend(book.tolist())
+        out.append(FilterFold(train_start, test_start, test_end, len(results), picks, fold_ret))
+    summary: dict[str, dict[str, float]] = {}
+    for policy in POLICIES:
+        r = np.asarray(oos[policy], dtype=float)
+        sd = float(r.std(ddof=1)) if r.size > 1 else 0.0
+        summary[policy] = {
+            "total_return": float(np.prod([1.0 + f.oos_return[policy] for f in out]) - 1.0),
+            "sharpe": float(r.mean() / sd * math.sqrt(252.0)) if sd > 0 else 0.0,
+            "abstained": float(sum(f.picks[policy] is None for f in out)),
+            "folds": float(len(out)),
+        }
+    return FilterWalkForward(out, summary, dsr_min)
+

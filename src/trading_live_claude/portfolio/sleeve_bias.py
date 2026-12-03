@@ -24,7 +24,8 @@ def sleeve_conviction_bias(pairs: Mapping[str, Any], *,
     return sleeve_allocation(pairs, fetch=fetch)[0]
 
 
-def sleeve_allocation(pairs: Mapping[str, Any], *, fetch: Callable[..., pd.DataFrame] = kraken_ohlc
+def sleeve_allocation(pairs: Mapping[str, Any], *, fetch: Callable[..., pd.DataFrame] = kraken_ohlc,
+                      method: str = "score_vol", hrp_denoise: bool = False,
                       ) -> tuple[dict[str, float], AllocationResult | None, float]:
     """Run the correlation-aware allocator over the sleeve and return per-symbol conviction bias.
 
@@ -53,7 +54,8 @@ def sleeve_allocation(pairs: Mapping[str, Any], *, fetch: Callable[..., pd.DataF
         return {r: 1.0 for r in pairs}, None, 0.0
     # Cap per-name at 0.30 so no single pair dominates; sleeve-level is one sleeve so it doesn't
     # matter. min_score=0 so every positive-scoring pair gets a slot.
-    allocator = PortfolioAllocator(max_weight=0.30, max_sleeve_weight=1.0, min_score=0.0)
+    allocator = PortfolioAllocator(max_weight=0.30, max_sleeve_weight=1.0, min_score=0.0,
+                                   method=method, hrp_denoise=hrp_denoise)  # type: ignore[arg-type]
     result = allocator.allocate(returns, scores, regime_scalar=1.0)
     if not result.weights:
         return {r: 1.0 for r in pairs}, None, 0.0

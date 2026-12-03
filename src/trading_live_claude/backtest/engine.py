@@ -11,6 +11,7 @@ Implements article skill #1's recipe end-to-end:
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -64,6 +65,14 @@ class BacktestResult:
             f"- Avg trade:       {m.avg_trade_pct:.2%}",
             f"- Time in market:  {m.exposure_pct:.2%}",
         ]
+        if m.psr is not None:
+            trl = m.min_trl_bars
+            trl_s = "never (Sharpe <= 0)" if trl is not None and math.isinf(trl) else (
+                f"{trl:,.0f} bars" if trl is not None else "n/a")
+            rows += [
+                f"- PSR (SR > 0):    {m.psr:.1%}  (skew/kurtosis-adjusted; not deflated for trials)",
+                f"- MinTRL @95%:     {trl_s}  (have {len(self.returns.dropna()):,})",
+            ]
         if self.warnings:
             rows += ["", "## Warnings", *(f"- {w}" for w in self.warnings)]
         return "\n".join(rows)
@@ -157,6 +166,11 @@ class BacktestEngine:
             warnings.append(
                 f"Sharpe {metrics.sharpe:.2f} is suspiciously high; check for lookahead, "
                 "survivorship bias, or unrealistic fills."
+            )
+        if metrics.psr is not None and metrics.psr < 0.95 and metrics.sharpe > 0:
+            warnings.append(
+                f"PSR {metrics.psr:.1%} < 95%: this record is too short or too fat-tailed to "
+                "separate the Sharpe from zero. Selected from many candidates, it would need more."
             )
 
         return BacktestResult(

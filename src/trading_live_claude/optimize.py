@@ -34,6 +34,7 @@ PARAM_GRIDS: dict[str, dict[str, list[Any]]] = {
     "ts_momentum": {"lookback": [63, 126, 189], "threshold": [0.0, 0.02, 0.05]},
     "dual_ma": {"fast": [20, 50], "slow": [100, 150, 200]},
     "high_52w_breakout": {"high_window": [126, 189, 252], "exit_window": [42, 63, 84]},
+    "confluence_30": {"threshold": [20, 22, 24], "exit_threshold": [12, 15, 18]},
 }
 
 

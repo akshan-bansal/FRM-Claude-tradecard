@@ -64,6 +64,9 @@ LedgerEvent = Literal[
     "THESIS_SIGNAL",           # what a thesis would have said, in shadow: stream `thesis`, acts on nothing
     "FORCED_EXIT",             # the monitor closing a position on Router.check_forced_exits
     "RISK_CHECK", "RISK_TRIMMED", "RISK_REJECTED",
+    # paper market making (microstructure.live_market_maker): the VPIN toxicity gate pulled or
+    # restored both quotes. Payload: symbol, reason, the gate's observed reading and thresholds.
+    "QUOTES_WITHDRAWN", "QUOTES_RESTORED",
     "KILL_SWITCH_TRIPPED", "KILL_SWITCH_CLEARED",
     # card approval
     "INTENT_CREATED", "INTENT_QUEUED", "INTENT_RELEASED", "INTENT_SENT", "INTENT_DISPLAYED",

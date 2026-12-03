@@ -128,8 +128,17 @@ cp config/trading.example.yaml config/trading.yaml # trading knobs (Claude can r
 # 3. Validate connection (read-only)
 uv run trading status
 
-# 4. Run a backtest
+# 4. Run a backtest (the report now carries PSR and the minimum track record length)
 uv run trading backtest --strategy ema_crossover --symbol SHOP.TO --years 3
+uv run trading backtest --strategy confluence_30 --symbol AAPL --years 5 --net-costs
+#    Research views (read-only, place nothing; see docs/QUANTMEDIA_COMPARISON.md):
+uv run trading sharpe-stats --sharpe 1.2 --n 756 --trials 90     # PSR / DSR / MinTRL calculator
+uv run trading hrp --symbols XIC.TO,ZAG.TO,VFV.TO,XEF.TO,XEG.TO   # HRP vs inverse-vol vs min-var
+uv run trading breadth                                            # 30-check breadth + sectors
+uv run trading vpin --pair XBTUSD --hours 6                       # order-flow toxicity, Kraken tape
+uv run trading tune-wf --dsr-min 0.95                             # does the DSR filter pick better OOS?
+uv run trading book-compare --benchmark XIC.TO --breadth          # current allocator vs HRP; breadth regime
+#    Opt-in, off by default (config/trading.yaml): tune_dsr_min, vpin_max_cdf, allocator_method.
 
 # 5. Live-signal monitor (no orders placed)
 uv run trading signal --strategy rsi_meanrevert --symbols AAPL,MSFT --interval 60
@@ -214,10 +223,10 @@ If `AUTONOMOUS_AUTO_START_ON_SESSION=true`, the SessionStart hook auto-spawns th
 
 ### Strategies (`strategies/`, registered in `STRATEGIES`)
 
-44 strategies, grouped by family (registry keys; `uv run trading backtest --strategy <key> …`):
+45 strategies, grouped by family (registry keys; `uv run trading backtest --strategy <key> …`):
 
 - **Trend / momentum:** `ts_momentum`, `dual_ma`, `high_52w_breakout`, `ema_crossover`, `macd`,
-  `momentum_breakout` (Donchian)
+  `momentum_breakout` (Donchian), `confluence_30` (30-check technical confluence, after QuantMedia)
 - **Mean reversion:** `bollinger`, `rsi_meanrevert`, `rsi2_connors`, `zscore_ou`, `bb_rsi_combo`
 - **Candlestick-confirmed mean reversion:** `confirm_bollinger`, `confirm_rsi_meanrevert`
 - **Volatility / channel:** `atr_channel`, `bbwidth_squeeze`, `vol_target`
