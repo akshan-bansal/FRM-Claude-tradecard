@@ -176,6 +176,53 @@ class _PendingEntry:
     consumed: bool = False
     signature: bytes | None = None
     signer_card_id: str | None = None
+    seq: int = 0                       # publish order; what a poll cursor counts
+
+
+@dataclass(frozen=True)
+class PendingPage:
+    """One poll's share of the queue.
+
+    A poll used to carry every pending prompt, every time: about 0.57 KB per prompt, resent until
+    each one is resolved, so the bytes a card took in over a backlog's life grew with the square of
+    its size, and 29 prompts overflowed the firmware's 16 KB receive buffer. A card now sends back
+    the ``cursor`` it was given and gets only the prompts published since; ``more`` says a ``limit``
+    held some back, to be fetched at once with the new cursor.
+    """
+
+    prompts: list[Prompt]
+    cursor: str
+    more: bool = False
+
+
+def parse_cursor(cursor: str | None, epoch: str) -> int | None:
+    """The sequence number in an ``<epoch>.<seq>`` cursor, or None to send the whole queue.
+
+    None when the cursor is absent, malformed, or minted by another store: an in-memory store that
+    restarted, or a database that was recreated. Its numbers mean nothing here, and honouring them
+    could skip a prompt for good; the whole queue costs one large poll and nothing else.
+    """
+    if not cursor:
+        return None
+    ep, _, seq = cursor.partition(".")
+    if ep != epoch or not seq.isdigit() or len(seq) > 18:
+        return None
+    return int(seq)
+
+
+def page_of(rows: list[tuple[Prompt, int | None]], *, top: int, epoch: str,
+            limit: int | None) -> PendingPage:
+    """Cut ``rows`` (pending, in publish order, none past ``top``) to ``limit`` and set the cursor.
+
+    The cursor is ``top`` when the page holds everything, so a later poll starts after every prompt
+    this one could have seen; it is the last prompt served when ``limit`` cut the page short.
+    """
+    more = limit is not None and len(rows) > limit
+    if more:
+        rows = rows[:limit]
+        last = next((seq for _, seq in reversed(rows) if seq is not None), 0)
+        return PendingPage([p for p, _ in rows], f"{epoch}.{last}", True)
+    return PendingPage([p for p, _ in rows], f"{epoch}.{top}", False)
 
 
 @dataclass(frozen=True)
@@ -292,6 +339,8 @@ class ApprovalStore(Protocol):
     ) -> Prompt: ...
     def wait(self, intent_id: str, *, timeout: float | None = None) -> Verdict: ...
     def pending(self) -> list[Prompt]: ...
+    def pending_page(self, *, since: str | None = None,
+                     limit: int | None = None) -> PendingPage: ...
     def respond(
         self,
         intent_id: str,
@@ -316,6 +365,8 @@ class InMemoryApprovalStore:
         self._entries: dict[str, _PendingEntry] = {}
         self._lock = threading.Lock()
         self._passbook: deque[PassbookEntry] = deque(maxlen=passbook_max)
+        self._seq = 0
+        self._epoch = secrets.token_hex(4)    # new per process: a restart invalidates old cursors
 
     # -- helpers ---------------------------------------------------------- #
 
@@ -406,7 +457,8 @@ class InMemoryApprovalStore:
         )
         with self._lock:
             self._sweep_expired(now)
-            self._entries[intent_id] = _PendingEntry(prompt=prompt)
+            self._seq += 1                    # under the lock that inserts: dict order == seq order
+            self._entries[intent_id] = _PendingEntry(prompt=prompt, seq=self._seq)
         log.info("approval.published", intent_id=intent_id, symbol=intent.symbol,
                  shares=intent.shares, ttl=ttl_seconds)
         return prompt
@@ -439,6 +491,19 @@ class InMemoryApprovalStore:
         with self._lock:
             self._sweep_expired(now)
             return [e.prompt for e in self._entries.values() if e.verdict is None]
+
+    def pending_page(self, *, since: str | None = None, limit: int | None = None) -> PendingPage:
+        now = datetime.now(UTC)
+        with self._lock:
+            self._sweep_expired(now)
+            top = self._seq
+            after = parse_cursor(since, self._epoch)
+            if after is None or after > top:     # no cursor, or not one this store could have issued
+                after = 0
+            rows: list[tuple[Prompt, int | None]] = [
+                (e.prompt, e.seq) for e in self._entries.values()
+                if e.verdict is None and e.seq > after]
+        return page_of(rows, top=top, epoch=self._epoch, limit=limit)
 
     def respond(
         self,

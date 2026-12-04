@@ -23,6 +23,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from cryptography.hazmat.primitives import serialization
@@ -148,6 +149,20 @@ def _get(url: str) -> tuple[int, dict]:
 
 REGISTER_TIMEOUT_SECONDS = 30.0   # a card may boot before the shim does
 
+
+def _pending_url(shim_url: str, cursor: str | None) -> str:
+    """The poll URL. With the cursor from the last poll the shim sends only prompts published
+    since (SPEC 1.1), instead of the whole queue every time: an idle poll is then the same few
+    bytes however many prompts wait, where it used to grow about 0.57 KB per waiting prompt."""
+    url = f"{shim_url}/v1/intents/pending"
+    return f"{url}?since={quote(cursor, safe='')}" if cursor else url
+
+
+def _next_cursor(page: dict[str, Any]) -> str | None:
+    """The cursor to send next time; None polls the whole queue (a 1.0 shim sends none)."""
+    cur = page.get("cursor")
+    return cur if isinstance(cur, str) and 0 < len(cur) <= 64 else None
+
 CANONICAL_FIELDS = (
     "broker", "action", "symbol", "shares", "entry",
     "notional_usd", "account", "intent_id", "nonce",
@@ -233,9 +248,10 @@ def run(
     print(f"registered card_id={card_id} with {shim_url}")
 
     seen: set[str] = set()
+    cursor: str | None = None
     while True:
         try:
-            status, resp = _get(f"{shim_url}/v1/intents/pending")
+            status, resp = _get(_pending_url(shim_url, cursor))
         except (httpx.TransportError, OSError) as e:
             print(f"shim unreachable: {e}", file=sys.stderr)
             time.sleep(poll_interval)
@@ -245,6 +261,8 @@ def run(
             time.sleep(poll_interval)
             continue
 
+        cursor = _next_cursor(resp)        # read now: the loop below reuses `resp` for replies
+        more = resp.get("more") is True
         for prompt in resp.get("prompts", []):
             if prompt["intent_id"] in seen:
                 continue
@@ -286,7 +304,8 @@ def run(
             )
             print(f"-> {decision}: {status} {resp}")
 
-        time.sleep(poll_interval)
+        if not more:                       # `more`: the shim held prompts back; fetch them now
+            time.sleep(poll_interval)
 
 
 def _decide(prompt: dict, *, auto: str | None) -> str | None:

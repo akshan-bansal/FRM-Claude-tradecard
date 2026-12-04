@@ -126,7 +126,7 @@ opt-in per-run via `--require-card` on any runner but the daemon, or `require_ca
   (overlay risk clauses have priority over user-supplied notes during truncation) and
   persists a full writeup to `state/intel_writeups/{intel_ref}.json`. Framing is
   research not advice — clauses describe observed signal state, never issue directives.
-- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.0.0).
+- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.1.0).
   `/healthz` and `/openapi.json` stay unversioned so a fresh client can bootstrap.
   Legacy unversioned paths still work during the deprecation window; the shim logs a
   warning on every hit.

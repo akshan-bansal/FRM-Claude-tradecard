@@ -65,6 +65,8 @@
 #define SHIM_TOKEN          CONFIG_TRADECARD_SHIM_TOKEN
 
 #define POLL_INTERVAL_MS    1500
+#define PENDING_PAGE        16      /* prompts per poll: 16 x ~0.6 KB sits well inside HTTP_RX_BUF */
+#define CURSOR_MAX          48
 #define HTTP_RX_BUF         16384   /* each pending prompt is ~0.7 KB of JSON */
 #define PASSBOOK_ENTRIES    32
 #define PASSBOOK_LINE_LEN   40
@@ -705,21 +707,41 @@ static void handle_prompt(cJSON *p) {
 /* poll + idle loop                                                      */
 /* --------------------------------------------------------------------- */
 
+/* A cursor the shim minted: `<hex epoch>.<digits>`, short enough for the buffer. Anything else is
+   dropped rather than pasted into a URL. */
+static int cursor_ok(const char *c) {
+    if (!c || !c[0] || strlen(c) >= CURSOR_MAX) return 0;
+    for (const char *q = c; *q; q++)
+        if (!((*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'f') || *q == '.')) return 0;
+    return 1;
+}
+
 static void poll_loop(void) {
     #define SEEN_SIZE 16
     char seen[SEEN_SIZE][64] = {0};
     int seen_ix = 0;
     uint16_t pb_cursor = 0;
-    char url[256]; snprintf(url, sizeof(url), "%s/v1/intents/pending", SHIM_URL_BASE);
+    /*
+     * Poll cursor (SPEC 1.1). The whole queue used to come back on every poll, ~0.57 KB per waiting
+     * prompt, and 29 waiting prompts overflowed HTTP_RX_BUF so the card dropped them all. Now the
+     * card sends back the shim's `cursor` and gets only prompts published since, at most
+     * PENDING_PAGE at a time; `more` means fetch the next page now. An empty cursor (first poll,
+     * or a 1.0 shim that sends none) asks for the whole queue, a page at a time.
+     */
+    char cursor[CURSOR_MAX] = "";
+    char url[320];
     char *rxbuf = malloc(HTTP_RX_BUF);
 
     render_passbook(pb_cursor);
 
     while (1) {
+        snprintf(url, sizeof(url), "%s/v1/intents/pending?limit=%d%s%s", SHIM_URL_BASE,
+                 PENDING_PAGE, cursor[0] ? "&since=" : "", cursor);
         memset(rxbuf, 0, HTTP_RX_BUF);
         rx_t rx = { .buf = rxbuf, .cap = HTTP_RX_BUF };
         int status = http_get(url, &rx);
         int handled_any = 0;
+        int more = 0;
 
         if (status == 401) {
             ESP_LOGE(TAG, "shim rejected auth — set TRADECARD_SHIM_TOKEN in menuconfig");
@@ -742,9 +764,17 @@ static void poll_loop(void) {
                     handle_prompt(p);
                     handled_any = 1;
                 }
+                /* Advance only once the page is handled: a reboot mid-page starts from the
+                   whole queue again. A truncated or unparsable page leaves the cursor alone. */
+                const char *next = cJSON_GetStringValue(cJSON_GetObjectItem(root, "cursor"));
+                if (cursor_ok(next)) strcpy(cursor, next);
+                else cursor[0] = '\0';
+                more = cJSON_IsTrue(cJSON_GetObjectItem(root, "more"));
                 cJSON_Delete(root);
             }
         }
+
+        if (more) continue;   /* the shim held prompts back: fetch them before idling */
 
         if (!handled_any) {
             /* passbook nav while idle */

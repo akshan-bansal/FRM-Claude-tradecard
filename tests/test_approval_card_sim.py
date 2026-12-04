@@ -289,3 +289,90 @@ def test_registration_does_not_claim_success_on_a_dead_shim(
     with pytest.raises(SystemExit):
         sim.run(shim_url="http://127.0.0.1:1", card_id="c1",
                 key=Ed25519PrivateKey.generate(), auto="accept", poll_interval=0.01)
+
+
+# --------------------------------------------------------------------------- #
+# poll cursor (SPEC 1.1): only what changed since the last poll               #
+# --------------------------------------------------------------------------- #
+
+class _StopCard(Exception):
+    pass
+
+
+def _drive(monkeypatch: pytest.MonkeyPatch, answers: list[tuple[int, dict]],
+           posts: list[str] | None = None) -> tuple[list[str], list[float]]:
+    """Run the card loop over scripted poll answers; return the URLs it polled and its sleeps.
+    The last URL is the poll the script had no answer for, which stops the card."""
+    import types
+
+    urls: list[str] = []
+    sleeps: list[float] = []
+    script = iter(answers)
+
+    def fake_get(url: str) -> tuple[int, dict]:
+        urls.append(url)
+        try:
+            return next(script)
+        except StopIteration:
+            raise _StopCard from None
+
+    def fake_post(url: str, _body: dict) -> tuple[int, dict]:
+        if posts is not None:
+            posts.append(url)
+        return 201, {}
+
+    monkeypatch.setattr(sim, "_post", fake_post)
+    monkeypatch.setattr(sim, "_get", fake_get)
+    monkeypatch.setattr(sim, "time", types.SimpleNamespace(sleep=sleeps.append, monotonic=time.monotonic))
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    with pytest.raises(_StopCard):
+        sim.run(shim_url="http://shim", card_id="c1", key=Ed25519PrivateKey.generate(),
+                auto="accept", poll_interval=1.0)
+    return urls, sleeps
+
+
+def test_card_sends_back_the_cursor_it_was_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    urls, _ = _drive(monkeypatch, [(200, {"prompts": [], "cursor": "ab12.3", "more": False})] * 2)
+    assert urls[0] == "http://shim/v1/intents/pending"            # first poll: the whole queue
+    assert urls[1] == "http://shim/v1/intents/pending?since=ab12.3"
+
+
+def test_card_polls_the_whole_queue_from_a_1_0_shim(monkeypatch: pytest.MonkeyPatch) -> None:
+    urls, _ = _drive(monkeypatch, [(200, {"prompts": []})] * 3)
+    assert set(urls) == {"http://shim/v1/intents/pending"}
+
+
+def test_card_fetches_held_back_prompts_without_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    urls, sleeps = _drive(monkeypatch, [
+        (200, {"prompts": [], "cursor": "ab12.16", "more": True}),
+        (200, {"prompts": [], "cursor": "ab12.20", "more": False}),
+    ])
+    assert urls[1].endswith("?since=ab12.16")
+    assert sleeps == [1.0]                 # one poll interval, after the last page only
+
+
+def test_card_keeps_its_cursor_through_a_failed_poll(monkeypatch: pytest.MonkeyPatch) -> None:
+    urls, _ = _drive(monkeypatch, [
+        (200, {"prompts": [], "cursor": "ab12.3", "more": False}),
+        (0, {"error": "ConnectError: refused"}),
+        (500, {"error": "Internal Server Error"}),
+    ])
+    assert urls[1].endswith("?since=ab12.3") and urls[2].endswith("?since=ab12.3")
+
+
+@pytest.mark.parametrize("cursor", [3, "", "x" * 65, None])
+def test_card_ignores_a_cursor_it_cannot_use(monkeypatch: pytest.MonkeyPatch, cursor: object) -> None:
+    urls, _ = _drive(monkeypatch, [(200, {"prompts": [], "cursor": cursor})] * 2)
+    assert urls[1] == "http://shim/v1/intents/pending"
+
+
+def test_card_answers_a_prompt_and_moves_its_cursor_past_it(
+    monkeypatch: pytest.MonkeyPatch, prompt: dict
+) -> None:
+    posts: list[str] = []
+    urls, _ = _drive(monkeypatch, [(200, {"prompts": [prompt], "cursor": "ab12.1", "more": False}),
+                                   (200, {"prompts": [], "cursor": "ab12.1", "more": False})], posts)
+    assert posts == ["http://shim/v1/card/register",
+                     f"http://shim/v1/intents/{prompt['intent_id']}/response"]
+    assert urls[1].endswith("?since=ab12.1")

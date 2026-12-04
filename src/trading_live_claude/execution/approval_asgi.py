@@ -49,7 +49,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -57,7 +57,9 @@ from ..brokers.models import OrderAction
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
 from .router import OrderIntent
 
-SPEC_VERSION = "1.0.0"
+# 1.1.0 (2026-12-04): GET /v1/intents/pending takes optional `since` and `limit` and answers with
+# `cursor` and `more` beside `prompts`. Additive: a 1.0 client sends neither and is served as before.
+SPEC_VERSION = "1.1.0"
 DEFAULT_DESK_PAGE = Path(__file__).resolve().parents[3] / "pwa" / "desk.html"
 
 # Destination tags a prompt can carry. These are broker ``.venue`` values, NOT ``.name`` values
@@ -201,6 +203,11 @@ class PromptOut(BaseModel):
 
 class PromptsList(BaseModel):
     prompts: list[PromptOut]
+    cursor: str | None = Field(default=None, description=(
+        "Send back as `since` on the next poll to receive only prompts published after this one. "
+        "Opaque; a cursor from a restarted or recreated store is answered with the whole queue."))
+    more: bool = Field(default=False, description=(
+        "`limit` held prompts back: poll again at once with the new cursor."))
 
 
 class ResponseBody(BaseModel):
@@ -489,8 +496,18 @@ def create_app(
     @app.get("/v1/intents/pending", response_model=PromptsList,
              responses={401: {"model": ErrorBody}}, dependencies=[Auth],
              tags=["intents"])
-    def list_pending():
-        return {"prompts": [p.to_dict() for p in store.pending()]}
+    def list_pending(
+        since: str | None = Query(default=None, max_length=64, description=(
+            "The `cursor` from the previous poll: only prompts published since come back.")),
+        limit: int | None = Query(default=None, ge=1, le=500, description=(
+            "At most this many prompts, oldest first; `more` says whether others wait.")),
+    ):
+        paged = getattr(store, "pending_page", None)
+        if paged is None:                 # a store without cursors: the whole queue, as in 1.0
+            return {"prompts": [p.to_dict() for p in store.pending()]}
+        page = paged(since=since, limit=limit)
+        return {"prompts": [p.to_dict() for p in page.prompts], "cursor": page.cursor,
+                "more": page.more}
 
     @app.get("/v1/intents/{intent_id}", response_model=PromptOut,
              responses={404: {"model": ErrorBody}, 401: {"model": ErrorBody}},
