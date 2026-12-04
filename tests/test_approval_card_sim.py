@@ -1,10 +1,17 @@
 """WYSIWYS checks in the laptop card simulator (mirrors the firmware logic)."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import socket
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 
 from trading_live_claude.brokers.models import OrderAction
 from trading_live_claude.execution.approval import CardRegistry, InMemoryApprovalStore
@@ -106,32 +113,32 @@ def test_decode_tolerates_invalid_utf8() -> None:
     assert "error" in sim._decode(b"\xff\xfe broken")
 
 
-def test_helpers_return_status_zero_when_shim_is_down(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture(autouse=True)
+def _fresh_card_connection():
+    """Each test starts and ends without the simulator's pooled keep-alive connection."""
+    sim._drop_client()
+    yield
+    sim._drop_client()
+
+
+@respx.mock
+def test_helpers_return_status_zero_when_shim_is_down() -> None:
     """A refused connection must be a reportable status, not an exception out of _get/_post."""
-    import urllib.error
-
-    def _boom(*_a, **_k):
-        raise urllib.error.URLError("connection refused")
-
-    monkeypatch.setattr(sim.urllib.request, "urlopen", _boom)
+    respx.get("http://127.0.0.1:1/v1/intents/pending").mock(
+        side_effect=httpx.ConnectError("[Errno 111] Connection refused"))
+    respx.post("http://127.0.0.1:1/v1/card/register").mock(
+        side_effect=httpx.ConnectError("[Errno 111] Connection refused"))
     status, body = sim._get("http://127.0.0.1:1/v1/intents/pending")
     assert status == 0 and "refused" in body["error"]
     status, body = sim._post("http://127.0.0.1:1/v1/card/register", {"a": 1})
     assert status == 0 and "refused" in body["error"]
 
 
-def test_error_status_surfaces_instead_of_crashing(monkeypatch: pytest.MonkeyPatch) -> None:
+@respx.mock
+def test_error_status_surfaces_instead_of_crashing() -> None:
     """A 500 with a text/plain body comes back as (500, {"error": ...})."""
-    import io
-    import urllib.error
-
-    def _http_error(*_a, **_k):
-        raise urllib.error.HTTPError(
-            "http://x/v1/intents/pending", 500, "Internal Server Error",
-            {}, io.BytesIO(b"Internal Server Error"),
-        )
-
-    monkeypatch.setattr(sim.urllib.request, "urlopen", _http_error)
+    respx.get("http://x/v1/intents/pending").mock(
+        return_value=httpx.Response(500, text="Internal Server Error"))
     status, body = sim._get("http://x/v1/intents/pending")
     assert status == 500
     assert body == {"error": "Internal Server Error"}
@@ -143,14 +150,132 @@ def test_transport_error_covers_a_raw_connection_reset() -> None:
     assert label.startswith("ConnectionResetError")
 
 
-def test_get_survives_a_connection_reset(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _reset(*_a, **_k):
-        raise ConnectionResetError(10054, "forcibly closed by the remote host")
-
-    monkeypatch.setattr(sim.urllib.request, "urlopen", _reset)
+@respx.mock
+def test_get_survives_a_connection_reset() -> None:
+    respx.get("http://127.0.0.1:8787/v1/intents/pending").mock(
+        side_effect=ConnectionResetError(10054, "forcibly closed by the remote host"))
     status, body = sim._get("http://127.0.0.1:8787/v1/intents/pending")
     assert status == 0
     assert "ConnectionResetError" in body["error"]
+
+
+@respx.mock
+def test_get_survives_a_reset_as_httpx_reports_it() -> None:
+    respx.get("http://127.0.0.1:8787/v1/intents/pending").mock(
+        side_effect=httpx.ReadError("[Errno 104] Connection reset by peer"))
+    status, body = sim._get("http://127.0.0.1:8787/v1/intents/pending")
+    assert status == 0
+    assert body["error"].startswith("ReadError")
+
+
+# --------------------------------------------------------------------------- #
+# keep-alive: one connection for polls and responses                          #
+# --------------------------------------------------------------------------- #
+
+class _LocalShim:
+    """A loopback HTTP/1.1 server that records which client connection carried each request."""
+
+    def __init__(self, *, port: int = 0, close_after_each: bool = False) -> None:
+        self.peers: list[tuple[str, int]] = []
+        self.conns: list[socket.socket] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def setup(self) -> None:
+                super().setup()
+                outer.conns.append(self.connection)
+
+            def _reply(self) -> None:
+                length = int(self.headers.get("Content-Length") or 0)
+                if length:
+                    self.rfile.read(length)
+                outer.peers.append(self.client_address)
+                body = b'{"prompts": []}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                if close_after_each:
+                    self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_GET = _reply
+            do_POST = _reply
+
+            def log_message(self, *_a: object) -> None:
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        self.server.daemon_threads = True
+        self.port = self.server.server_address[1]
+        self.url = f"http://127.0.0.1:{self.port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        for conn in self.conns:             # a restart drops the open keep-alive connections too
+            with contextlib.suppress(OSError):
+                conn.shutdown(socket.SHUT_RDWR)
+
+
+def test_polls_and_responses_share_one_connection() -> None:
+    shim = _LocalShim()
+    try:
+        for _ in range(3):
+            assert sim._get(f"{shim.url}/v1/intents/pending")[0] == 200
+        assert sim._post(f"{shim.url}/v1/intents/abc/response", {"decision": "ACCEPT"})[0] == 200
+    finally:
+        shim.stop()
+    assert len(shim.peers) == 4
+    assert len(set(shim.peers)) == 1        # one TCP connection carried all four requests
+
+
+def test_idle_limit_sits_under_the_shims_keep_alive_timeout() -> None:
+    """The card must drop an idle connection before the shim does, or a response sent after a long
+    think could land on a connection the shim has already closed."""
+    import uvicorn
+
+    shim_timeout = uvicorn.Config(app=lambda *_a: None).timeout_keep_alive   # start_shim_thread's
+    assert 0 < sim.KEEPALIVE_IDLE_SECONDS < shim_timeout
+
+
+def test_an_idle_connection_is_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sim, "KEEPALIVE_IDLE_SECONDS", 0.05)
+    shim = _LocalShim()
+    try:
+        assert sim._get(f"{shim.url}/v1/intents/pending")[0] == 200
+        time.sleep(0.2)                     # longer than the idle limit: the card thinking
+        assert sim._post(f"{shim.url}/v1/intents/abc/response", {"decision": "ACCEPT"})[0] == 200
+    finally:
+        shim.stop()
+    assert len(set(shim.peers)) == 2
+
+
+def test_a_shim_that_closes_each_connection_is_ridden_out() -> None:
+    shim = _LocalShim(close_after_each=True)
+    try:
+        assert sim._get(f"{shim.url}/v1/intents/pending")[0] == 200
+        assert sim._get(f"{shim.url}/v1/intents/pending")[0] == 200
+    finally:
+        shim.stop()
+    assert len(set(shim.peers)) == 2
+
+
+def test_a_shim_restart_is_ridden_out() -> None:
+    """The pooled connection dies with the old shim; the next poll reaches the new one."""
+    first = _LocalShim()
+    assert sim._get(f"{first.url}/v1/intents/pending")[0] == 200
+    first.stop()
+    time.sleep(0.05)
+    second = _LocalShim(port=first.port)
+    try:
+        assert sim._get(f"{second.url}/v1/intents/pending")[0] == 200
+    finally:
+        second.stop()
+    assert len(second.peers) == 1
 
 
 def test_registration_does_not_claim_success_on_a_dead_shim(

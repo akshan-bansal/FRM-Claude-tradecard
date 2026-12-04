@@ -20,11 +20,11 @@ import hashlib
 import json
 import sys
 import time
-import urllib.error
-import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -81,44 +81,65 @@ def _decode(raw: bytes) -> dict:
     return parsed if isinstance(parsed, dict) else {"data": parsed}
 
 
-def _transport_error(e: OSError) -> str:
+def _transport_error(e: Exception) -> str:
     """Label for any transport failure, without letting it escape.
 
-    ``OSError``, not ``URLError``: when the shim shuts down mid-response urllib surfaces a raw
+    ``OSError``, not ``URLError``: when the shim shuts down mid-response urllib surfaced a raw
     ``ConnectionResetError`` (WinError 10054) from the socket read, which is an OSError but NOT a
     URLError — it killed the card with a traceback at the end of the 2026-09-17 end-to-end run.
-    A real card sitting on a desk must ride out the server restarting, so every transport fault
-    becomes status 0 and the poll loop simply tries again.
+    httpx reports the same faults as ``httpx.TransportError``. A real card sitting on a desk must
+    ride out the server restarting, so every transport fault becomes status 0 and the poll loop
+    simply tries again.
     """
     reason = getattr(e, "reason", None) or e
     return f"{type(e).__name__}: {reason}"
 
 
-def _post(url: str, body: dict) -> tuple[int, dict]:
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json", **_AUTH_HEADERS},
-        method="POST",
-    )
+# One client for the card's whole life, so register, polls and responses ride one HTTP/1.1
+# keep-alive connection instead of a TCP handshake and teardown per request. Measured 2026-12-04
+# against the shim, ACKs included: a poll went from 10-12 packets to 3-4, and through a relay adding
+# round-trip delay each request cost one round trip instead of two (at 60 ms RTT, publish to
+# verdict fell from 283 ms to 161 ms at the median). Idle connections are dropped after
+# KEEPALIVE_IDLE_SECONDS, under the shim's 5 s keep-alive timeout (uvicorn's default), so a response
+# sent after a long think opens a fresh connection instead of landing on one the shim just closed.
+KEEPALIVE_IDLE_SECONDS = 4.0
+_CLIENT: httpx.Client | None = None
+
+
+def _client() -> httpx.Client:
+    global _CLIENT
+    if _CLIENT is None:
+        _CLIENT = httpx.Client(timeout=10.0,
+                               limits=httpx.Limits(keepalive_expiry=KEEPALIVE_IDLE_SECONDS))
+    return _CLIENT
+
+
+def _drop_client() -> None:
+    """Close the connection; the next request opens a new one."""
+    global _CLIENT
+    if _CLIENT is not None:
+        _CLIENT.close()
+        _CLIENT = None
+
+
+def _request(method: str, url: str, content: bytes | None = None,
+             headers: dict[str, str] | None = None) -> tuple[int, dict[str, Any]]:
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return r.status, _decode(r.read())
-    except urllib.error.HTTPError as e:
-        return e.code, _decode(e.read())
-    except OSError as e:                    # shim down / refused / reset mid-read — keep polling
+        r = _client().request(method, url, content=content,
+                              headers={**(headers or {}), **_AUTH_HEADERS})
+    except (httpx.TransportError, OSError) as e:   # shim down / refused / reset mid-read
+        _drop_client()                              # never reuse a connection that just failed
         return 0, {"error": _transport_error(e)}
+    return r.status_code, _decode(r.content)       # a 4xx/5xx is a status, not an exception
+
+
+def _post(url: str, body: dict) -> tuple[int, dict]:
+    return _request("POST", url, json.dumps(body).encode("utf-8"),
+                    {"Content-Type": "application/json"})
 
 
 def _get(url: str) -> tuple[int, dict]:
-    req = urllib.request.Request(url, headers=_AUTH_HEADERS)
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return r.status, _decode(r.read())
-    except urllib.error.HTTPError as e:
-        return e.code, _decode(e.read())
-    except OSError as e:
-        return 0, {"error": _transport_error(e)}
+    return _request("GET", url)
 
 
 # --------------------------------------------------------------------------- #
@@ -215,7 +236,7 @@ def run(
     while True:
         try:
             status, resp = _get(f"{shim_url}/v1/intents/pending")
-        except urllib.error.URLError as e:
+        except (httpx.TransportError, OSError) as e:
             print(f"shim unreachable: {e}", file=sys.stderr)
             time.sleep(poll_interval)
             continue

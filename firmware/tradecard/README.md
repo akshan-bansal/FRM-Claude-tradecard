@@ -138,6 +138,10 @@ a glance which brokerage the trade went to.
   shim's cert if the card ever crosses an untrusted network.
 - Not power-managed. Real card needs `esp_pm_lock` and deep-sleep between
   polls to hit a card-form-factor battery budget.
+- One keep-alive connection to the shim (`g_http` in `main.c`), rebuilt after a
+  transport error or 4 s idle, under the shim's 5 s keep-alive timeout. Deep
+  sleep between polls would drop it every time; the idle rule then reconnects,
+  so weigh the battery saving against a handshake per poll.
 - Not tamper-hardened. Storing `g_sk` in NVS is fine for breadboard; move
   it to ATECC608A or the ESP32-S3 DS peripheral for production.
 - Center-button detail view is not yet implemented (renders the same

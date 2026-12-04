@@ -369,32 +369,69 @@ static void set_auth_header(esp_http_client_handle_t h) {
     esp_http_client_set_header(h, "Authorization", auth);
 }
 
-static int http_post_json(const char *url, const char *body, rx_t *rx) {
-    esp_http_client_config_t c = {
-        .url = url, .method = HTTP_METHOD_POST, .event_handler = http_event,
-        .user_data = rx, .timeout_ms = 10000,
-    };
-    esp_http_client_handle_t h = esp_http_client_init(&c);
-    set_auth_header(h);
-    esp_http_client_set_header(h, "Content-Type", "application/json");
-    esp_http_client_set_post_field(h, body, strlen(body));
-    esp_err_t err = esp_http_client_perform(h);
+/*
+ * One client handle for the card's whole session, so register, polls and responses ride one
+ * HTTP/1.1 keep-alive connection instead of a TCP handshake and teardown per request (ESP-IDF's
+ * persistent-connection pattern: set_url / set_method / perform on the same handle). Measured
+ * 2026-12-04 against the shim with the laptop simulator, ACKs included: a poll went from 10-12
+ * packets to 3-4, and each request cost one network round trip instead of two.
+ *
+ * The handle is rebuilt after any transport error, and before a request when the connection has
+ * sat idle longer than KEEPALIVE_IDLE_MS. That limit sits under the shim's 5 s keep-alive timeout
+ * (uvicorn's default), so the signed response after a long think never goes out on a connection
+ * the shim has already closed. Polls every POLL_INTERVAL_MS keep it warm in between.
+ */
+#define KEEPALIVE_IDLE_MS   4000
+
+static esp_http_client_handle_t g_http = NULL;
+static TickType_t g_http_last_used = 0;
+
+static void http_drop(void) {
+    if (g_http) { esp_http_client_cleanup(g_http); g_http = NULL; }
+}
+
+static esp_http_client_handle_t http_conn(const char *url, rx_t *rx) {
+    TickType_t now = xTaskGetTickCount();
+    if (g_http && (now - g_http_last_used) > pdMS_TO_TICKS(KEEPALIVE_IDLE_MS)) http_drop();
+    if (!g_http) {
+        esp_http_client_config_t c = {
+            .url = url, .event_handler = http_event, .timeout_ms = 10000,
+        };
+        g_http = esp_http_client_init(&c);
+        if (!g_http) return NULL;
+        set_auth_header(g_http);
+    } else {
+        esp_http_client_set_url(g_http, url);   /* same host: the open connection is kept */
+    }
+    esp_http_client_set_user_data(g_http, rx);
+    return g_http;
+}
+
+static int http_finish(esp_http_client_handle_t h, esp_err_t err) {
     int s = (err == ESP_OK) ? esp_http_client_get_status_code(h) : -1;
-    esp_http_client_cleanup(h);
+    esp_http_client_set_user_data(h, NULL);     /* rx lives on the caller's stack */
+    esp_http_client_set_post_field(h, NULL, 0); /* so does the body */
+    if (err != ESP_OK) http_drop();             /* never reuse a connection that just failed */
+    else g_http_last_used = xTaskGetTickCount();
     return s;
 }
 
+static int http_post_json(const char *url, const char *body, rx_t *rx) {
+    esp_http_client_handle_t h = http_conn(url, rx);
+    if (!h) return -1;
+    esp_http_client_set_method(h, HTTP_METHOD_POST);
+    esp_http_client_set_header(h, "Content-Type", "application/json");
+    esp_http_client_set_post_field(h, body, strlen(body));
+    return http_finish(h, esp_http_client_perform(h));
+}
+
 static int http_get(const char *url, rx_t *rx) {
-    esp_http_client_config_t c = {
-        .url = url, .method = HTTP_METHOD_GET, .event_handler = http_event,
-        .user_data = rx, .timeout_ms = 10000,
-    };
-    esp_http_client_handle_t h = esp_http_client_init(&c);
-    set_auth_header(h);
-    esp_err_t err = esp_http_client_perform(h);
-    int s = (err == ESP_OK) ? esp_http_client_get_status_code(h) : -1;
-    esp_http_client_cleanup(h);
-    return s;
+    esp_http_client_handle_t h = http_conn(url, rx);
+    if (!h) return -1;
+    esp_http_client_set_method(h, HTTP_METHOD_GET);
+    esp_http_client_delete_header(h, "Content-Type");
+    esp_http_client_set_post_field(h, NULL, 0);
+    return http_finish(h, esp_http_client_perform(h));
 }
 
 static void register_if_needed(void) {
