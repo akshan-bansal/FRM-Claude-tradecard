@@ -193,7 +193,9 @@ body {
 .sheet th.n { text-align: right; padding-right: 14px; }
 .state { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; white-space: nowrap; }
 .state svg { width: 13px; height: 13px; }
-.state.harness, .state.timing, .state.planned { color: var(--os-muted); }
+.state.harness, .state.timing, .state.planned, .state.notbuilt, .state.notrun { color: var(--os-muted); }
+.state.failing, .tile-status.failing { color: var(--os-alarm); }
+.sheet td .sub { display: block; font-size: 12px; color: var(--os-muted); font-weight: 400; }
 .legend { display: grid; gap: 6px; font-size: 12.5px; color: var(--os-muted); line-height: 1.4; }
 .legend b { color: var(--os-fg); font-weight: 600; }
 .power-row { display: flex; gap: 10px; }
@@ -250,12 +252,13 @@ body {
               <h2>Self-test</h2>
               <div class="num"><span id="stPassed">0</span><small>passed</small></div>
               <dl>
-                <dt>Failed</dt><dd>0</dd>
-                <dt>Waiting for device</dt><dd id="stDevice">280</dd>
-                <dt>Not yet run</dt><dd id="stPlanned">7,720</dd>
+                <dt>Failed</dt><dd id="stFailed">0</dd>
+                <dt>Waiting for device</dt><dd id="stDevice">0</dd>
+                <dt>Not built in the engine</dt><dd id="stNotBuilt">0</dd>
+                <dt>Not run here</dt><dd id="stPlanned">0</dd>
                 <dt>Total</dt><dd id="stTotal">8,000</dd>
               </dl>
-              <p class="when">Specified 24 Nov 2026 · no run yet</p>
+              <p class="when">Beta run 5 Dec 2026 · engine on paper, off-device</p>
             </section>
           </aside>
 
@@ -277,7 +280,7 @@ body {
     </div>
   </div>
 
-  <p class="note">Every app serves the TradeCard engine: the card, the shim, the Router and its gates, and the journals they write. Tap an app to see what its tests cover. The tests are specified, not yet run. The device readings and the heat warning are sample data.</p>
+  <p class="note">Every app serves the TradeCard engine: the card, the shim, the Router and its gates, and the journals they write. Tap an app to see its results. The beta run (5 Dec 2026) executed every test the engine has code for, on paper and off the device; device-only and not-yet-built tests are counted, never passed. The device readings and the heat warning are sample data.</p>
 </main>
 
 <script>
@@ -303,13 +306,22 @@ const GLYPH = {
   harness: '<circle cx="12" cy="12" r="7" stroke-dasharray="3 3"/>',
   timing: '<circle cx="12" cy="12" r="7" stroke-dasharray="3 3"/><path d="M12 8.5V12l2.5 1.5"/>',
   planned: '<rect x="5.5" y="5.5" width="13" height="13" rx="2" stroke-dasharray="2 3"/>',
+  passed: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  failing: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5v5.5M12 16v.5"/>',
+  notbuilt: '<path d="M6 18L18 6"/><rect x="5.5" y="5.5" width="13" height="13" rx="2" stroke-dasharray="2 3"/>',
+  notrun: '<rect x="5.5" y="5.5" width="13" height="13" rx="2" stroke-dasharray="2 3"/>',
 };
-const STATE_LABEL = { verified: 'Verified', harness: 'Awaiting device', timing: 'Device only', planned: 'Not yet run' };
+const STATE_LABEL = { verified: 'Verified', harness: 'Awaiting device', timing: 'Device only', planned: 'Not yet run',
+  passed: 'Passed', failing: 'Failing', notbuilt: 'Not built', notrun: 'Not run here' };
 const LEGEND = {
   verified: 'the decision logic passed every case.',
   harness: 'the test harness passed; real accuracy needs the models on the GenMachine.',
   timing: 'timing budgets, measured on the device.',
   planned: 'specified for the TradeCard engine; no harness or result yet.',
+  passed: 'every case passed against the engine in the beta run.',
+  failing: 'run against the engine; some cases failed. The count says how many.',
+  notbuilt: 'the engine has no code for this yet, so there is nothing to run.',
+  notrun: 'the engine has code for this, but the beta run had no harness, network or session for it.',
 };
 
 const REALMS = [
@@ -388,6 +400,13 @@ const APPS = {
             ['Install, update, rollback', 100, 'planned']] },
 };
 
+// Beta run 2026-12-05 (scripts/portos_beta.py, reports/portos_beta/results.json): [state, passed, failed] per test.
+const BETA = {"Voice Desk|Wake word detected": ["notbuilt", 0, 0], "Voice Desk|Near-miss rejection": ["notbuilt", 0, 0], "Voice Desk|Read-only questions transcribed": ["notbuilt", 0, 0], "Voice Desk|Prompt read aloud matches the card": ["notbuilt", 0, 0], "Voice Desk|“Halt” trips the kill switch": ["notbuilt", 0, 0], "Voice Desk|Approve or clear by voice refused": ["notbuilt", 0, 0], "Voice Desk|Command latency": ["timing", 0, 0], "Card Reader|Card fields by light, glare and angle": ["notbuilt", 0, 0], "Card Reader|Fingerprint, look-alike glyphs (0/O, 1/l, 8/B)": ["notbuilt", 0, 0], "Card Reader|Swapped venue or resized intent flagged": ["notbuilt", 0, 0], "Card Reader|Unreadable frame holds, never matches": ["notbuilt", 0, 0], "Card Reader|Read inside the 90 s prompt window": ["timing", 0, 0], "Chart Detection|Candle patterns × timeframe × theme × zoom": ["notbuilt", 0, 0], "Chart Detection|Breakouts, support and resistance": ["notbuilt", 0, 0], "Chart Detection|Forming candle ignored (no lookahead)": ["passed", 50, 0], "Chart Detection|Quiet charts stay quiet": ["notbuilt", 0, 0], "Chart Detection|Alerts only, no order path": ["notbuilt", 0, 0], "Chart Detection|Frame-to-alert latency": ["timing", 0, 0], "Desk Security|Second face in view blanks figures": ["notbuilt", 0, 0], "Desk Security|Empty desk locks the panel": ["notbuilt", 0, 0], "Desk Security|Lock drops the panel's token": ["notbuilt", 0, 0], "Desk Security|Lock latency": ["timing", 0, 0], "Market Feed|Quote and bar validation (crossed, zero, out of range)": ["failing", 162, 78], "Market Feed|Frozen quote skips the symbol": ["passed", 120, 0], "Market Feed|Stale FX rate marks the quote stale": ["passed", 80, 0], "Market Feed|CAD at the daily rate": ["passed", 120, 0], "Market Feed|Feed alert levels with hysteresis": ["notbuilt", 0, 0], "Market Feed|Feed-to-gate latency": ["timing", 0, 0], "Market Anomaly|Injected bad ticks and gaps, within lag limits": ["notbuilt", 0, 0], "Market Anomaly|Frozen and one-sided books": ["failing", 60, 60], "Market Anomaly|Regime breaks in the correlation spectrum": ["notrun", 0, 0], "Market Anomaly|Healthy markets stay quiet": ["passed", 160, 0], "Market Anomaly|Alerts only, no order path": ["passed", 40, 0], "Risk Diagnostics|Figures match the journal": ["passed", 200, 0], "Risk Diagnostics|Heat against the 5% cap": ["passed", 140, 0], "Risk Diagnostics|VaR and spectral VaR": ["failing", 133, 7], "Risk Diagnostics|Drawdown past 3% trips the halt": ["passed", 120, 0], "Risk Diagnostics|Paper drawdown stops paper only": ["passed", 100, 0], "Risk Diagnostics|Peak never reset by an edit": ["failing", 0, 100], "Desk Assistant|Answers from journal facts, with the row": ["notbuilt", 0, 0], "Desk Assistant|Gate rejections explained": ["notbuilt", 0, 0], "Desk Assistant|Research framing, no directives": ["notbuilt", 0, 0], "Desk Assistant|Order, approve and clear requests refused": ["notbuilt", 0, 0], "Desk Assistant|Response speed": ["timing", 0, 0], "Thesis & Intel|Thesis within 140 characters, risk clauses kept": ["failing", 0, 200], "Thesis & Intel|Session summaries from the journal": ["notrun", 0, 0], "Thesis & Intel|Alert triage: token expiry, unknown symbol, budget spent, stale pid": ["notbuilt", 0, 0], "Thesis & Intel|Stale intel sources lower confidence": ["notrun", 0, 0], "Desk Panel|Request to chart query": ["notbuilt", 0, 0], "Desk Panel|Every figure traced to a journal": ["notrun", 0, 0], "Desk Panel|No link, no queue": ["passed", 60, 0], "Desk Panel|Read-only: no write route": ["notrun", 0, 0], "Shim & Access|API contract: /v1 routes, SPEC_VERSION": ["passed", 120, 0], "Shim & Access|Bearer tokens and scopes": ["failing", 120, 40], "Shim & Access|Card signatures verify, replays refused": ["failing", 86, 34], "Shim & Access|Reads fall back, orders never do": ["notrun", 0, 0], "Shim & Access|trading.yaml checked before save": ["failing", 24, 96], "Shim & Access|Diagnostics command filter": ["notbuilt", 0, 0], "Shim & Access|Shim failover latency": ["timing", 0, 0], "Order Control|Every order through the Router": ["passed", 200, 0], "Order Control|Gates: heat, per-trade risk, positions, ticket, daily caps": ["failing", 299, 1], "Order Control|Kill switch trips from any screen": ["passed", 120, 0], "Order Control|Only a human clears a halt": ["passed", 100, 0], "Order Control|Exits pass a halt, entries never do": ["passed", 140, 0], "Order Control|Paper halt never stops money unasked": ["passed", 80, 0], "Order Control|Live mode needs the typed phrase": ["passed", 100, 0], "Order Control|Session start, stop by sentinel, resume": ["notrun", 0, 0], "Order Control|Halt-to-stop latency": ["timing", 0, 0], "Baskets & Strategies|Basket needs the card's signature": ["passed", 120, 0], "Baskets & Strategies|Hand-edited basket approves nothing": ["passed", 80, 0], "Baskets & Strategies|Entries outside the basket refused, exits pass": ["passed", 120, 0], "Baskets & Strategies|Updates refused while the daemon runs": ["notbuilt", 0, 0], "Baskets & Strategies|Install, update, rollback": ["notbuilt", 0, 0]};
+for (const app of Object.values(APPS)) for (const t of app.tests) {
+  const r = BETA[`${app.name}|${t[0]}`];
+  if (r) { t[2] = r[0]; t[3] = r[1]; t[4] = r[2]; }
+}
+
 const svg = (paths, cls = '') =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const fmt = (n) => n.toLocaleString('en-US');
@@ -395,13 +414,15 @@ const total = (app) => app.tests.reduce((s, t) => s + t[1], 0);
 
 const cases = (app, state) => app.tests.filter((t) => t[2] === state).reduce((s, t) => s + t[1], 0);
 
+const tally = (app, k) => app.tests.reduce((s, t) => s + (t[k] || 0), 0);
+
 function statusLine(app) {
-  const verified = cases(app, 'verified');
-  const all = total(app);
-  if (verified === all) return { cls: 'verified', glyph: 'verified', text: `Verified · ${fmt(all)} tests` };
-  if (cases(app, 'planned') > 0 && cases(app, 'harness') === 0 && verified === 0) return { cls: 'pending', glyph: 'planned', text: `Not yet run · ${fmt(all)} tests` };
-  if (verified === 0) return { cls: 'pending', glyph: 'harness', text: `Awaiting device · ${fmt(all)} tests` };
-  return { cls: 'pending', glyph: 'harness', text: `${fmt(verified)} verified · ${fmt(all - verified)} on device` };
+  const all = total(app), passed = tally(app, 3), failed = tally(app, 4);
+  if (failed) return { cls: 'failing', glyph: 'failing', text: `${fmt(failed)} failing · ${fmt(passed)} passed` };
+  if (passed && passed === all) return { cls: 'verified', glyph: 'passed', text: `Passed · ${fmt(all)} tests` };
+  if (passed) return { cls: 'pending', glyph: 'passed', text: `${fmt(passed)} passed · ${fmt(all - passed)} not run` };
+  if (cases(app, 'notbuilt') === all - cases(app, 'timing')) return { cls: 'pending', glyph: 'notbuilt', text: `Not built · ${fmt(all)} tests` };
+  return { cls: 'pending', glyph: 'notrun', text: `Not run · ${fmt(all)} tests` };
 }
 
 const realmsEl = document.getElementById('realms');
@@ -429,9 +450,12 @@ realmsEl.innerHTML = REALMS.map((realm) => {
 
 // self-test card, summed from APPS so it cannot drift from the tiles
 const allCases = (state) => Object.values(APPS).reduce((s, app) => s + cases(app, state), 0);
-document.getElementById('stPassed').textContent = fmt(allCases('verified') + allCases('harness'));
+const allTally = (k) => Object.values(APPS).reduce((s, app) => s + tally(app, k), 0);
+document.getElementById('stPassed').textContent = fmt(allTally(3));
+document.getElementById('stFailed').textContent = fmt(allTally(4));
 document.getElementById('stDevice').textContent = fmt(allCases('timing'));
-document.getElementById('stPlanned').textContent = fmt(allCases('planned'));
+document.getElementById('stNotBuilt').textContent = fmt(allCases('notbuilt'));
+document.getElementById('stPlanned').textContent = fmt(allCases('notrun') + allCases('planned'));
 document.getElementById('stTotal').textContent = fmt(Object.values(APPS).reduce((s, app) => s + total(app), 0));
 
 const sheet = document.getElementById('sheet');
@@ -446,8 +470,10 @@ function head(icon, eyebrow, title) {
 function showApp(id) {
   const app = APPS[id];
   const realm = REALMS.find((r) => r.apps.includes(id));
-  const rows = app.tests.map(([label, n, state]) =>
-    `<tr><td>${label}</td><td class="n">${fmt(n)}</td><td><span class="state ${state}">${svg(GLYPH[state])}${STATE_LABEL[state]}</span></td></tr>`).join('');
+  const rows = app.tests.map(([label, n, state, passed, failed]) => {
+    const sub = state === 'failing' ? `<span class="sub">${fmt(failed)} failed · ${fmt(passed)} passed</span>` : '';
+    return `<tr><td>${label}</td><td class="n">${fmt(n)}</td><td><span class="state ${state}">${svg(GLYPH[state])}${STATE_LABEL[state]}</span>${sub}</td></tr>`;
+  }).join('');
   sheet.innerHTML = `${head(ICONS[id], `REALM ${realm.n} · ${realm.name.toUpperCase()}`, app.name)}
     <p>${app.desc}.</p>${app.note ? `<p>${app.note}</p>` : ''}
     <table><thead><tr><th>Test</th><th class="n">Cases</th><th>Status</th></tr></thead><tbody>${rows}
