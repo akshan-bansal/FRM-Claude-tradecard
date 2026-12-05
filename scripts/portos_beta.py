@@ -1,16 +1,21 @@
 """Port.os beta run: the desk's specified test cases, executed against the TradeCard engine itself.
 
-Port.os (``OS-InvestmentIntelligenceDashboard/Port.os Desktop.html``) specifies 8,000 cases over 13 apps.
+Port.os (``OS-InvestmentIntelligenceDashboard/Port.os Desktop.html``) specifies 8,000 cases over 12 apps.
 Each row here runs its specified number of seeded cases against the real modules (Router, KillSwitch,
 EquityWatch, FreshQuoteBroker, the FX layer, the approval store and shim, the basket book, the thesis
 composer, settings), with an oracle written from the Port.os spec rather than from the code. Rows whose
 subsystem the engine does not have, or that need the GenMachine's camera, microphone, local models or
 clock, are listed with why they were not run; none is counted as passed.
 
-Paper only: every Router here is paper mode over a stub feed. Nothing reaches a broker, nothing is
-constructed in live mode, and the kill switch is only ever tripped in a temp directory.
+Paper and offline: every Router here is paper mode over a stub feed, nothing is constructed in live
+mode, and the kill switch is only ever tripped in a temp directory. The shim's ``/v1/ib/access`` route
+TCP-probes the local IB ports (7496/4001 are the live ones), so it is answered by a stub here; the
+keyboard check blocks every request that is not the local page. A run opens no network connection.
 
-    python scripts/portos_beta.py [--seed 20261205] [--out reports/portos_beta]
+    uv run python scripts/portos_beta.py [--seed 20261205] [--out reports/portos_beta]
+
+(The project venv; a bare system python lacks structlog, pandas and the engine's other packages. The
+keyboard rows also need node with playwright.)
 """
 from __future__ import annotations
 
@@ -525,6 +530,10 @@ def shim() -> dict[str, Any]:
         reg = CardRegistry()
         store = InMemoryApprovalStore(reg)
         token = "beta-" + os.urandom(8).hex()
+        # /v1/ib/access would TCP-probe TWS and IB Gateway on this machine, the live ports included.
+        from trading_live_claude.execution import desk_feed
+        desk_feed.ib_access = lambda: {"checked_at": "", "configured_socket_port": None, "ports": [],
+                                       "stub": "portos_beta: no probe"}
         app = create_app(store, reg, auth_token=token, writeup_dir=Path(tempfile.mkdtemp()))
         _SHIM.update(client=TestClient(app), store=store, reg=reg, token=token, app=app)
     return _SHIM

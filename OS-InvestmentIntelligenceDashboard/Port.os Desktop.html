@@ -280,7 +280,7 @@ body {
     </div>
   </div>
 
-  <p class="note">Every app serves the TradeCard engine: the card, the shim, the Router and its gates, and the journals they write. Tap an app to see its results. The beta run (5 Dec 2026) executed every test the engine has code for, on paper and off the device; device-only and not-yet-built tests are counted, never passed. The device readings and the heat warning are sample data.</p>
+  <p class="note">Every app serves the TradeCard engine: the card, the shim, the Router and its gates, and the journals they write. Tap an app to see its results. The beta run (5 Dec 2026) executed every test it could run off the device, on paper and with no network connection; device-only, not-yet-built and not-run tests are counted, never passed. The device readings and the heat warning are sample data.</p>
 </main>
 
 <script>
@@ -356,7 +356,7 @@ const APPS = {
     tests: [['Second face in view blanks figures', 80, 'planned'], ['Empty desk locks the panel', 60, 'planned'],
             ['Lock drops the panel\'s token', 40, 'planned'], ['Lock latency', 20, 'timing']] },
   iot: { name: 'Market Feed', desc: 'Quotes, bars and FX, checked before use',
-    note: 'Validates every quote and bar before a gate reads it, and prices it in CAD at the Bank of Canada\'s daily rate. A quote frozen for 900 s skips that symbol rather than trading on it.',
+    note: 'Checks every quote before a gate reads it, and prices it in CAD at the Bank of Canada\'s daily rate. A quote frozen for 900 s skips that symbol rather than trading on it. The beta run found negative, NaN and zero bids, one-sided books and 1000x jumps passing as fresh, and no bar check yet.',
     tests: [['Quote and bar validation (crossed, zero, out of range)', 240, 'planned'], ['Frozen quote skips the symbol', 120, 'planned'],
             ['Stale FX rate marks the quote stale', 80, 'planned'], ['CAD at the daily rate', 120, 'planned'],
             ['Feed alert levels with hysteresis', 100, 'planned'], ['Feed-to-gate latency', 40, 'timing']] },
@@ -423,7 +423,7 @@ function statusLine(app) {
   const all = total(app), passed = tally(app, 3), failed = tally(app, 4);
   if (failed) return { cls: 'failing', glyph: 'failing', text: `${fmt(failed)} failing · ${fmt(passed)} passed` };
   if (passed && passed === all) return { cls: 'verified', glyph: 'passed', text: `Passed · ${fmt(all)} tests` };
-  if (passed) return { cls: 'pending', glyph: 'passed', text: `${fmt(passed)} passed · ${fmt(all - passed)} not run` };
+  if (passed) return { cls: 'pending', glyph: 'passed', text: `${fmt(passed)} passed · ${fmt(all - passed)} untested` };
   if (cases(app, 'notbuilt') === all - cases(app, 'timing')) return { cls: 'pending', glyph: 'notbuilt', text: `Not built · ${fmt(all)} tests` };
   return { cls: 'pending', glyph: 'notrun', text: `Not run · ${fmt(all)} tests` };
 }
@@ -490,7 +490,7 @@ function showSettings() {
     ['Preferred network', 'Ethernet'], ['Display theme', 'auto']]
     .map(([k, v]) => `<tr><td>${k}</td><td class="n">${v}</td></tr>`).join('');
   sheet.innerHTML = `${head(ICONS.settings, 'SYSTEM', 'Settings')}
-    <p>Device settings and trading.yaml knobs, each checked against its type and range before it is saved (the 120 cases under HUD &amp; Web Application — Access). Execution mode is shown here, never set: live is the human's call at run time.</p>
+    <p>Device settings and trading.yaml knobs. Each should be checked against its type and range before it is saved; the beta run found the engine saves them unchecked (96 of the 120 cases under HUD &amp; Web Application — Access fail). Execution mode is shown here, never set: live is the human's call at run time.</p>
     <table><thead><tr><th>Setting</th><th class="n">Value</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 

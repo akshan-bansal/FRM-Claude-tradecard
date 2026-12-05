@@ -20,6 +20,9 @@ function rng(seed) {                       // mulberry32: the same cases on ever
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 1 });
   const requests = [];
   const errors = [];
+  // Offline: only the page itself loads. Fonts fall back to the system stack; any other request is
+  // blocked and still recorded, so the no-request check below sees it.
+  await page.route('**/*', (route) => (route.request().url().startsWith('file:') ? route.continue() : route.abort()));
   page.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().includes('fonts.g')) requests.push(r.url()); });
   page.on('pageerror', (e) => errors.push(e.message));
   const url = 'file://' + file;
