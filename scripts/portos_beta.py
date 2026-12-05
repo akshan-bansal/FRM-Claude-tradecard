@@ -513,7 +513,7 @@ def thesis_140(rng: random.Random, state: Path, i: int) -> Case:
 
 
 # ----------------------------------------------------------------------------------------------- #
-# Realm 4 · Desk Panel, Realm 5 · Shim & Access                                                   #
+# Realm 4 · Desk Panel, Realm 5 · HUD & Web Access                                                #
 # ----------------------------------------------------------------------------------------------- #
 
 _SHIM: dict[str, Any] = {}
@@ -911,30 +911,74 @@ def chart_forming(rng: random.Random, _: Path, i: int) -> Case:
 
 
 # ----------------------------------------------------------------------------------------------- #
+# Screen & Voice Assistant · keyboard, on the Port.os HUD itself                                  #
+# ----------------------------------------------------------------------------------------------- #
+
+PORTOS = ROOT / "OS-InvestmentIntelligenceDashboard" / "Port.os Desktop.html"
+_KEYS: dict[str, Any] = {}
+
+
+def _keyboard(kind: str, i: int) -> Case:
+    if not _KEYS:
+        import subprocess
+        out = subprocess.run(["node", str(ROOT / "scripts" / "portos_keyboard.cjs"), str(PORTOS), "60", "40",
+                              "20261205"], capture_output=True, text=True, timeout=600, check=True)
+        _KEYS.update(json.loads(out.stdout))
+    rec = _KEYS[kind][i]
+    c = Case(rec["inputs"])
+    for p in rec["problems"]:
+        c.check(False, p)
+    return c
+
+
+def keyboard_reach(rng: random.Random, _: Path, i: int) -> Case:
+    return _keyboard("reach", i)
+
+
+def keyboard_decide(rng: random.Random, _: Path, i: int) -> Case:
+    return _keyboard("decide", i)
+
+
+# ----------------------------------------------------------------------------------------------- #
 # the plan: every Port.os row                                                                     #
 # ----------------------------------------------------------------------------------------------- #
 
 DEV = "Needs the GenMachine itself (camera, microphone, local models or its clock)."
+SVA, ACCESS = "Screen & Voice Assistant", "HUD & Web Application — Access"
+VOICE = "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code)."
+OCR = "No OCR or camera code in the engine."
 NB = "The engine has no code for this yet: nothing to run it against."
 
 
 def plan() -> list[tuple[Row, Callable[..., Case] | None]]:
     R = Row
     return [
-        # Realm 1
-        *[(R("Voice Desk", t, n, "device" if s == "timing" else "not_built",
-             DEV if s == "timing" else "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code)."), None)
-          for t, n, s in [("Wake word detected", 100, ""), ("Near-miss rejection", 60, ""),
-                          ("Read-only questions transcribed", 100, ""), ("Prompt read aloud matches the card", 80, ""),
-                          ("“Halt” trips the kill switch", 60, ""), ("Approve or clear by voice refused", 60, ""),
-                          ("Command latency", 40, "timing")]],
+        # Realm 1 · Screen & Voice Assistant (voice & audio, card OCR, D-pad & keyboard)
+        *[(R(SVA, t, n, "device" if s == "timing" else "not_built",
+             DEV if s == "timing" else why), None)
+          for t, n, s, why in [
+              ("Voice · Wake word detected", 80, "", VOICE), ("Voice · Near-miss rejection", 50, "", VOICE),
+              ("Voice · Read-only questions transcribed", 80, "", VOICE),
+              ("Voice · Prompt read aloud matches the card", 70, "", VOICE),
+              ("Voice · “Halt” trips the kill switch", 50, "", VOICE),
+              ("Voice · Approve or clear by voice refused", 50, "", VOICE), ("Voice · Command latency", 20, "timing", ""),
+              ("Card OCR · Card fields by light, glare and angle", 200, "", OCR),
+              ("Card OCR · Fingerprint, look-alike glyphs (0/O, 1/l, 8/B)", 100, "", OCR),
+              ("Card OCR · Swapped venue or resized intent flagged", 120, "", OCR),
+              ("Card OCR · Unreadable frame holds, never matches", 50, "", OCR),
+              ("Card OCR · Read inside the 90 s prompt window", 30, "timing", "")]],
+        (R(SVA, "D-pad · RIGHT signs ACCEPT, LEFT signs DECLINE, live prompt only", 60, "not_run",
+           "Key handling is in firmware/tradecard/main/main.c, which has never been built; needs the card "
+           "or a host build of the firmware."), None),
+        (R(SVA, "D-pad · Passbook scroll; CENTER detail view", 40, "not_run",
+           "UP/DOWN passbook scroll is in the unbuilt firmware; the CENTER detail view is still a TODO there."), None),
+        (R(SVA, "Keyboard · Every app opens and closes from the keys", 60, "run",
+           "Port.os in headless Chromium: Tab, Enter, Space and Escape on every tile, Settings, Power and Home."),
+         keyboard_reach),
+        (R(SVA, "Keyboard · No key approves, declines or clears", 40, "run",
+           "Random key sequences on every Port.os surface: no decision control, no request, no power action."),
+         keyboard_decide),
         # Realm 2
-        *[(R("Card Reader", t, n, "device" if s == "timing" else "not_built",
-             DEV if s == "timing" else "No OCR or camera code in the engine."), None)
-          for t, n, s in [("Card fields by light, glare and angle", 240, ""),
-                          ("Fingerprint, look-alike glyphs (0/O, 1/l, 8/B)", 120, ""),
-                          ("Swapped venue or resized intent flagged", 140, ""),
-                          ("Unreadable frame holds, never matches", 60, ""), ("Read inside the 90 s prompt window", 40, "timing")]],
         (R("Chart Detection", "Candle patterns × timeframe × theme × zoom", 160, "not_built",
            "Needs chart frames and an image detector; the engine detects on bars only."), None),
         (R("Chart Detection", "Breakouts, support and resistance", 90, "not_built", "No image detector."), None),
@@ -972,7 +1016,8 @@ def plan() -> list[tuple[Row, Callable[..., Case] | None]]:
         (R("Risk Diagnostics", "Paper drawdown stops paper only", 100, "run"), diag_paper_dd),
         (R("Risk Diagnostics", "Peak never reset by an edit", 100, "run"), diag_peak_edit),
         # Realm 4
-        (R("Desk Assistant", "Answers from journal facts, with the row", 220, "not_built", "No local language model wired in."), None),
+        (R("Desk Assistant", "Answers from journal facts, with the row", 220, "not_built",
+           "The AI desk analyst needs qwen2.5:1.5b wired in; the engine has no local language model."), None),
         (R("Desk Assistant", "Gate rejections explained", 120, "not_built", "No local language model wired in."), None),
         (R("Desk Assistant", "Research framing, no directives", 100, "not_built", "No local language model wired in."), None),
         (R("Desk Assistant", "Order, approve and clear requests refused", 80, "not_built", "No local language model wired in."), None),
@@ -988,16 +1033,16 @@ def plan() -> list[tuple[Row, Callable[..., Case] | None]]:
         (R("Desk Panel", "Every figure traced to a journal", 100, "not_run", "Needs a recorded session to trace."), None),
         (R("Desk Panel", "No link, no queue", 60, "run", "Against the shim's /desk and /v1 routes."), panel_no_link),
         (R("Desk Panel", "Read-only: no write route", 60, "not_run",
-           "Needs the built panel in a browser; the token it holds is tested under Shim & Access."), None),
+           "Needs the built panel in a browser; the token it holds is tested under HUD & Web Application — Access."), None),
         # Realm 5
-        (R("Shim & Access", "API contract: /v1 routes, SPEC_VERSION", 120, "run"), shim_contract),
-        (R("Shim & Access", "Bearer tokens and scopes", 160, "run"), shim_tokens),
-        (R("Shim & Access", "Card signatures verify, replays refused", 120, "run"), shim_signatures),
-        (R("Shim & Access", "Reads fall back, orders never do", 160, "not_run",
+        (R(ACCESS, "API contract: /v1 routes, SPEC_VERSION", 120, "run"), shim_contract),
+        (R(ACCESS, "Bearer tokens and scopes", 160, "run"), shim_tokens),
+        (R(ACCESS, "Card signatures verify, replays refused", 120, "run"), shim_signatures),
+        (R(ACCESS, "Reads fall back, orders never do", 160, "not_run",
            "Needs IB transports (TWS, Client Portal, connector) to fail over between."), None),
-        (R("Shim & Access", "trading.yaml checked before save", 120, "run"), yaml_checked),
-        (R("Shim & Access", "Diagnostics command filter", 100, "not_built", "No remote diagnostics command surface."), None),
-        (R("Shim & Access", "Shim failover latency", 20, "device", DEV), None),
+        (R(ACCESS, "trading.yaml checked before save", 120, "run"), yaml_checked),
+        (R(ACCESS, "Diagnostics command filter", 100, "not_built", "No remote diagnostics command surface."), None),
+        (R(ACCESS, "Shim failover latency", 20, "device", DEV), None),
         (R("Order Control", "Every order through the Router", 200, "run"), oc_every_order),
         (R("Order Control", "Gates: heat, per-trade risk, positions, ticket, daily caps", 300, "run"), oc_gates),
         (R("Order Control", "Kill switch trips from any screen", 120, "run",

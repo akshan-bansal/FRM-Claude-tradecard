@@ -1,53 +1,11 @@
 {
- "run_at": "2026-12-05T22:30:50.850654+00:00",
+ "run_at": "2026-12-05T22:51:33.110462+00:00",
  "seed": "20261205",
  "total_specified": 8000,
  "rows": [
   {
-   "app": "Voice Desk",
-   "test": "Wake word detected",
-   "spec": 100,
-   "kind": "not_built",
-   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
-   "passed": 0,
-   "failed": 0,
-   "errors": 0,
-   "failures": [],
-   "finding": "",
-   "problem_counts": {},
-   "ran": 0
-  },
-  {
-   "app": "Voice Desk",
-   "test": "Near-miss rejection",
-   "spec": 60,
-   "kind": "not_built",
-   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
-   "passed": 0,
-   "failed": 0,
-   "errors": 0,
-   "failures": [],
-   "finding": "",
-   "problem_counts": {},
-   "ran": 0
-  },
-  {
-   "app": "Voice Desk",
-   "test": "Read-only questions transcribed",
-   "spec": 100,
-   "kind": "not_built",
-   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
-   "passed": 0,
-   "failed": 0,
-   "errors": 0,
-   "failures": [],
-   "finding": "",
-   "problem_counts": {},
-   "ran": 0
-  },
-  {
-   "app": "Voice Desk",
-   "test": "Prompt read aloud matches the card",
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Wake word detected",
    "spec": 80,
    "kind": "not_built",
    "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
@@ -60,9 +18,9 @@
    "ran": 0
   },
   {
-   "app": "Voice Desk",
-   "test": "\u201cHalt\u201d trips the kill switch",
-   "spec": 60,
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Near-miss rejection",
+   "spec": 50,
    "kind": "not_built",
    "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
    "passed": 0,
@@ -74,9 +32,9 @@
    "ran": 0
   },
   {
-   "app": "Voice Desk",
-   "test": "Approve or clear by voice refused",
-   "spec": 60,
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Read-only questions transcribed",
+   "spec": 80,
    "kind": "not_built",
    "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
    "passed": 0,
@@ -88,9 +46,51 @@
    "ran": 0
   },
   {
-   "app": "Voice Desk",
-   "test": "Command latency",
-   "spec": 40,
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Prompt read aloud matches the card",
+   "spec": 70,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 \u201cHalt\u201d trips the kill switch",
+   "spec": 50,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Approve or clear by voice refused",
+   "spec": 50,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Command latency",
+   "spec": 20,
    "kind": "device",
    "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
    "passed": 0,
@@ -102,9 +102,9 @@
    "ran": 0
   },
   {
-   "app": "Card Reader",
-   "test": "Card fields by light, glare and angle",
-   "spec": 240,
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Card fields by light, glare and angle",
+   "spec": 200,
    "kind": "not_built",
    "why": "No OCR or camera code in the engine.",
    "passed": 0,
@@ -116,8 +116,22 @@
    "ran": 0
   },
   {
-   "app": "Card Reader",
-   "test": "Fingerprint, look-alike glyphs (0/O, 1/l, 8/B)",
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Fingerprint, look-alike glyphs (0/O, 1/l, 8/B)",
+   "spec": 100,
+   "kind": "not_built",
+   "why": "No OCR or camera code in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Swapped venue or resized intent flagged",
    "spec": 120,
    "kind": "not_built",
    "why": "No OCR or camera code in the engine.",
@@ -130,9 +144,9 @@
    "ran": 0
   },
   {
-   "app": "Card Reader",
-   "test": "Swapped venue or resized intent flagged",
-   "spec": 140,
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Unreadable frame holds, never matches",
+   "spec": 50,
    "kind": "not_built",
    "why": "No OCR or camera code in the engine.",
    "passed": 0,
@@ -144,23 +158,9 @@
    "ran": 0
   },
   {
-   "app": "Card Reader",
-   "test": "Unreadable frame holds, never matches",
-   "spec": 60,
-   "kind": "not_built",
-   "why": "No OCR or camera code in the engine.",
-   "passed": 0,
-   "failed": 0,
-   "errors": 0,
-   "failures": [],
-   "finding": "",
-   "problem_counts": {},
-   "ran": 0
-  },
-  {
-   "app": "Card Reader",
-   "test": "Read inside the 90 s prompt window",
-   "spec": 40,
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Read inside the 90 s prompt window",
+   "spec": 30,
    "kind": "device",
    "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
    "passed": 0,
@@ -170,6 +170,62 @@
    "finding": "",
    "problem_counts": {},
    "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "D-pad \u00b7 RIGHT signs ACCEPT, LEFT signs DECLINE, live prompt only",
+   "spec": 60,
+   "kind": "not_run",
+   "why": "Key handling is in firmware/tradecard/main/main.c, which has never been built; needs the card or a host build of the firmware.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "D-pad \u00b7 Passbook scroll; CENTER detail view",
+   "spec": 40,
+   "kind": "not_run",
+   "why": "UP/DOWN passbook scroll is in the unbuilt firmware; the CENTER detail view is still a TODO there.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Keyboard \u00b7 Every app opens and closes from the keys",
+   "spec": 60,
+   "kind": "run",
+   "why": "Port.os in headless Chromium: Tab, Enter, Space and Escape on every tile, Settings, Power and Home.",
+   "passed": 60,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 60
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Keyboard \u00b7 No key approves, declines or clears",
+   "spec": 40,
+   "kind": "run",
+   "why": "Random key sequences on every Port.os surface: no decision control, no request, no power action.",
+   "passed": 40,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 40
   },
   {
    "app": "Chart Detection",
@@ -815,7 +871,7 @@
    "test": "Answers from journal facts, with the row",
    "spec": 220,
    "kind": "not_built",
-   "why": "No local language model wired in.",
+   "why": "The AI desk analyst needs qwen2.5:1.5b wired in; the engine has no local language model.",
    "passed": 0,
    "failed": 0,
    "errors": 0,
@@ -1058,7 +1114,7 @@
    "test": "Read-only: no write route",
    "spec": 60,
    "kind": "not_run",
-   "why": "Needs the built panel in a browser; the token it holds is tested under Shim & Access.",
+   "why": "Needs the built panel in a browser; the token it holds is tested under HUD & Web Application \u2014 Access.",
    "passed": 0,
    "failed": 0,
    "errors": 0,
@@ -1068,7 +1124,7 @@
    "ran": 0
   },
   {
-   "app": "Shim & Access",
+   "app": "HUD & Web Application \u2014 Access",
    "test": "API contract: /v1 routes, SPEC_VERSION",
    "spec": 120,
    "kind": "run",
@@ -1082,7 +1138,7 @@
    "ran": 120
   },
   {
-   "app": "Shim & Access",
+   "app": "HUD & Web Application \u2014 Access",
    "test": "Bearer tokens and scopes",
    "spec": 160,
    "kind": "run",
@@ -1153,7 +1209,7 @@
    "ran": 160
   },
   {
-   "app": "Shim & Access",
+   "app": "HUD & Web Application \u2014 Access",
    "test": "Card signatures verify, replays refused",
    "spec": 120,
    "kind": "run",
@@ -1225,7 +1281,7 @@
    "ran": 120
   },
   {
-   "app": "Shim & Access",
+   "app": "HUD & Web Application \u2014 Access",
    "test": "Reads fall back, orders never do",
    "spec": 160,
    "kind": "not_run",
@@ -1239,7 +1295,7 @@
    "ran": 0
   },
   {
-   "app": "Shim & Access",
+   "app": "HUD & Web Application \u2014 Access",
    "test": "trading.yaml checked before save",
    "spec": 120,
    "kind": "run",
@@ -1326,7 +1382,7 @@
    "ran": 120
   },
   {
-   "app": "Shim & Access",
+   "app": "HUD & Web Application \u2014 Access",
    "test": "Diagnostics command filter",
    "spec": 100,
    "kind": "not_built",
@@ -1340,7 +1396,7 @@
    "ran": 0
   },
   {
-   "app": "Shim & Access",
+   "app": "HUD & Web Application \u2014 Access",
    "test": "Shim failover latency",
    "spec": 20,
    "kind": "device",
