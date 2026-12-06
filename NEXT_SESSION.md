@@ -63,6 +63,21 @@ touched a venue or fetched a price. Full suite at the end: 2,737 passed, 1 skipp
 
   All of these are `PromotionBars` defaults.
 
+### Decided and built later the same day (section 13, items 0, 2, 6 and 9)
+
+- **WorldMonitor host: keep `https://worldmonitor.app/mcp`.** The key going there is confirmed. Section 13, item 0 and
+  section 17.5, item 2 ("not yet") are superseded.
+- **Overlay outage: the tighter of the prior read and the cap.** `OverlayProvider._tighter_of_prior` (`intel/routing.py`):
+  a degraded snapshot takes, per class, the lower of its capped scalar and the previous decision's, and stays halted if it
+  was. A clean read replaces it; a first read has no prior. `degraded_cap` is **0.60** (was 0.80).
+- **Overlay floor 0.05** (was 0.25), under `halt_below` 0.20, so the halt can fire. This deepens every gate's maximum trim
+  from 75% to 95%. Tests pin the reachable halt and the outage rule (`tests/test_intel_overlay.py`).
+- **Item 6 was already fixed:** the provider refreshes on its own thread (`start_background`), so a slow vendor no longer
+  holds up a poll.
+- **`disaster`: stays dormant, shadow only.** Your wording: "dormant layer in shadow, triggers risk alert for exits only,
+  no purchases". Nothing was removed and nothing built. The alert itself is not built, and what it should do (log, notify,
+  or flag open positions for review) is unspecified.
+
 ### Triage of section 13: closed by earlier sessions, found on reading the code
 
 - **Item 1, `QUESTRADE_ENV`: obsolete.** Questrade was removed 2026-11-16 (`faabeb4`). A money session now checks the login
@@ -77,15 +92,11 @@ touched a venue or fetched a price. Full suite at the end: 2,737 passed, 1 skipp
 
 ### 🔴 Needs the user
 
-- **The WorldMonitor key may already be going to the new host.** Section 13, item 0 and section 17.5, item 2 say the client
-  still points at the old host, pending your OK. On this branch, `intel/worldmonitor.py:35` has defaulted to
-  `https://worldmonitor.app/mcp` since `8796d97` (2026-09-30), and every caller passes only the key. So any runner with
-  `worldmonitor_api_key` set sends it there. Either confirm that stands, or say to point it back. Not changed here.
 - **Still open from section 13:**
-  * item 2, the overlay outage policy and the unreachable halt (`floor` 0.25 against `halt_below` 0.20);
-  * item 6, the overlay refreshing inside the poll;
-  * item 9, the `disaster` thesis and specialist;
-  * item 14, accruing data.
+  * item 9, what the `disaster` risk alert for exits should do (see above);
+  * item 14, accruing data: nothing validates the overlay on real data until it runs.
+  * With the key confirmed, a run against the new host is the first check that `snapshot()` parses it. Nothing here could
+    reach it.
 - **Unchanged:**
   * the direction table and its version bump (section 17.5, item 1);
   * the questions in section 16;

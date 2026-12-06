@@ -80,13 +80,13 @@ def _ramp(x: float, lo: float, hi: float, y_lo: float, y_hi: float) -> float:
 
 @dataclass(frozen=True)
 class OverlayConfig:
-    floor: float = 0.25            # smallest per-gate / per-class scalar (never fully zero)
+    floor: float = 0.05            # smallest per-gate / per-class scalar (never fully zero)
     # Halt threshold. NOTE the interaction with ``floor``: a class scalar is clamped to >= floor,
-    # so a halt_below at or under the floor is unreachable and halting never fires. At the current
-    # floor (0.25) this 0.20 setting means the overlay trims but no longer stands a class down;
-    # drop the floor below 0.20 to make it a live threshold again.
+    # so a halt_below at or under the floor is unreachable and halting never fires. The user set the
+    # floor to 0.05 on 2026-12-06 (it was 0.25, which made the 0.20 halt dead code), so a class now
+    # stands down once its gates compound to 0.20 or less.
     halt_below: float = 0.20       # scalar at/below which new entries are stood down
-    degraded_cap: float = 0.8      # when the snapshot is degraded, cap every class here
+    degraded_cap: float = 0.6      # when the snapshot is degraded, cap every class here (user, 2026-12-06)
     # gate saturation points (where a gate bottoms out at floor)
     alerts_full: float = 12.0      # global alert count → full de-risk
     conflict_full: float = 8.0

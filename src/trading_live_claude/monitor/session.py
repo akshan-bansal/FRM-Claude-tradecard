@@ -519,13 +519,13 @@ def intel_overlay_hooks(settings: Any, refresh_seconds: float = 900.0,
                         background: bool = True, emit: Emit = _quiet) -> tuple[Any, Any]:
     """``(overlay_for, interpret_for)`` over one WorldMonitor provider; ``(None, None)`` without a key.
 
-    Both only de-risk new entries and neither touches exits. The overlay trims; at the default floor
-    (0.25) its halt threshold (0.20) cannot be reached, so it does not stand a class down.
+    Both only de-risk new entries and neither touches exits. The overlay trims, and its halt is live: the
+    floor is 0.05 under a 0.20 halt threshold (set by the user, 2026-12-06), so a class whose gates compound
+    to 0.20 or less stands down.
 
-    An outage fails open and can loosen the trim. When every vendor call fails the snapshot is
-    degraded and its class scalars rest on no readings, so 0.25 under stress becomes the 0.80 cap.
-    The last good read is kept only when the fetch itself raises, and there is no overlay before the
-    first read.
+    An outage can only tighten it. A degraded read rests on missing readings, so each class takes the
+    lower of the 0.60 cap and the previous read's scalar, and stays halted if it was. The first read has no
+    prior, and there is no overlay before it.
 
     With ``background`` the provider reads once now and then refreshes on its own thread, so a slow
     vendor cannot hold up a poll and the exits in it.

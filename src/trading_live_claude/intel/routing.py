@@ -20,6 +20,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -208,7 +209,10 @@ class OverlayProvider:
     def _fetch(self) -> None:
         try:
             snap = self._snapshot_fn()
-            self._decisions = self._overlay.evaluate(snap)
+            decisions = self._overlay.evaluate(snap)
+            if snap.degraded and self._decisions is not None:
+                decisions = self._tighter_of_prior(decisions, self._decisions)
+            self._decisions = decisions
             self._last_snapshot = snap
             self._ts = time.monotonic()
             # Every live read goes into the journal — the monitor is the highest-frequency consumer
@@ -219,6 +223,25 @@ class OverlayProvider:
                      scalars={c: d.scalar for c, d in self._decisions.items()})
         except Exception as e:  # keep last good decisions; never break the monitor
             log.warning("overlay.refresh_failed", error=str(e))
+
+    @staticmethod
+    def _tighter_of_prior(new: dict[OverlayClass, OverlayDecision],
+                          prior: dict[OverlayClass, OverlayDecision]) -> dict[OverlayClass, OverlayDecision]:
+        """An outage may tighten the overlay and never loosen it (user decision, 2026-12-06).
+
+        A degraded read rests on missing readings, so each class takes the lower of its capped scalar and
+        the previous decision's, and stays halted if it was. A clean read replaces it as before.
+        """
+        out: dict[OverlayClass, OverlayDecision] = {}
+        for cls, d in new.items():
+            p = prior.get(cls)
+            if p is None or (p.scalar >= d.scalar and not p.halt_new_entries):
+                out[cls] = d
+                continue
+            out[cls] = replace(
+                d, scalar=min(d.scalar, p.scalar), halt_new_entries=d.halt_new_entries or p.halt_new_entries,
+                reasons=[*d.reasons, f"held at the prior read's x{p.scalar:.2f} while the feed is degraded"])
+        return out
 
     def __call__(self, symbol: str) -> OverlayDecision | None:
         if not self._own_loop:
