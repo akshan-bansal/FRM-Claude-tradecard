@@ -43,6 +43,7 @@ from .models import (
     Execution,
     Order,
     OrderAction,
+    OrderStatus,
     OrderType,
     Position,
     Quote,
@@ -319,6 +320,33 @@ class KrakenBroker(Broker):
             txid=txids[0] if txids else None,
         )
         return order
+
+    def order_status(self, account_number: str, order_id: int) -> OrderStatus:
+        """``QueryOrders`` for an order this process placed. Not run against Kraken; unknown when it cannot say."""
+        txid = self._txids.get(int(order_id))
+        if txid is None or not (self._api_key and self._api_secret):
+            return OrderStatus(state="unknown")
+        try:
+            result = private_post("/0/private/QueryOrders", key=self._api_key, secret=self._api_secret,
+                                  data={"txid": txid}, client=self._client)
+        except (KrakenAuthError, BrokerError):
+            return OrderStatus(state="unknown")
+        info = result.get(txid)
+        if not isinstance(info, dict):
+            return OrderStatus(state="unknown")
+        vol, done = float(info.get("vol") or 0), float(info.get("vol_exec") or 0)
+        price = float(info.get("price") or 0) or None
+        kstate = str(info.get("status") or "")
+        if kstate in ("open", "pending"):
+            state = "working"
+        elif kstate == "closed":
+            state = "filled" if vol and done >= vol - 1e-12 else "cancelled"
+        elif kstate in ("canceled", "cancelled", "expired"):
+            state = "cancelled"
+        else:
+            state = "unknown"
+        return OrderStatus(state=state, filled_qty=done, remaining_qty=max(0.0, vol - done),  # type: ignore[arg-type]
+                           avg_price=price)
 
     def cancel_order(self, account_number: str, order_id: int) -> None:
         if not self._enable_live_orders:

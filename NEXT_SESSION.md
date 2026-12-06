@@ -194,14 +194,36 @@ needs no second tap); the cap is **half of `max_round_trip_cost_ratio`**; an IOC
   the Router records `ORDER_UNFILLED` and returns nothing. No queue-position haircut, because there is no passive order yet.
 - **Audit:** new event `ORDER_UNFILLED` (projection outcome `unfilled`); `BROKER_SUBMITTED` carries style, limit and TIF.
   `trading audit query fill-quality` now splits by `style` and counts `unfilled` beside the cost, so a saving by not trading shows.
-- ⚠️ **Not verified on a real broker, and one gap:** the IB and Kraken adapters have never run an IOC order. IB's `place_order` returns on
-  submission, not on the fill, so for a real broker an IOC that misses is **not seen at placement**: the Router logs the usual
-  `FILLED`/`PARTIAL` acknowledgement and `audit/recon.py` later pulls the real executions. A miss there shows as an intent with no
-  execution (a `RECON_BREAK`), not as `ORDER_UNFILLED`, which today only paper raises. Closing that needs the working-order manager
-  (poll the order's status), which is the next piece.
+- ⚠️ **Not verified on a real broker.** IB's `place_order` returns on submission, not on the fill, so a missed IOC is not seen at
+  placement. The working-order manager below reads order status to close that for a `passive_limit`; a plain `marketable_limit` on a
+  real broker still shows a miss only as a `RECON_BREAK` from `audit/recon.py`.
 
-**Still not built:** `passive_limit` (resting, repricing, three polls then cross), the working-order manager, `venue_algo`, and a
-backtest `CostModel` by style. The `passive_limit` card question is settled by the signed worst price: resting and crossing stay inside it.
+### Section 14c/d: working-order manager and `passive_limit` built, off by default (2026-12-06)
+
+User decisions: scope `passive_limit` as well; the manager runs on **its own faster timer thread**; at stop it **cancels all and
+refuses a clean exit if any survives**.
+
+- `execution/working_orders.py`: `WorkingOrders` tracks each resting order, polls `broker.order_status` every
+  `working_order_check_seconds` (5.0), and after `passive_rest_polls` (3) checks still working cancels the rest and crosses with an IOC
+  at the **card-signed worst price** (`Router.cross_working`, which re-checks the kill switch and sends nothing wider).
+  A halted book withdraws a resting entry and never crosses. Fills settle through `Router.finalize_working` (`FILLED`/`PARTIAL`
+  from broker status, then recon pulls the executions); a miss is `ORDER_UNFILLED`. New ledger event `ORDER_WORKING`.
+- `passive_limit` (`order_style: {ib: passive_limit}`): an entry rests as a DAY limit at the decision price (rounded so it is never
+  looser), exits stay market. Without a manager it degrades to the IOC `marketable_limit`. `submit` returns the resting order and
+  never claims `FILLED` from the placement acknowledgement.
+- `Broker.order_status` (default `unknown`, which is never treated as filled); `PaperBroker` simulates resting limits (fill in full at the
+  limit when the touch is through it by `queue_haircut_bps`=1; no partial fills); `IBBroker` and `KrakenBroker` map their own
+  status. **IB and Kraken status are written against fakes and have not run against TWS or Kraken.**
+- Stop: `LiveMonitor.before_exit` cancels all working orders before the flatten; `Session.run` raises `SessionError` if any
+  survives (CLI exit code 3), logs `CANCEL_FAILED`, and leaves the kill-sentinel as it was.
+- Settings `passive_rest_polls`, `working_order_check_seconds` are in `SessionPlan` (paper and money identical, not in
+  `NECESSARY_DIFFERENCES`) and `trading doctor`. Tests: `tests/test_working_orders.py` (22), in CI.
+- **Known limits:** the monitor sees a resting order as placed (it reserves notional and the in-flight cooldown) until it settles, so
+  a passive entry that ends unfilled holds its slot for the cooldown. Partial fills are only simulated as all-or-nothing in paper.
+  The rest price is the decision price (no quote read); a better rule (near touch) is a config decision for you.
+
+**Still not built:** `venue_algo` and a backtest `CostModel` by style. The `passive_limit` card question is settled by the signed
+worst price: resting and crossing stay inside it.
 
 ### Triage of section 13: closed by earlier sessions, found on reading the code
 

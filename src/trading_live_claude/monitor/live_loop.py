@@ -166,6 +166,9 @@ class LiveMonitor:
         # (normal return, exception, or a cooperative stop). Off by default so existing callers
         # keep their current behaviour; the paper entry points opt in. See ``flatten``.
         self.flatten_on_exit = flatten_on_exit
+        # Called first when the loop leaves, before the flatten: the working-order manager cancels what rests
+        # so a resting buy cannot fill after the book was flattened. Its failure never masks the exit.
+        self.before_exit: Callable[[], None] | None = None
         self._stop_requested = False
         # Profit lock (2026-09-18, opt-in): once a long is up ``arm_atr`` ATRs, exit when price
         # retraces from its best polled price by more than a giveback that shrinks as the gain grows
@@ -1576,6 +1579,11 @@ class LiveMonitor:
         finally:
             # Runs on normal return, on a cooperative stop, and on an exception propagating out.
             # Does NOT run on a hard kill — see request_stop's docstring.
+            if self.before_exit is not None:
+                try:
+                    self.before_exit()
+                except Exception as e:                     # pragma: no cover — never mask the exit
+                    log.exception("monitor.before_exit.failed", error=str(e))
             if self.flatten_on_exit:
                 try:
                     self.flatten()

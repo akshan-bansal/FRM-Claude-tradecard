@@ -159,5 +159,7 @@ ledger_dir: ""
 # ships off. Paper fills a limit only if the touch is inside it, and a miss is recorded as ORDER_UNFILLED. A card
 # session signs the limit as a tenth canonical field (SPEC_VERSION 1.1.0); firmware reading nine fields refuses it.
 order_style: {}
-# order_style: {ib: marketable_limit}
+# order_style: {ib: marketable_limit}   # or passive_limit: rest at the decision price, then cross inside the signed worst price
+# passive_rest_polls: 3                  # status checks before crossing
+# working_order_check_seconds: 5.0       # the manager's own timer
 

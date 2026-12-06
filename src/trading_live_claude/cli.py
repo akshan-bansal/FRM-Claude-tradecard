@@ -216,7 +216,11 @@ def _run_session(settings, *, iterations: int = 0, **kwargs) -> None:
     except SessionError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=2) from e
-    session.run(iterations)
+    try:
+        session.run(iterations)
+    except SessionError as e:                       # working orders that could not be cancelled at stop
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(code=3) from e
 
 
 def _roots(text: str) -> list[str]:

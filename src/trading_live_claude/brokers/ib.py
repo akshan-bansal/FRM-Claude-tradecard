@@ -48,7 +48,7 @@ from typing import Any, Literal
 from ..logging_setup import get_logger
 from ..venues import venue_for
 from .base import Broker, BrokerError, OrderRejected
-from .models import Account, Candle, Execution, Order, OrderAction, Position, Quote
+from .models import Account, Candle, Execution, Order, OrderAction, OrderStatus, Position, Quote
 
 log = get_logger(__name__)
 
@@ -726,6 +726,27 @@ class IBBroker(Broker):
                 currency_source="ib contract" if ccy else "unknown", time=when, venue="ib",
                 account=ex.acctNumber or account_number))
         return out
+
+    def order_status(self, account_number: str, order_id: int) -> OrderStatus:
+        """Where an order placed in this session stands, from the socket's own trade list. Not run against TWS."""
+        ib = self._require_ib()
+        for trade in ib.trades():
+            if int(trade.order.orderId or 0) != int(order_id):
+                continue
+            st = trade.orderStatus
+            status = str(getattr(st, "status", "") or "")
+            filled, remaining = float(getattr(st, "filled", 0) or 0), float(getattr(st, "remaining", 0) or 0)
+            avg = float(getattr(st, "avgFillPrice", 0) or 0) or None
+            if status == "Filled":
+                state = "filled"
+            elif status in ("Cancelled", "ApiCancelled", "Inactive"):
+                state = "cancelled"
+            elif status in ("PendingSubmit", "PreSubmitted", "Submitted", "ApiPending", "PendingCancel"):
+                state = "working"
+            else:
+                state = "unknown"
+            return OrderStatus(state=state, filled_qty=filled, remaining_qty=remaining, avg_price=avg)  # type: ignore[arg-type]
+        return OrderStatus(state="unknown")
 
     def cancel_order(self, account_number: str, order_id: int) -> None:
         if not self._enable_live_orders:

@@ -58,6 +58,7 @@ from ..execution.router import (
     RouterMode,
 )
 from ..execution.venue_costs import VenueCostModel
+from ..execution.working_orders import WorkingOrders
 from ..intel.apply import OverlaidBias
 from ..intel.routing import OverlayProvider, PersistenceGate, futures_overrides
 from ..intel.vs_engine import MarketContext, VSInvestmentEngine
@@ -235,7 +236,9 @@ class SessionPlan:
     spectral_var_level: float
     spectral_var_horizon: int
     spectral_var_tail_k: float | None               # resolved for this venue; None = Hill
-    order_style: str                                # "market" or "marketable_limit", for this venue
+    order_style: str                                # "market", "marketable_limit" or "passive_limit", for this venue
+    passive_rest_polls: int
+    working_order_check_seconds: float
     intel_overlay: bool
     intel_refresh_seconds: float
     hedge_symbol: str
@@ -403,6 +406,8 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         spectral_var_horizon=int(pick(o.spectral_var_horizon, settings.spectral_var_horizon)),
         spectral_var_tail_k=resolve_tail_k(o.spectral_var_tail_k, settings.spectral_var_tail_k, venue),
         order_style=str(settings.order_style.get(venue, "market")),
+        passive_rest_polls=int(settings.passive_rest_polls),
+        working_order_check_seconds=float(settings.working_order_check_seconds),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
         intel_refresh_seconds=float(pick(o.intel_refresh, settings.intel_refresh_seconds)),
         hedge_symbol="UUP" if o.hedge else (settings.hedge_symbol if o.hedge is None else ""),
@@ -793,10 +798,23 @@ class Session:
             self._run_one_shots()
             self.monitor.run_forever(max_iterations=iterations or None)
         finally:
+            survivors = self._cancel_working()
             if self.keepalive is not None:
                 self.keepalive.stop()
             if hasattr(self.feed, "close"):
                 self.feed.close()
+        if survivors:
+            raise SessionError(f"working orders still open at the broker, cancel them by hand: {survivors}")
+
+    def _cancel_working(self) -> list[int]:
+        """Cancel every resting order. A survivor is a failed (non-zero) exit; the kill-sentinel stays as it is."""
+        manager = getattr(self.router, "working", None)
+        if manager is None:
+            return []
+        survivors = manager.stop_and_cancel_all()
+        if survivors:
+            self.emit(f"CANCEL_FAILED for order(s) {survivors}: they may still be working at the broker.")
+        return list(survivors)
 
 
 def _open_ledger(settings: Any, plan: SessionPlan, session_id: str | None) -> Ledger | None:
@@ -991,6 +1009,12 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         except ValueError as e:
             raise SessionError(f"order_style {plan.order_style!r} on {plan.venue}: {e}") from e
         emit(f"order style: {plan.order_style} on {plan.venue} (entries only; cap {router.limit_cap_ratio:.4%} through the decision price).")
+        if plan.order_style == "passive_limit":
+            router.working = WorkingOrders(router, rest_polls=plan.passive_rest_polls,
+                                           interval_seconds=plan.working_order_check_seconds)
+            router.working.start()
+            emit(f"working orders: rest {plan.passive_rest_polls} checks of {plan.working_order_check_seconds:g}s, "
+                 "then cross inside the signed worst price; cancelled at stop.")
     router.price_currency = plan.account_currency
     sizing_policy = _sizing_policy(plan, feed, router, state_dir, session_id, rates, emit)
     monitor_ref: list[LiveMonitor] = []
@@ -1057,9 +1081,12 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         emit(f"    {sym:>12} <- {book.name_for(sym)}")
     if ledger is not None:
         emit(f"audit ledger ON: {ledger.dir} stream {plan.stream}")
-    return Session(plan=plan, monitor=monitor, router=router, exec_broker=exec_broker, market=market,
-                   ledger=ledger, feed=feed, keepalive=keepalive, close_symbols=tuple(close_symbols),
-                   trim_to_slots=trim_to_slots, emit=emit)
+    session = Session(plan=plan, monitor=monitor, router=router, exec_broker=exec_broker, market=market,
+                      ledger=ledger, feed=feed, keepalive=keepalive, close_symbols=tuple(close_symbols),
+                      trim_to_slots=trim_to_slots, emit=emit)
+    if getattr(router, "working", None) is not None:
+        monitor.before_exit = session._cancel_working        # before the flatten, so nothing fills behind it
+    return session
 
 
 def start_session(settings: Any, *, venue: str, mode: RouterMode, symbols: str | Sequence[str] | None = None,

@@ -30,7 +30,19 @@ from typing import Iterator, Literal
 from ..execution.venue_costs import VenueCostModel
 from ..logging_setup import get_logger
 from .base import Broker, OrderRejected, StaleQuote
-from .models import Account, Candle, Execution, Fill, Order, OrderAction, OrderType, Position, Quote
+from .models import (
+    Account,
+    Candle,
+    Execution,
+    Fill,
+    Order,
+    OrderAction,
+    OrderStatus,
+    OrderType,
+    Position,
+    Quote,
+    TimeInForce,
+)
 
 log = get_logger(__name__)
 
@@ -115,6 +127,11 @@ class PaperBroker(Broker):
         # Per-instance order ids (2026-09-18: this was a class-level counter shared by every
         # PaperBroker in the process). ``resume`` continues it from the journal's highest id.
         self._order_counter: Iterator[int] = itertools.count(1)
+        # Resting limit orders (passive_limit): id -> order. They fill only when the market trades THROUGH the
+        # limit by ``queue_haircut_bps``, at the limit price, in full. No partial fills are simulated.
+        self._working: dict[int, Order] = {}
+        self._finished: dict[int, OrderStatus] = {}
+        self.queue_haircut_bps = 1.0
 
     @property
     def commission_per_trade(self) -> float:
@@ -185,6 +202,18 @@ class PaperBroker(Broker):
 
         slippage = ref_price * (self._slippage_bps / 10_000.0)
         fill_price = ref_price + slippage if order.action == OrderAction.BUY else ref_price - slippage
+
+        # A resting limit (not IOC): if the touch is already through it, it takes the touch like any marketable
+        # order; otherwise it joins the book and waits to be traded through (see ``order_status``).
+        if (order.orderType == OrderType.LIMIT and order.limitPrice is not None
+                and order.timeInForce != TimeInForce.IOC):
+            buying = order.action == OrderAction.BUY
+            crossed = (fill_price <= order.limitPrice) if buying else (fill_price >= order.limitPrice)
+            if not crossed:
+                self._working[int(order.id)] = order
+                log.info("paper.order.resting", order_id=order.id, symbol=order.symbol, limit=order.limitPrice)
+                self._journal_order(order, ref_price=ref_price, accepted=True, rejected_reasons=[])
+                return order
 
         # A limit fills only if the market is on the right side of it NOW, and never worse than the limit. An IOC
         # takes nothing otherwise: the quantity comes back 0 and the Router records a miss. This keeps paper from
@@ -384,8 +413,58 @@ class PaperBroker(Broker):
         return summary
 
     def cancel_order(self, account_number: str, order_id: int) -> None:
-        # Paper orders fill immediately; nothing to cancel.
-        log.info("paper.order.cancel.noop", order_id=order_id, session_id=self.session_id)
+        # Market and IOC orders resolve at once, so only a resting limit can be cancelled.
+        order = self._working.pop(int(order_id), None)
+        if order is None:
+            log.info("paper.order.cancel.noop", order_id=order_id, session_id=self.session_id)
+            return
+        self._finished[int(order_id)] = OrderStatus(state="cancelled", filled_qty=0.0,
+                                                    remaining_qty=float(order.totalQuantity))
+        log.info("paper.order.cancelled", order_id=order_id, session_id=self.session_id)
+
+    def order_status(self, account_number: str, order_id: int) -> OrderStatus:
+        """A resting order fills in full, at its limit, once the touch is through it by the queue haircut."""
+        oid = int(order_id)
+        done = self._finished.get(oid)
+        if done is not None:
+            return done
+        order = self._working.get(oid)
+        if order is None:
+            taken = [f for f in self._fills if f.order_id == oid]      # it took the touch at placement
+            if taken:
+                qty = sum(f.quantity for f in taken)
+                return OrderStatus(state="filled", filled_qty=qty, remaining_qty=0.0,
+                                   avg_price=sum(f.quantity * f.price for f in taken) / qty)
+        if order is None or order.limitPrice is None:
+            return OrderStatus(state="unknown")
+        try:
+            quote = self._feed.quote(order.symbol)
+        except StaleQuote:
+            return OrderStatus(state="working", remaining_qty=float(order.totalQuantity))
+        buying = order.action == OrderAction.BUY
+        touch = quote.askPrice if buying else quote.bidPrice
+        haircut = order.limitPrice * (self.queue_haircut_bps / 10_000.0)
+        through = touch is not None and touch > 0 and (
+            touch <= order.limitPrice - haircut if buying else touch >= order.limitPrice + haircut)
+        if not through:
+            return OrderStatus(state="working", remaining_qty=float(order.totalQuantity))
+        qty, price = float(order.totalQuantity), float(order.limitPrice)
+        commission = self.commission_for(shares=qty, price=price)
+        self._apply_fill(order.symbol, qty if buying else -qty, price, commission, symbol_id=order.symbolId or 0)
+        fill = Fill(order_id=oid, symbol=order.symbol, side=OrderAction(order.action).value,  # type: ignore[arg-type]
+                    quantity=qty, price=price, commission=commission, fill_time=datetime.now(UTC),
+                    venue=self._venue)  # type: ignore[arg-type]
+        self._fills.append(fill)
+        self._journal_fill(fill)
+        self._journal_equity()
+        del self._working[oid]
+        status = OrderStatus(state="filled", filled_qty=qty, remaining_qty=0.0, avg_price=price)
+        self._finished[oid] = status
+        log.info("paper.order.filled_resting", order_id=oid, symbol=order.symbol, price=price)
+        return status
+
+    def open_order_ids(self) -> list[int]:
+        return sorted(self._working)
 
     def mark_to_market(self, quotes: dict[str, float] | None = None) -> float:
         """Refresh position currentPrice from the feed's quotes, then journal a new equity row.

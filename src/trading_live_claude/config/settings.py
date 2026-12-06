@@ -190,6 +190,11 @@ class Settings(BaseSettings):
     # price moved half of max_round_trip_cost_ratio the wrong way; exits stay market). The user's call, 2026-12-06:
     # IB marketable_limit, Kraken market, but nothing is on until set here, after a week of paper fill-quality.
     order_style: dict[str, str] = Field(default_factory=dict)
+    # passive_limit rests an entry at the decision price, then after ``passive_rest_polls`` status checks crosses with
+    # an IOC inside the card-signed worst price. A faster timer thread (execution/working_orders.py) does the
+    # checking every ``working_order_check_seconds``. Rest time is therefore polls x seconds.
+    passive_rest_polls: int = Field(default=3, ge=1, le=100)
+    working_order_check_seconds: float = Field(default=5.0, gt=0.0, le=600.0)
     spectral_var_tail_k: dict[str, float | None] = Field(default_factory=lambda: {"ib": 10.0, "kraken": None})
     hedge_symbol: str = ""                   # UUP to run the dollar-hedge overlay
     # Set this to the money you plan to trade. Whole-unit rounding, the minimum ticket and fees all scale
@@ -270,8 +275,9 @@ class Settings(BaseSettings):
     @classmethod
     def _order_style_known(cls, v: dict[str, str]) -> dict[str, str]:
         for venue, style in v.items():
-            if style not in ("market", "marketable_limit"):
-                raise ValueError(f"order_style[{venue}] must be 'market' or 'marketable_limit', got {style!r}")
+            if style not in ("market", "marketable_limit", "passive_limit"):
+                raise ValueError(
+                    f"order_style[{venue}] must be 'market', 'marketable_limit' or 'passive_limit', got {style!r}")
         return v
 
     @field_validator("spectral_var_tail_k")
@@ -359,6 +365,8 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "spectral_var_horizon",
     "spectral_var_tail_k",
     "order_style",
+    "passive_rest_polls",
+    "working_order_check_seconds",
     "hedge_symbol",
     "paper_starting_equity",
     "paper_costs",

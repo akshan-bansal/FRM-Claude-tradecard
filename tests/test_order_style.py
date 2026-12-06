@@ -70,7 +70,7 @@ def test_the_style_needs_a_cost_ratio_and_a_known_name(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="max_round_trip_cost_ratio"):
         router.set_order_styles({router.default_broker: "marketable_limit"}, cap_ratio=0.0)
     with pytest.raises(ValueError, match="unknown order style"):
-        router.set_order_styles({router.default_broker: "passive_limit"}, cap_ratio=0.01)
+        router.set_order_styles({router.default_broker: "sniper"}, cap_ratio=0.01)
     with pytest.raises(ValueError, match="does not hold"):
         router.set_order_styles({"kraken": "marketable_limit"}, cap_ratio=0.01)
 
