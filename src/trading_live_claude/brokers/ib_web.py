@@ -1,7 +1,7 @@
 """IBWebBroker — Interactive Brokers Web API (REST) adapter.
 
 Second IB path alongside ``brokers/ib.py``. Where ``IBBroker`` speaks the TWS/IB Gateway
-socket API via ``ib_insync``, this one talks to IBKR's **Web API** over HTTPS + JSON — the same
+socket API via ``ib_async``, this one talks to IBKR's **Web API** over HTTPS + JSON — the same
 surface behind the Client Portal Gateway. Two reasons to prefer it:
 
 1. **Fits the repo's HTTP convention.** Everything else uses ``httpx``, and tests mock at the

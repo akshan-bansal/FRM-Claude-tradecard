@@ -17,9 +17,9 @@ classes and venues neither can reach:
 
 Two runtime paths, chosen at construction:
 
-1. **``ib_insync``** — a widely-used Python wrapper over IB's TWS/Gateway socket API. Requires
+1. **``ib_async``** — a widely-used Python wrapper over IB's TWS/Gateway socket API. Requires
    a running TWS or IB Gateway process (paper or live) with the API enabled. Standard install
-   route for local development. If ``ib_insync`` isn't on the interpreter path, construction
+   route for local development. If ``ib_async`` isn't on the interpreter path, construction
    raises with an actionable install hint rather than a silent failure.
 2. **MCP** — the ``interactive-brokers-mcp`` server declared in ``.mcp.json``. Different
    surface (JSON-RPC tools loaded into Claude's tool namespace); used for exploratory
@@ -42,6 +42,7 @@ from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 from ..logging_setup import get_logger
@@ -100,7 +101,7 @@ class IBContract:
     exchange: str = "SMART"           # SMART routing is IB's cross-venue best-execution
     currency: str = "USD"
     # Futures / options only. Expiry format YYYYMMDD (front month typically resolved by
-    # ib_insync's Contract search when omitted). Multiplier auto-derives for standard contracts.
+    # ib_async's Contract search when omitted). Multiplier auto-derives for standard contracts.
     expiry: str = ""
     strike: float | None = None       # options only
     right: str | None = None          # options only: "C" or "P"
@@ -166,7 +167,7 @@ class IBBroker(Broker):
     """Broker adapter for Interactive Brokers.
 
     Connects to TWS or IB Gateway on the local host by default (port 7497 = paper TWS, 4002 =
-    paper Gateway; 7496 = live TWS, 4001 = live Gateway). ``ib_insync`` is the runtime library
+    paper Gateway; 7496 = live TWS, 4001 = live Gateway). ``ib_async`` is the runtime library
     — imported lazily so importing this module never fails on machines without it (a runtime
     ``BrokerError`` fires with an install hint on first use).
     """
@@ -193,7 +194,7 @@ class IBBroker(Broker):
         # "/ROOT" symbols resolve to (conId, root, exchange, currency, trading class) of the contract
         # currently in play; set by the caller from a FuturesBook.
         self.futures_contract_for: Callable[[str], tuple[int, str, str, str, str] | None] | None = None
-        self._ib: Any = None                    # lazy-imported ib_insync.IB() instance
+        self._ib: Any = None                    # lazy-imported ib_async.IB() instance
         self._connected = False
         # News feed state (see subscribe_news / drain_news). Bounded so a burst can't grow
         # the process; the drain callback is expected to keep up. maxlen matches the task
@@ -204,7 +205,7 @@ class IBBroker(Broker):
         self._news_subscribed_contracts: list[Any] = []
         self._news_bulletins_on = False
         # Track (providerCode, articleId) pairs seen inside the current buffer window so a
-        # duplicate NewsTick fired by ib_insync (some providers repeat) doesn't turn into two
+        # duplicate NewsTick fired by ib_async (some providers repeat) doesn't turn into two
         # graph edges. The set is cleared alongside the buffer on drain, so long-term dedup
         # is the caller's job — this only guards a single drain cycle.
         self._news_seen: set[tuple[str, str]] = set()
@@ -214,18 +215,18 @@ class IBBroker(Broker):
     # ---- connection lifecycle ------------------------------------------------
 
     def _require_ib(self) -> Any:
-        """Lazy import + connect. Never raises during module import so tests don't need ib_insync."""
+        """Lazy import + connect. Never raises during module import so tests don't need ib_async."""
         if self._ib is not None and self._connected:
             return self._ib
         try:
-            import ib_insync                    # noqa: F401 — imported for its side effect
+            import ib_async                    # noqa: F401 — imported for its side effect
         except ImportError as e:
             raise BrokerError(
-                "IBBroker requires 'ib_insync' (`uv add ib_insync` or "
-                "`pip install ib_insync`), plus a running TWS or IB Gateway with the API "
+                "IBBroker requires 'ib_async' (`uv add ib_async` or "
+                "`pip install ib_async`), plus a running TWS or IB Gateway with the API "
                 "enabled on the configured host/port."
             ) from e
-        from ib_insync import IB
+        from ib_async import IB
         self._ib = IB()
         try:
             self._ib.connect(self._host, self._port, clientId=self._client_id,
@@ -282,11 +283,13 @@ class IBBroker(Broker):
             out.append(Position(
                 symbol=p.contract.symbol,
                 symbolId=p.contract.conId or 0,
-                openQuantity=float(p.position),
-                averageEntryPrice=float(p.avgCost or 0.0),
+                # ib_async reports quantities and costs as Decimal (or None): convert before any
+                # arithmetic, since a float times a Decimal raises.
+                openQuantity=float(p.position or 0),
+                averageEntryPrice=float(p.avgCost or 0),
                 # currentPrice populated separately via reqMktData when the caller needs it.
                 currentPrice=0.0,
-                totalCost=float((p.avgCost or 0.0) * (p.position or 0.0)),
+                totalCost=float(p.avgCost or 0) * float(p.position or 0),
             ))
         return out
 
@@ -296,7 +299,7 @@ class IBBroker(Broker):
     def quotes(self, symbols: list[str]) -> list[Quote]:
         """Live stock tickers routed to each symbol's listing venue; ``quote_contract`` for other types."""
         ib = self._require_ib()
-        from ib_insync import Stock              # local import so module import stays lightweight
+        from ib_async import Stock              # local import so module import stays lightweight
         contracts = [self._futures_contract(s) if s.startswith("/") else Stock(*_infer_stock_venue(s))
                      for s in symbols]
         # Resolve every stock's magnifier BEFORE requesting tickers, so an unscalable listing
@@ -325,7 +328,7 @@ class IBBroker(Broker):
         if cached is not None:
             return cached
         ib = self._require_ib()
-        from ib_insync import Stock
+        from ib_async import Stock
         try:
             details = list(ib.reqContractDetails(Stock(*_infer_stock_venue(symbol))))
         except Exception as e:
@@ -349,14 +352,14 @@ class IBBroker(Broker):
         return resolved
 
     def _futures_contract(self, symbol: str) -> Any:
-        from ib_insync import Contract
+        from ib_async import Contract
         con_id, _root, exchange, currency, _cls = self._futures_resolution(symbol)
         return Contract(conId=con_id, exchange=exchange, currency=currency)
 
     def futures_contract_details(self, root: str, exchange: str, currency: str = "") -> list[Any]:
         """Listed (unexpired) contracts for ``root`` on ``exchange`` — read-only discovery."""
         ib = self._require_ib()
-        from ib_insync import Future
+        from ib_async import Future
         return list(ib.reqContractDetails(Future(root, exchange=exchange, currency=currency)))
 
     def quote_contract(self, contract: IBContract) -> Quote:
@@ -376,11 +379,11 @@ class IBBroker(Broker):
         """Historical bars via reqHistoricalData. ``interval`` accepts the project's canonical
         strings; translates to IB's ``barSizeSetting`` at call time."""
         ib = self._require_ib()
-        from ib_insync import Stock
+        from ib_async import Stock
         duration_days = max(1, (end - start).days)
         bar_size = _interval_to_ib_bar_size(interval)
         if symbol.startswith("/"):
-            from ib_insync import ContFuture
+            from ib_async import ContFuture
             _con_id, root, exchange, currency, trading_class = self._futures_resolution(symbol)
             contract: Any = ContFuture(root, exchange, currency=currency, tradingClass=trading_class)
         else:
@@ -397,7 +400,7 @@ class IBBroker(Broker):
             ts = b.date if isinstance(b.date, datetime) else datetime.combine(b.date, datetime.min.time())
             out.append(Candle(
                 start=ts, end=ts, open=float(b.open) / k, high=float(b.high) / k,
-                low=float(b.low) / k, close=float(b.close) / k, volume=int(b.volume),
+                low=float(b.low) / k, close=float(b.close) / k, volume=int(b.volume or 0),
             ))
         return out
 
@@ -465,7 +468,7 @@ class IBBroker(Broker):
         same buffer with ``providerCode='IB-BULLETIN'`` and ``meta.symbol=None``.
         """
         ib = self._require_ib()
-        from ib_insync import Stock
+        from ib_async import Stock
         self._news_provider_filter = set(providers) if providers else None
 
         # IB's news channel is global — ib.tickNewsEvent fires per NewsTick without a conId,
@@ -496,7 +499,7 @@ class IBBroker(Broker):
                     self._news_seen.add(key)
                 self._news_buffer.append(rec)
 
-        # Idempotence: attaching the same handler twice would duplicate every tick. ib_insync
+        # Idempotence: attaching the same handler twice would duplicate every tick. ib_async
         # Events dedupe by identity, so use one stored bound handler per broker instance.
         if getattr(self, "_news_tick_handler", None) is None:
             self._news_tick_handler = _on_tick_news
@@ -562,7 +565,7 @@ class IBBroker(Broker):
         returns an empty list. Return shape matches ``drain_news()``.
         """
         ib = self._require_ib()
-        from ib_insync import Stock
+        from ib_async import Stock
         bare, exchange, currency = _infer_stock_venue(symbol)
         contract = Stock(bare, exchange, currency)
         (qualified,) = ib.qualifyContracts(contract) or (None,)
@@ -599,7 +602,7 @@ class IBBroker(Broker):
         ib = self._require_ib()
         c = _to_ib_contract(contract)
         ticker = ib.reqMktDepth(c, numRows=num_rows, isSmartDepth=(contract.exchange == "SMART"))
-        # ib_insync buffers depth into ticker.domBids/domAsks; wait briefly for the first fill.
+        # ib_async buffers depth into ticker.domBids/domAsks; wait briefly for the first fill.
         ib.sleep(1.0)
         bids = tuple(L2Level(price=float(l.price), size=float(l.size),
                               exchange=l.exchange or "", market_maker=l.marketMaker or "")
@@ -632,7 +635,7 @@ class IBBroker(Broker):
         if order.symbol.startswith("/"):
             raise OrderRejected("IBBroker: live futures orders are not implemented; paper only.")
         ib = self._require_ib()
-        from ib_insync import LimitOrder, MarketOrder, Stock
+        from ib_async import LimitOrder, MarketOrder, Stock
 
         bare, exchange, currency = _infer_stock_venue(order.symbol)
         contract = Stock(bare, exchange, currency)
@@ -671,20 +674,21 @@ class IBBroker(Broker):
         if not self._enable_live_orders:
             raise OrderRejected("IBBroker: live orders disabled; enable_live_orders=True required.")
         ib = self._require_ib()
-        from ib_insync import Order as IBOrder
+        from ib_async import Order as IBOrder
+        from ib_async import TagValue
         c = _to_ib_contract(contract)
         ib_order = IBOrder()
         ib_order.action = action.upper()
-        ib_order.totalQuantity = float(quantity)
+        ib_order.totalQuantity = Decimal(str(float(quantity)))   # ib_async's Order holds Decimal
         ib_order.orderType = algo
         ib_order.tif = tif
         if limit_price is not None:
-            ib_order.lmtPrice = float(limit_price)
+            ib_order.lmtPrice = Decimal(str(float(limit_price)))
         if algo in ("VWAP", "TWAP"):
             ib_order.algoStrategy = algo
-            ib_order.algoParams = [
-                {"tag": k, "value": str(v)} for k, v in (algo_params or {}).items()
-            ]
+            # TagValue, not a dict: the client serialises each as `param.tag` / `param.value`, so
+            # dicts raised at placement under ib_insync and ib_async alike.
+            ib_order.algoParams = [TagValue(k, str(v)) for k, v in (algo_params or {}).items()]
         if self._account:
             ib_order.account = self._account
         trade = ib.placeOrder(c, ib_order)
@@ -736,8 +740,8 @@ class IBBroker(Broker):
 
 
 def _to_ib_contract(spec: IBContract) -> Any:
-    """Convert the project's IBContract into an ib_insync Contract instance."""
-    from ib_insync import (
+    """Convert the project's IBContract into an ib_async Contract instance."""
+    from ib_async import (
         Bond,
         Contract,
         ContFuture,
@@ -777,7 +781,8 @@ def _to_ib_contract(spec: IBContract) -> Any:
     if spec.sec_type == "index":
         return Index(spec.symbol, spec.exchange or "CBOE", spec.currency)
     if spec.sec_type == "fund":
-        return MutualFund(spec.symbol, spec.exchange or "FUNDSERV", spec.currency)
+        # MutualFund takes keywords only; the positional form raised TypeError.
+        return MutualFund(symbol=spec.symbol, exchange=spec.exchange or "FUNDSERV", currency=spec.currency)
     if spec.sec_type == "crypto":
         return Crypto(spec.symbol, spec.exchange or "PAXOS", spec.currency)
     # Escape hatch: raw Contract for any type not enumerated above.

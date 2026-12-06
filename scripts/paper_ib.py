@@ -10,7 +10,7 @@ Two transports for the IB feed:
   No TWS/Gateway binary needed — you run the CP Gateway Java daemon (~50 MB) and log in via
   browser once, then it holds the session cookie. Wired through ``IBWebBroker``. The CP
   Gateway times out on idle, so this script also fires a keep-alive tickle every ~90 s.
-* ``--transport socket``: legacy TWS/IB Gateway socket API via ``ib_insync``. Requires TWS or
+* ``--transport socket``: legacy TWS/IB Gateway socket API via ``ib_async``. Requires TWS or
   IB Gateway running with the API enabled. Wired through ``IBBroker``. Only reason to prefer
   this today is L2 depth-of-book or algo orders (VWAP/TWAP/etc), which the Web API doesn't
   expose in the same shape.
@@ -164,7 +164,7 @@ def main() -> None:
                          "collide with the STK tickers of the same name (ES=Eversource, CL=Colgate).")
     ap.add_argument("--transport", default="web", choices=("web", "socket", "connector"),
                     help="'web' hits the Client Portal Gateway REST API (default). 'socket' uses TWS/IB "
-                         "Gateway via ib_insync. 'connector' uses IBKR's official MCP connector, read-only; "
+                         "Gateway via ib_async. 'connector' uses IBKR's official MCP connector, read-only; "
                          "log in first with scripts/ib_connector_login.py.")
     ap.add_argument("--account-currency", dest="account_currency", choices=("CAD", "USD"), default=None,
                     help="The book's currency. Default USD on IB: one book per currency, FX is not sourced from IB.")
