@@ -86,7 +86,10 @@ Emit = Callable[[str], object]
 # account's balance and costs, which a real account has for itself; closing the book on stop, because a
 # money session must never liquidate itself; and resuming, because a real book lives at the broker.
 NECESSARY_DIFFERENCES = frozenset({"mode", "money", "stream", "strict_ledger", "paper_equity", "paper_costs",
-                                   "flatten_on_exit", "resume_session"})
+                                   "flatten_on_exit", "resume_session",
+                                   # The user's call, 2026-12-06: forced exits run on paper to gather evidence and
+                                   # stay off for money until that evidence supports it (forced_exits_money).
+                                   "forced_exits"})
 
 # Paper's costs per venue: each venue's own fee shape, execution/venue_costs.py. The slippage on top of
 # crossing the spread is still an assumption, to be replaced by what `trading audit query fill-quality`
@@ -373,7 +376,8 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         stale_quote={"frozen_s": settings.stale_quote_frozen_s, "max_trade_age_s": settings.stale_quote_max_trade_age_s,
                      "on_stale": settings.on_stale_quote},
         risk_model=policy["risk_model"], heat_aggregation=policy["heat_aggregation"],
-        respect_market_hours=settings.respect_market_hours, forced_exits=policy["forced_exits"],
+        respect_market_hours=settings.respect_market_hours,
+        forced_exits=bool(settings.forced_exits_money if money else settings.forced_exits),
         entry_triggers=dict(policy["entry_triggers"]),
         profit_lock=bool(pick(o.profit_lock, settings.profit_lock)),
         profit_lock_exempt=_names(pick(o.profit_lock_exempt, settings.profit_lock_exempt)),
@@ -1034,7 +1038,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         oversold_entry=OversoldEntry() if plan.oversold_entry else None,
         oversold_entry_only=set(plan.oversold_entry_only),
         parallel_sizing=plan.parallel_sizing, mute_symbols=set(plan.mute_alerts),
-        **monitor_policy(settings),
+        **{**monitor_policy(settings), "forced_exits": plan.forced_exits},
     )
     monitor_ref.append(monitor)
     emit(f"{label} {plan.mode} on {plan.venue}: {len(symbols)} symbols, plan {plan.fingerprint()}.")

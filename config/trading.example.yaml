@@ -116,9 +116,12 @@ paper_costs: {}
 ib_auto_confirm_prompts: false    # off: an IB warning prompt rejects the order
 # Skip a symbol while its venue is outside regular hours. No holiday calendar: a holiday reads as open.
 respect_market_hours: true
-# Act on Router.check_forced_exits. Off by default: it sends SELL orders with no strategy signal behind
-# them. force_exit_atr_mult sets how far a position may fall first.
-forced_exits: false
+# Act on Router.check_forced_exits: it sends SELL orders with no strategy signal behind them.
+# force_exit_atr_mult sets how far a position may fall first. Paper and money are set apart on purpose
+# (user's call, 2026-12-06): on for paper to gather evidence, off for money until the risk-guard report
+# (scripts/risk_guard_analysis.py) supports turning it on. Money is live and the autonomous daemon.
+forced_exits: true
+forced_exits_money: false
 # Per-symbol entry channels for strategies that emit entry_level: event | level | both.
 # A symbol not named takes its strategy family's default (only bollinger acts on level by default).
 entry_triggers: {}

@@ -58,7 +58,8 @@ def wiring_rows(settings: Any) -> list[Row]:
         Row("intel", "elevated_in edges", _edges(state_dir), "persistence gate cannot fire without them"),
         Row("risk", "limits", f"heat {settings.portfolio_heat_cap:.1%}, drawdown {settings.max_drawdown_kill_switch:.1%}, "
             f"daily loss {settings.daily_loss_limit_pct:.1%}, leverage {settings.max_gross_leverage:.2f}x", "every runner"),
-        Row("risk", "forced_exits", str(settings.forced_exits), "off unless set"),
+        Row("risk", "forced_exits (paper / money)", f"{settings.forced_exits} / {settings.forced_exits_money}",
+            "paper only unless money is set"),
         Row("risk", "require_card / require_basket", f"{settings.require_card} / {settings.require_basket}", "every runner but autonomous"),
         Row("risk", "spectral_var_cap", str(settings.spectral_var_cap), "off unless set"),
         Row("risk", "spectral_var_tail_k", str(settings.spectral_var_tail_k), "per venue; null = Hill"),

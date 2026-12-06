@@ -107,6 +107,44 @@ theme's direction, and pooled rows would put opposite calls under one (thesis, a
 and the old rows stay on the ledger unscored unless the gate is run with `table=` set to that version. No shadow rows
 existed in this container, so nothing recorded under `draft-2026-11-04` was affected here; check the desk's `state/ledger/`.
 
+### Section 16 answered (2026-12-06)
+
+**Built:**
+- **Q7, forced exits: on for paper, off for money.** New setting `forced_exits_money` (default false) beside `forced_exits`
+  (paper's). The plan reads `forced_exits_money` for live and the daemon and `forced_exits` for paper and the rehearsal;
+  `forced_exits` is in `NECESSARY_DIFFERENCES` with that reason, and `trading doctor` shows both. `config/trading.example.yaml`
+  now has `forced_exits: true`, `forced_exits_money: false`. **Mirror it in your `config/trading.yaml`**: the code default stays
+  off, so paper gathers nothing until you do. Turning money on is a one-line change, from the risk-guard report's evidence.
+
+**Decided, nothing to build yet:**
+- **Q5, Kraken money: allowed with `--allow-screened`.** The flag stays the only gate. The sleeve is still in-sample and marked
+  paper-only, so using it is the human's call each run; nothing was changed in code.
+- **Q14, costs:** the defaults (IB $1.00 per order, Kraken 26 bps, 5 bps slippage) stand until `trading audit query fill-quality`
+  measures them.
+- **Q15, no removals:** a statistical reason may **demote** a symbol or strategy to watch-only without asking, never delete it.
+  Anything else, and any deletion, still needs your express permission. This is not yet in `CLAUDE.md`; say if you want it there.
+- **Q18, to main:** you will open the PR. The branch is `claude/zealous-dijkstra-s7wa5r`, pushed, based on `main` at `faabeb4`.
+- **Q20, anchors:** signed with a GPG key, the one that signs your git commits (`--signing-key`). The key id isn't recorded
+  here, and none is configured in this container. No anchor exists until a session writes a ledger day.
+- **Q21, retention archive:** an external drive or NAS, not OneDrive, and the same place as the TFSA CSV. **No path yet.**
+- **Q23, author:** `pyproject.toml` still says "pouria". You asked to use your git identity, but this container's is "Claude",
+  so I left it. **Tell me the name (and email) to put there**; the license follows.
+
+**Order types (section 14), decisions only, not built:**
+- **Chase limit (Q9):** half the configured max round-trip cost ratio.
+- **Resting (Q10):** three polls, then cross the spread (a marketable limit inside the chase limit).
+- **Style (Q11):** Kraken stays market; IB gets `marketable_limit`. Revisit per venue from a week of `fill-quality`.
+- **Card (Q12):** the card signs the decision price only.
+- ⚠️ **Q10 and Q12 pull against each other.** Crossing the spread after resting sends a limit that differs from the signed decision
+  price, and under Q12 that needs a new ACCEPT. On a card session that is a second tap after three polls, and the fill may be
+  gone by then. Settle before building: either the card signs a worst acceptable price (the earlier recommendation), or card
+  sessions cross at once and never rest.
+
+**Closed by earlier work, not asked:** Q8 (`practice` now means an IB paper DU login and works as the default), Q13 (Kraken
+trades fractional units, per the port), Q16 (`test_crypto_sleeve` passes), Q17 (Questrade's keys are gone; `trading doctor` lists
+the current ones), Q22 and Q24 (answered 2026-11-03). **Still open:** Q19, whether a market-data subscription is in the budget
+(exchange hopping level 2 needs one).
+
 ### Triage of section 13: closed by earlier sessions, found on reading the code
 
 - **Item 1, `QUESTRADE_ENV`: obsolete.** Questrade was removed 2026-11-16 (`faabeb4`). A money session now checks the login

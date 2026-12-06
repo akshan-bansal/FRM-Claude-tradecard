@@ -73,7 +73,7 @@ def test_a_money_plan_differs_from_paper_only_where_it_must(venue: str) -> None:
     {"max_open_positions": 2}, {"min_ticket_usd": 500.0}, {"max_gross_leverage": 0.5},
     {"max_position_notional_pct": 0.1}, {"force_exit_atr_mult": 2.0}, {"on_size_cap_breach": "reject"},
     {"risk_pct_per_trade": 0.005}, {"risk_model": "atr"}, {"heat_aggregation": "sum"},
-    {"respect_market_hours": False}, {"forced_exits": True}, {"entry_triggers": {"AAA": "both"}},
+    {"respect_market_hours": False}, {"entry_triggers": {"AAA": "both"}},
     {"poll_interval_seconds": 60}, {"intel_overlay": False}, {"intel_refresh_seconds": 120.0},
     {"require_card": True}, {"card_ttl_seconds": 30.0}, {"require_basket": True}, {"spectral_var_cap": 0.005},
     {"spectral_var_level": 0.95}, {"spectral_var_horizon": 5}, {"spectral_var_tail_k": {"ib": 6.0}},
@@ -95,6 +95,20 @@ def test_every_knob_reaches_paper_and_money_alike(knob: dict[str, Any]) -> None:
     assert plan_differences(base, paper), f"{knob} changed nothing"
     assert paper.fingerprint() == money.fingerprint()
     assert base.fingerprint() != paper.fingerprint()
+
+
+def test_forced_exits_run_on_paper_and_stay_off_for_money_until_asked() -> None:
+    """The user's call, 2026-12-06: on for paper to gather evidence, off for money."""
+    settings = _settings(forced_exits=True)
+    assert _plan(settings, mode="paper").forced_exits is True
+    assert _plan(settings, mode="live").forced_exits is False
+    assert _plan(settings, mode="autonomous").forced_exits is False
+    assert _plan(settings, mode="autonomous", rehearsal=True).forced_exits is True      # a rehearsal is simulated
+    assert "forced_exits" in NECESSARY_DIFFERENCES
+    both = _settings(forced_exits=True, forced_exits_money=True)
+    assert _plan(both, mode="live").forced_exits is True
+    # Whatever differs, the rest of the plan is still one build.
+    assert _plan(settings, mode="paper").fingerprint() == _plan(settings, mode="live").fingerprint()
 
 
 def test_the_fingerprint_ignores_only_what_has_to_differ() -> None:

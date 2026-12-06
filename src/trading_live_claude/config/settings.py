@@ -128,8 +128,11 @@ class Settings(BaseSettings):
     # drawdowns. Set to 0.0 to disable; typical range 2-4 (higher = more room for noise).
     force_exit_atr_mult: float = Field(default=3.0, ge=0.0, le=10.0)
     # Whether the monitor acts on that trigger. Off by default: it sends SELL orders with no strategy
-    # signal behind them, so turning it on is the operator's decision.
+    # signal behind them, so turning it on is the operator's decision. The user's call, 2026-12-06: on for paper,
+    # off for money. ``forced_exits`` is paper's; money (live and the autonomous daemon) reads
+    # ``forced_exits_money``, which stays off until the user turns it on from the risk-guard report's evidence.
     forced_exits: bool = False
+    forced_exits_money: bool = False
 
     # Skip a symbol while its venue is outside regular hours (analysis/venue_calendar.py).
     respect_market_hours: bool = True
@@ -299,6 +302,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "position_cap_ceiling_pct",
     "force_exit_atr_mult",
     "forced_exits",
+    "forced_exits_money",
     "respect_market_hours",
     "entry_triggers",
     "poll_interval_seconds",
