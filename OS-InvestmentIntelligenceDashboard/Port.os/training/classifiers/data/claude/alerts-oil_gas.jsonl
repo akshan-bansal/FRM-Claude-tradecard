@@ -1,0 +1,75 @@
+{"text": "Maintenance planner: Compressor Station 3 valve overhaul work order is 6 days late.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Glycol Unit 2 TEG makeup tank at 18%, order a delivery.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Crude Pump P-201 motor at 94% of full load amps on the current flow rate.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Separator V-101 pressure safety valve recertification due on the 14th.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Personal gas detector bump tests for the Pad A crew expire tomorrow.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Storage Tank TK-5 radar level and float gauge disagree by 120 mm.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Corrosion inhibitor injection skid at 11% tank level.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Wellhead 14 annulus pressure creeping up 0.4 bar per day.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Compressor Station 3 engine oil change interval reached at 4,000 h.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Flare Stack 1 pilot thermocouple reading erratic, check before it drops out.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Pipeline Segment 7 cathodic protection rectifier output down to 70% of setpoint.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Loading Rack meter prover run overdue for the monthly check.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Separator V-101 water boot level controller hunting, interface creeping high.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Compressor discharge temperature on stage 2 at 92% of the trip setting.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Gas Plant amine filter differential pressure rising toward change-out.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Glycol reboiler fire tube inspection is due within the next 10 days.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Pig receiver closure door seal kit is past its replacement date.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Crude Pump P-201 seal pot level falling slowly.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "H2S scavenger tote at 15%, swap before night shift.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Storage Tank TK-5 at 87% of safe fill height, plan the next transfer.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Fixed gas detector GD-31 calibration lapses this Friday.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Tank Farm firewater pump weekly run not logged for this week.", "label": "WARNING", "sector": "oil_gas"}
+{"text": "H2S 48 ppm at Wellhead 14 - mask up and move upwind, muster at point B.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Pipeline Segment 7 pressure fell 18 bar in 3 minutes, suspected rupture. Block valves closing.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Gas release at the Loading Rack, LEL detectors at 40%. Stop all loading and clear the area.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Storage Tank TK-5 high-high level, overfill protection activated.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Compressor Station 3 fire and gas system confirmed fire in the engine enclosure.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Flare Stack 1 flame out while relieving, unburnt gas venting.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Man down alarm from a lone worker on Pad A.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Separator V-101 pressure above PSV set point and still rising.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Lightning strike on the tank farm, rim seal fire reported on TK-5.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Compressor Station 3 valve overhaul complete, unit returned to service.", "label": "INFO", "sector": "oil_gas"}
+{"text": "TEG makeup delivery received, Glycol Unit 2 tank at 90%.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Separator V-101 PSV recertified and refitted.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Gas detector bump tests completed for the Pad A crew.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Crude Pump P-201 load 63% of motor rating at current throughput.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Pigging run on Pipeline Segment 7 completed, pig recovered intact.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Corrosion inhibitor skid refilled.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Well 14 back online after workover.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Monthly meter proving at the Loading Rack passed.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Firewater pump weekly test run completed, 30 minutes.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Daily production allocation report published.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Permit to work PTW-5531 closed out and area handed back.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Compressor engine oil changed, interval counter reset.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Sensor de gas GD-31 requiere calibración esta semana", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Schmierölwechsel am Kompressor überfällig", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Le réservoir de glycol est presque vide", "label": "WARNING", "sector": "oil_gas"}
+{"text": "Maintenance planner priority 1: Separator V-101 PSV removed for test with no blind fitted, vessel in service.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "H2S at 120 ppm at the Gas Plant inlet, personnel monitors alarming.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Storage Tank TK-5 at 101% of safe fill height, product overflowing the bund.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Compressor discharge temperature 182 °C, above the trip setting and still running.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Crude Pump P-201 seal failure, crude spraying near the hot motor.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Pipeline North leak detection confirmed loss of 300 m³/h.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Loading Rack truck drove off with the loading arm still connected.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Wellhead 14 uncontrolled flow from the annulus.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Gas Plant fire, deluge activated in the compressor building.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Flare Stack 1 liquid carryover, burning rain on the pad.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Glycol Unit 2 reboiler tube rupture, fire in the firebox.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Worker overcome by gas in the Tank Farm valve pit.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Separator V-101 level high-high, liquid going to the flare.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Pig launcher door opened while still pressurized.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Lightning detected within 2 km during crane lift at Pad A, lift continuing.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Pipeline Segment 7 excavator struck the pipe, gas escaping.", "label": "URGENT", "sector": "oil_gas"}
+{"text": "Maintenance planner: Compressor Station 3 engine oil sample results normal.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Separator pressure 52 bar, level steady.", "label": "INFO", "sector": "oil_gas"}
+{"text": "H2S at Wellhead 14 below 1 ppm.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Tank level on TK-5 at 48%.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Compressor discharge temperature 118 °C.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Pipeline flow 640 m³/h, nominations met.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Crude Pump P-201 load 66% of motor rating.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Fixed gas detector GD-31 calibrated, next due in 6 months.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Glycol reboiler fire tube inspection completed, no defects.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Pig receiver door seal kit replaced.", "label": "INFO", "sector": "oil_gas"}
+{"text": "Cathodic protection survey for Segment 7 completed, all readings within criteria.", "label": "INFO", "sector": "oil_gas"}
+{"text": "H2S scavenger tote swapped, new tote full.", "label": "INFO", "sector": "oil_gas"}

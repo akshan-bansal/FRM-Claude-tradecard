@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Port.os Results</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; summary figures first, then detail tables, then what is still open. */
+:root {
+  --bg: #EEF0F2; --surface: #F7F8F9; --line: #CDD2D8; --fg: #1C2026; --muted: #4A525C;
+  --accent: #1F5FA8; --warn: #8A5A00; --warn-bg: #F6E7C8; --ok: #1E6B3A; --ok-bg: #D9EEDF;
+  --sans: 'IBM Plex Sans', 'Segoe UI', Arial, sans-serif; --mono: 'IBM Plex Mono', Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15181D; --surface: #1D2128; --line: #343A44; --fg: #E6E9ED; --muted: #A3ABB6;
+  --accent: #7FB0F0; --warn: #F0C46B; --warn-bg: #3A2F17; --ok: #8FD6A6; --ok-bg: #18311F; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #15181D; --surface: #1D2128; --line: #343A44; --fg: #E6E9ED; --muted: #A3ABB6;
+  --accent: #7FB0F0; --warn: #F0C46B; --warn-bg: #3A2F17; --ok: #8FD6A6; --ok-bg: #18311F; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--sans);
+  padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+header p, .note { color: var(--muted); margin: 6px 0 0; max-width: 68ch; }
+.eyebrow { font: 500 13px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+h1 { font-size: 40px; line-height: 1.1; margin: 10px 0 0; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 22px; margin: 0 0 4px; text-wrap: balance; }
+section > p { margin: 0 0 14px; color: var(--muted); max-width: 70ch; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+.tile b { display: block; font: 500 30px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.tile span { display: block; margin-top: 6px; font-size: 14px; color: var(--muted); line-height: 1.4; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; font-family: var(--mono); white-space: nowrap; }
+.pill { display: inline-block; font: 500 12px/1 var(--mono); padding: 5px 8px; border-radius: 4px;
+  border: 1px solid var(--line); white-space: nowrap; }
+.pill.open { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
+.finding p { margin: 0; max-width: 70ch; }
+.finding p + p { margin-top: 10px; }
+code { font-family: var(--mono); font-size: 14px; }
+@media (max-width: 720px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">GenMachine Ren 13-i4 · Port.os</div>
+    <h1>Port.os Results</h1>
+    <p>Everything measured so far, as of 18 November 2026. Every figure comes from a run on the development
+       PC (i7-8550U, no GPU), some also repeated on Ubuntu 24.04 under WSL. Nothing has run on the GenMachine yet.
+       No money was spent: the Claude data step stays blocked on API credit, and the GPU models have runbooks, not results.</p>
+  </header>
+
+  <section>
+    <div class="tiles">
+      <div class="tile"><b>7,780</b><span>of 8,000 suite tests passed off-device; 0 failed</span></div>
+      <div class="tile"><b>2,900</b><span>passed against the live agent over HTTP</span></div>
+      <div class="tile"><b>77</b><span>agent, script, kit and capture-tool tests, all passing</span></div>
+      <div class="tile"><b>86.2%</b><span>alert triage on the suite's 900 alerts (was 86.4%): gap not closed</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Test suite, off-device run</h2>
+    <p>Rerun after this round's changes, same result as before. Logic realms run real code. For speech, vision and
+       language the mock returns the right answers, so those passes prove the harness, not the models. The 220 skipped
+       tests are timing budgets that only mean something on the device.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Realm</th><th>Apps</th><th class="n">Tests</th><th class="n">Passed</th><th class="n">Skipped</th></tr></thead>
+      <tbody>
+        <tr><td>1 · Voice &amp; Audio</td><td>Voice Assistant</td><td class="n">500</td><td class="n">480</td><td class="n">20</td></tr>
+        <tr><td>2 · Vision &amp; Perception</td><td>OCR Scanner, Object Detection, Security Monitor</td><td class="n">1,200</td><td class="n">1,200</td><td class="n">0</td></tr>
+        <tr><td>3 · Data &amp; Sensors</td><td>IoT Monitor, Anomaly Detect, Machine Diagnostics</td><td class="n">2,000</td><td class="n">2,000</td><td class="n">0</td></tr>
+        <tr><td>4 · Language &amp; Logic</td><td>Local AI Chat, Edge AI Analytics, Data Dashboard</td><td class="n">3,500</td><td class="n">3,300</td><td class="n">200</td></tr>
+        <tr><td>5 · Control &amp; Integration</td><td>Remote Mgmt, Process Control, App Store</td><td class="n">800</td><td class="n">800</td><td class="n">0</td></tr>
+        <tr><td><b>Total</b></td><td></td><td class="n"><b>8,000</b></td><td class="n"><b>7,780</b></td><td class="n"><b>220</b></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Device agent</h2>
+    <p>The agent ran locally with the retrained models, and the device-mode suite called it over real HTTP. The agent
+       logged no errors, and the two classifier endpoints answered with the new models.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Check</th><th class="n">Result</th></tr></thead>
+      <tbody>
+        <tr><td>Realm 3, all sensor logic</td><td class="n">2,000 / 2,000</td></tr>
+        <tr><td>Realm 5, management API, auth, process control, app store, settings, command filter</td><td class="n">800 / 800</td></tr>
+        <tr><td>Realm 2, zone security</td><td class="n">100 / 100</td></tr>
+        <tr><td>Realm 2, OCR, meters, barcodes, detection: skipped, no photos captured yet</td><td class="n">1,100 skipped</td></tr>
+        <tr><td>Agent's own tests: dry run never actuates, state machine, persistence, live alerts, classifiers</td><td class="n">15 / 15</td></tr>
+        <tr><td>Device-script tests (below), Windows 11 and Ubuntu 24.04, including two full OTA builds</td><td class="n">36 / 36</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Graders reject wrong answers</h2>
+    <p>Each grader was fed deliberately broken input, to show the passes above are not automatic. Unchanged this round.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Wrong input</th><th class="n">Caught</th></tr></thead>
+      <tbody>
+        <tr><td>Wrong labels, answers, JSON and formats from the language model</td><td class="n">3,300 / 3,300</td></tr>
+        <tr><td>Garbage voice transcripts</td><td class="n">120 / 120</td></tr>
+        <tr><td>Detection boxes off target</td><td class="n">320 / 320</td></tr>
+        <tr><td>A command filter that allows everything</td><td class="n">70 / 70</td></tr>
+        <tr><td>An anomaly detector that never fires</td><td class="n">800 / 800</td></tr>
+        <tr><td>An anomaly detector that always fires</td><td class="n">200 / 200</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Trained classifiers, ten sectors</h2>
+    <p>Retrained on CPU with 1,334 hand-written lines added to the templates: 754 alerts and 580 spoken commands, about
+       75 alerts and 58 commands per sector. They target the known gap: warnings worded like maintenance-system notices,
+       consumables, due dates and percentages of rating. The suite's case files were not opened while writing them.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Measure</th><th class="n">Alerts, before</th><th class="n">Alerts, now</th><th class="n">Intent, before</th><th class="n">Intent, now</th></tr></thead>
+      <tbody>
+        <tr><td>Training rows</td><td class="n">9,000</td><td class="n">9,754</td><td class="n">8,400</td><td class="n">8,980</td></tr>
+        <tr><td>Held-out sector, mean</td><td class="n">96.9%</td><td class="n">97.4%</td><td class="n">99.9%</td><td class="n">99.9%</td></tr>
+        <tr><td>Held-out sector, worst</td><td class="n">mining 94.1%</td><td class="n">mining 94.4%</td><td class="n">food 99.6%</td><td class="n">food 99.5%</td></tr>
+        <tr><td>Suite's own cases</td><td class="n">87.7% of 600</td><td class="n">87.0% of 600</td><td class="n">36 of 40</td><td class="n">37 of 40</td></tr>
+        <tr><td>Suite cases with typos · other languages · long input</td><td class="n">86.3 · 84.8 · 80.8%</td><td class="n">85.3 · 88.9 · 79.8%</td><td class="n">n/a</td><td class="n">n/a</td></tr>
+        <tr><td>All 900 suite alerts together</td><td class="n">86.4%</td><td class="n">86.2%</td><td class="n"></td><td class="n"></td></tr>
+        <tr><td>Prediction time on this PC</td><td class="n">0.7 ms</td><td class="n">0.9 ms</td><td class="n">0.7 ms</td><td class="n">0.8 ms</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="finding">
+    <div class="eyebrow">Finding</div>
+    <p style="margin-top:8px">Hand-written text did not close the alert phrasing gap. The first pass was mostly warnings. It fixed
+       every warning read as INFO (32 misses to 0), but pushed urgent alerts toward WARNING (26 misses to 60), and the score
+       fell to 84.8%. The second pass balanced the three labels and the score returned to baseline, with the same 32
+       warnings read as INFO again.</p>
+    <p>The second pass was a response to the first pass's suite score. Only label-level error counts were looked at,
+       never the suite's texts, and there was no third pass. The suite's warnings use wording that neither the templates
+       nor these lines share. About 750 lines are also few against 9,000 template rows. The fix is still far more
+       varied text: the blocked Claude data step (about 10,400 lines), or more hand-written lines. Intent gained one command.</p>
+  </section>
+
+  <section>
+    <h2>Device scripts behind commands.json</h2>
+    <p>Python standard library only, for Linux on the GenMachine, in <code>agent/scripts/</code>. They are safe by default.
+       With no configuration they refuse, and the agent answers 502 without changing its state. Every download needs a
+       SHA-256 and, unless turned off, an OpenSSL signature. Archives are checked before unpacking, and new versions are
+       switched in with one symlink rename. <code>agent/tools/make_bundle.py</code> builds the signed packages.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Script</th><th>What was tested off-device</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><code>install-app</code></td><td>checksum and signature checks, unsafe archives, wrong manifest, service restart, prune, offline rollback</td><td><span class="pill ok">done</span></td></tr>
+        <tr><td><code>remove-app</code></td><td>core apps refused, service stopped, deletion kept inside the apps folder</td><td><span class="pill ok">done</span></td></tr>
+        <tr><td><code>apply-ota</code></td><td>downgrade refused, bad bundle leaves the live release, rollback, and a full build: real venv, offline install of the agent wheel</td><td><span class="pill ok">done</span></td></tr>
+        <tr><td><code>plc-command</code></td><td>refuses with no driver; file driver for benches; site driver loading, rejection and timeout reporting</td><td><span class="pill open">stub</span></td></tr>
+        <tr><td><code>say</code></td><td>Piper and aplay stubbed: synthesis, volume, voice-name and length checks</td><td><span class="pill ok">done</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" style="margin-top:12px">Not tested: the GenMachine itself, real Piper and aplay, a real PLC, the polkit rule,
+       and the edited systemd unit beyond <code>systemd-analyze verify</code>. The PLC driver stays a stub on purpose. Register maps
+       differ per PLC program, so it needs the site's controller details.</p>
+  </section>
+
+  <section>
+    <h2>GPU runbooks and capture tool</h2>
+    <p>One Colab notebook per GPU model, for the free T4 tier or Kaggle, in <code>training/colab/</code>, with a packer that
+       zips what each needs. <code>genmachine-tests/capture.py</code> walks the suite manifest, the detector capture plan and the
+       wake-word noise plan. It records or prompts for each item, checks the format, and resumes where it stopped.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Piece</th><th>Checked on CPU</th><th>Not checked</th></tr></thead>
+      <tbody>
+        <tr><td>LLM LoRA runbook</td><td>dataset builds from the zip; assistant-only masking and padding; bf16/fp16 choice for a T4</td><td>training, merge, GGUF conversion (no GPU; transformers and peft not installed)</td></tr>
+        <tr><td>Wake-word runbook</td><td>config resolver keeps only recorded noise; <code>wake_cli.py</code> format checks</td><td>openWakeWord clip generation and training; the download URLs</td></tr>
+        <tr><td>Detector runbook</td><td>real YOLO training on synthetic images (Ultralytics 8.4, CPU); dataset checker; <code>detect_cli.py</code> output</td><td>OpenVINO export; any GPU run</td></tr>
+        <tr><td>All three notebooks</td><td>valid notebooks, every Python cell parses, every script they call ships in their zip</td><td>a run on Colab or Kaggle</td></tr>
+        <tr><td>Capture tool</td><td>plans (2,060 · 7,680 · 40 items), WAV/PNG/JPEG checks, import, prompts, box entry, record mode, Windows and Ubuntu</td><td>arecord and ffmpeg on the device's own microphone and camera</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" style="margin-top:12px">Kit tests: 18 / 18 with torch, PyYAML, nbformat and Ultralytics installed (Anaconda),
+       12 pass and 6 skip without them. Capture-tool tests: 8 / 8.</p>
+  </section>
+
+  <section>
+    <h2>Not done yet</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Item</th><th>Blocked on</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Claude-written training data (about 10,400 examples, est. $4–$13)</td><td>funds: API credit</td><td><span class="pill open">blocked</span></td></tr>
+        <tr><td>Alert phrasing gap (86% on the suite's alerts vs 97% held-out)</td><td>more varied text than hand-writing produced</td><td><span class="pill open">open</span></td></tr>
+        <tr><td>LLM fine-tune, qwen2.5:1.5b LoRA</td><td>GPU: runbook ready for a free Colab T4</td><td><span class="pill open">not run</span></td></tr>
+        <tr><td>"Hey Gen" wake word</td><td>GPU, plus about 20 h of sector noise for plant conditions (can train on generic noise first)</td><td><span class="pill open">not run</span></td></tr>
+        <tr><td>Object detector, 38 classes</td><td>recordings: 7,680 photos to take and label, then a GPU</td><td><span class="pill open">blocked</span></td></tr>
+        <tr><td>Speech, vision and language accuracy on the device</td><td>device: the GenMachine, plus 2,060 recordings and photos (capture tool ready)</td><td><span class="pill open">blocked</span></td></tr>
+        <tr><td>PLC driver</td><td>the site's controller and register map</td><td><span class="pill open">stub</span></td></tr>
+        <tr><td>Speaker on the device</td><td>a Piper voice download (about 60 MB) and the device</td><td><span class="pill open">not run</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Where it lives</h2>
+    <p>Repository in <code>Desktop\Components</code>, branch <code>main</code>: commit <code>9299006</code> (test framework and agent)
+       and <code>cc9ad64</code> (training and classifiers). This round's work is not committed yet. Folders: <code>Port.os/genmachine-tests</code>,
+       <code>Port.os/agent</code> (now with <code>scripts/</code> and <code>tools/</code>), <code>Port.os/training</code> (now with <code>colab/</code>
+       and <code>tests/</code>). Rerun everything off-device with <code>python runner.py</code> in genmachine-tests and
+       <code>python -m pytest -q</code> in agent, training and genmachine-tests/tools_tests.</p>
+  </section>
+</main>
+</body>
+</html>

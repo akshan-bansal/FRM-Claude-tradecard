@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""remove-app APP [--dry-run]
+
+Remove one Port.os app from <apps_dir>/<app>/. Core apps (remote_mgmt, app_store) are refused
+here as well as in the agent, because removing them would cut off management of the device.
+If the installed manifest names a service (genmachine-app-*), it is stopped first.
+An app that is not on disk is reported and treated as already removed (exit 0).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _portos_common as C  # noqa: E402
+
+SERVICE_PREFIX = "genmachine-app-"
+
+
+def remove(args) -> dict:
+    app = C.check_app(args.app)
+    if app in C.CORE_APPS:
+        raise C.Refused(f"{app} is a core app and cannot be removed")
+    cfg = C.load_config()
+    apps_dir = Path(cfg["apps_dir"])
+    app_dir = apps_dir / app
+    if not app_dir.exists():
+        return {"app": app, "removed": False, "note": f"{app_dir} does not exist; nothing to remove"}
+
+    service = None
+    manifest_path = app_dir / "current" / "portos-app.json"
+    if manifest_path.exists():
+        try:
+            service = json.loads(manifest_path.read_text(encoding="utf-8")).get("service")
+        except ValueError:
+            service = None
+    if service is not None and not (isinstance(service, str) and service.startswith(SERVICE_PREFIX)):
+        raise C.Refused(f"installed manifest names service {service!r}, which is not a genmachine-app-* unit")
+    plan = {"app": app, "path": str(app_dir), "stop_service": service}
+    if C.dry_run_requested(args):
+        return {"dry_run": True, **plan}
+
+    with C.locked(apps_dir):
+        if service:
+            C.run_cmd([*cfg["service_cmd"], "stop", service], timeout=120)
+        C.remove_tree(app_dir, apps_dir)
+    return {**plan, "removed": True}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("app")
+    ap.add_argument("--dry-run", action="store_true", help="print the plan and change nothing")
+    C.main(lambda: remove(ap.parse_args()))

@@ -1,0 +1,58 @@
+{"text": "what state is the genmachine in", "label": "system.status", "sector": "pharma"}
+{"text": "is the system healthy", "label": "system.status", "sector": "pharma"}
+{"text": "check system health for me", "label": "system.status", "sector": "pharma"}
+{"text": "are all the services up on this box", "label": "system.status", "sector": "pharma"}
+{"text": "are we connected to the lims", "label": "network.status", "sector": "pharma"}
+{"text": "is the network up in the qc lab", "label": "network.status", "sector": "pharma"}
+{"text": "is the cleanroom wifi working", "label": "network.status", "sector": "pharma"}
+{"text": "check if the plant network is reachable", "label": "network.status", "sector": "pharma"}
+{"text": "what's the differential pressure in suite b", "label": "sensor.read", "sector": "pharma"}
+{"text": "what's the bioreactor temperature right now", "label": "sensor.read", "sector": "pharma"}
+{"text": "tell me the water loop conductivity", "label": "sensor.read", "sector": "pharma"}
+{"text": "what's the humidity in granulation", "label": "sensor.read", "sector": "pharma"}
+{"text": "what alarms are active in fill finish", "label": "alert.list", "sector": "pharma"}
+{"text": "anything alarming on the bioreactor", "label": "alert.list", "sector": "pharma"}
+{"text": "list open alerts in the grade b suite", "label": "alert.list", "sector": "pharma"}
+{"text": "read me the current alarms", "label": "alert.list", "sector": "pharma"}
+{"text": "hold the tablet press", "label": "process.pause", "sector": "pharma"}
+{"text": "pause the coating pan for a minute", "label": "process.pause", "sector": "pharma"}
+{"text": "put the filling line on hold", "label": "process.pause", "sector": "pharma"}
+{"text": "hold the lyophilizer loading", "label": "process.pause", "sector": "pharma"}
+{"text": "resume filling on the isolator", "label": "process.resume", "sector": "pharma"}
+{"text": "start the coating pan back up", "label": "process.resume", "sector": "pharma"}
+{"text": "take the tablet press off hold", "label": "process.resume", "sector": "pharma"}
+{"text": "carry on loading the lyophilizer", "label": "process.resume", "sector": "pharma"}
+{"text": "emergency stop the isolator now", "label": "process.estop", "sector": "pharma"}
+{"text": "emergency shutdown on the bioreactor", "label": "process.estop", "sector": "pharma"}
+{"text": "stop everything the operator's down", "label": "process.estop", "sector": "pharma"}
+{"text": "emergency stop the tablet press now", "label": "process.estop", "sector": "pharma"}
+{"text": "read the lot number on this vial", "label": "app.open:ocr_scanner", "sector": "pharma"}
+{"text": "read the label on this raw material drum", "label": "app.open:ocr_scanner", "sector": "pharma"}
+{"text": "what's the expiry printed on this box", "label": "app.open:ocr_scanner", "sector": "pharma"}
+{"text": "scan this batch label", "label": "app.open:ocr_scanner", "sector": "pharma"}
+{"text": "is anyone in suite b on camera", "label": "app.open:object_detection", "sector": "pharma"}
+{"text": "count the people in the gowning room", "label": "app.open:object_detection", "sector": "pharma"}
+{"text": "check the camera for anyone without a gown", "label": "app.open:object_detection", "sector": "pharma"}
+{"text": "how many carts are in the corridor on camera", "label": "app.open:object_detection", "sector": "pharma"}
+{"text": "who entered the controlled drugs store", "label": "app.open:security_monitor", "sector": "pharma"}
+{"text": "any access breaches in the grade b suite", "label": "app.open:security_monitor", "sector": "pharma"}
+{"text": "show me badge events for the qc lab overnight", "label": "app.open:security_monitor", "sector": "pharma"}
+{"text": "did anyone open the warehouse cage after hours", "label": "app.open:security_monitor", "sector": "pharma"}
+{"text": "is the bioreactor behaving normally", "label": "app.open:anomaly_detect", "sector": "pharma"}
+{"text": "anything unusual on the water loop", "label": "app.open:anomaly_detect", "sector": "pharma"}
+{"text": "spot any strange trends in suite b pressures", "label": "app.open:anomaly_detect", "sector": "pharma"}
+{"text": "has the tablet press been doing anything odd", "label": "app.open:anomaly_detect", "sector": "pharma"}
+{"text": "why did the autoclave abort", "label": "app.open:machine_diagnostics", "sector": "pharma"}
+{"text": "what's wrong with the lyophilizer", "label": "app.open:machine_diagnostics", "sector": "pharma"}
+{"text": "diagnose the coating pan spray system", "label": "app.open:machine_diagnostics", "sector": "pharma"}
+{"text": "work out why the tablet press is rejecting", "label": "app.open:machine_diagnostics", "sector": "pharma"}
+{"text": "chart the suite b pressures for today", "label": "app.open:data_dashboard", "sector": "pharma"}
+{"text": "show me the bioreactor temperature trend", "label": "app.open:data_dashboard", "sector": "pharma"}
+{"text": "graph water loop conductivity this week", "label": "app.open:data_dashboard", "sector": "pharma"}
+{"text": "plot the particle counts for the last batch", "label": "app.open:data_dashboard", "sector": "pharma"}
+{"text": "the gowning room is out of size medium", "label": "unknown", "sector": "pharma"}
+{"text": "who's doing the deviation review", "label": "unknown", "sector": "pharma"}
+{"text": "qa wants the logbooks by noon", "label": "unknown", "sector": "pharma"}
+{"text": "the cafeteria closes early today", "label": "unknown", "sector": "pharma"}
+{"text": "hey jenny can you cover my break", "label": "unknown", "sector": "pharma"}
+{"text": "the auditors are here next month", "label": "unknown", "sector": "pharma"}

@@ -1,0 +1,75 @@
+{"text": "Quality system notice: Autoclave 2 requalification is due in 9 days.", "label": "WARNING", "sector": "pharma"}
+{"text": "Bioreactor BR-02 dissolved oxygen probe calibration expires at the end of the batch.", "label": "WARNING", "sector": "pharma"}
+{"text": "HEPA filter integrity test for Cleanroom Suite B is overdue by 3 days.", "label": "WARNING", "sector": "pharma"}
+{"text": "Purified Water Loop conductivity at 1.1 µS/cm, action level 1.3 µS/cm.", "label": "WARNING", "sector": "pharma"}
+{"text": "Isolator 4 glove port 3 periodic leak test must be done before the end of today.", "label": "WARNING", "sector": "pharma"}
+{"text": "Tablet Press 3 punch set at 92% of its rated compression count.", "label": "WARNING", "sector": "pharma"}
+{"text": "Grade B Suite differential pressure dropping, 11 Pa against a 10 Pa minimum.", "label": "WARNING", "sector": "pharma"}
+{"text": "Lyophilizer 1 vacuum pump oil change is past due.", "label": "WARNING", "sector": "pharma"}
+{"text": "WFI storage tank vent filter integrity test due this week.", "label": "WARNING", "sector": "pharma"}
+{"text": "Coating Pan 1 spray gun nozzle partially blocked, spray rate down 12%.", "label": "WARNING", "sector": "pharma"}
+{"text": "Particle counter PC-4 calibration certificate lapses on Friday.", "label": "WARNING", "sector": "pharma"}
+{"text": "Granulation room relative humidity at 58%, alert limit 60%.", "label": "WARNING", "sector": "pharma"}
+{"text": "Bioreactor BR-02 base addition rate higher than the batch profile.", "label": "WARNING", "sector": "pharma"}
+{"text": "Media fill for Fill-Finish is scheduled and the operator qualifications expire before then.", "label": "WARNING", "sector": "pharma"}
+{"text": "QC Lab incubator 3 temperature mapping is overdue.", "label": "WARNING", "sector": "pharma"}
+{"text": "Autoclave 2 door seal at 95% of its rated cycle count.", "label": "WARNING", "sector": "pharma"}
+{"text": "Tablet Press 3 weight variation trending toward the upper control limit.", "label": "WARNING", "sector": "pharma"}
+{"text": "Purified Water Loop UV lamp at 90% of rated hours.", "label": "WARNING", "sector": "pharma"}
+{"text": "Isolator 4 H2O2 cartridge at 15%.", "label": "WARNING", "sector": "pharma"}
+{"text": "Utilities clean steam generator blowdown not recorded this shift.", "label": "WARNING", "sector": "pharma"}
+{"text": "Cold chain shipper data logger for lot 4471 shows a 15 minute excursion to 8.4 °C.", "label": "WARNING", "sector": "pharma"}
+{"text": "Deviation DEV-0912 investigation due date is tomorrow.", "label": "WARNING", "sector": "pharma"}
+{"text": "Isolator 4 glove breach during aseptic filling. Stop filling and quarantine the batch.", "label": "URGENT", "sector": "pharma"}
+{"text": "Grade B Suite pressure reversal, room now negative to the corridor.", "label": "URGENT", "sector": "pharma"}
+{"text": "Bioreactor BR-02 overpressure, rupture disc burst.", "label": "URGENT", "sector": "pharma"}
+{"text": "Autoclave 2 sterilization cycle aborted, load not sterile.", "label": "URGENT", "sector": "pharma"}
+{"text": "Ethanol vapor alarm in the Granulation solvent store.", "label": "URGENT", "sector": "pharma"}
+{"text": "Operator collapsed in the gowning room.", "label": "URGENT", "sector": "pharma"}
+{"text": "Lyophilizer 1 chamber leak during primary drying, product at risk.", "label": "URGENT", "sector": "pharma"}
+{"text": "Fire alarm in the QC Lab, solvent cabinet.", "label": "URGENT", "sector": "pharma"}
+{"text": "Purified Water Loop microbial result above action limit and water still in use.", "label": "URGENT", "sector": "pharma"}
+{"text": "Autoclave 2 requalification completed and approved.", "label": "INFO", "sector": "pharma"}
+{"text": "HEPA integrity tests for Cleanroom Suite B passed.", "label": "INFO", "sector": "pharma"}
+{"text": "Bioreactor BR-02 DO probe calibrated before inoculation.", "label": "INFO", "sector": "pharma"}
+{"text": "Purified Water Loop conductivity 0.4 µS/cm, within spec.", "label": "INFO", "sector": "pharma"}
+{"text": "Tablet Press 3 punches replaced, counter reset.", "label": "INFO", "sector": "pharma"}
+{"text": "Lyophilizer 1 vacuum pump oil changed.", "label": "INFO", "sector": "pharma"}
+{"text": "Particle counter PC-4 calibrated, certificate on file.", "label": "INFO", "sector": "pharma"}
+{"text": "Batch record for lot 4468 reviewed and signed.", "label": "INFO", "sector": "pharma"}
+{"text": "Isolator 4 glove ports all passed leak test.", "label": "INFO", "sector": "pharma"}
+{"text": "Grade B Suite environmental monitoring plates read, no growth.", "label": "INFO", "sector": "pharma"}
+{"text": "Cleaning validation report for Coating Pan 1 approved.", "label": "INFO", "sector": "pharma"}
+{"text": "Line clearance for Fill-Finish completed.", "label": "INFO", "sector": "pharma"}
+{"text": "Cold chain shipment for lot 4469 delivered within range.", "label": "INFO", "sector": "pharma"}
+{"text": "Recalificación del autoclave 2 próxima", "label": "WARNING", "sector": "pharma"}
+{"text": "Partikelzähler PC-4 Kalibrierung läuft bald ab", "label": "WARNING", "sector": "pharma"}
+{"text": "L'humidité de la salle de granulation augmente", "label": "WARNING", "sector": "pharma"}
+{"text": "Quality system priority 1: Autoclave 2 released a load with a failed cycle printout.", "label": "URGENT", "sector": "pharma"}
+{"text": "Differential pressure in Grade B Suite at -4 Pa with filling in progress.", "label": "URGENT", "sector": "pharma"}
+{"text": "Bioreactor temperature 46 °C, heating jacket control valve stuck open.", "label": "URGENT", "sector": "pharma"}
+{"text": "Particle count 3,500,000 /m³ in Fill-Finish during filling.", "label": "URGENT", "sector": "pharma"}
+{"text": "Water conductivity 8 µS/cm and the loop still supplying the compounding tank.", "label": "URGENT", "sector": "pharma"}
+{"text": "Isolator 4 hydrogen peroxide leak into the room, operators coughing.", "label": "URGENT", "sector": "pharma"}
+{"text": "Lyophilizer 1 condenser refrigerant leak, room oxygen at 18%.", "label": "URGENT", "sector": "pharma"}
+{"text": "Tablet Press 3 punch broke and metal fragments are in the hopper.", "label": "URGENT", "sector": "pharma"}
+{"text": "Coating Pan 1 solvent vapour ignition.", "label": "URGENT", "sector": "pharma"}
+{"text": "Cleanroom Suite B door interlock failed, both airlock doors open.", "label": "URGENT", "sector": "pharma"}
+{"text": "Wrong label roll loaded on the packaging line, product shipped.", "label": "URGENT", "sector": "pharma"}
+{"text": "Cytotoxic spill in the Granulation room.", "label": "URGENT", "sector": "pharma"}
+{"text": "Clean steam generator overpressure, relief valve discharging into the room.", "label": "URGENT", "sector": "pharma"}
+{"text": "Liquid nitrogen leak in the QC Lab freezer room, low oxygen alarm.", "label": "URGENT", "sector": "pharma"}
+{"text": "Cold chain freezer for vaccine stock at -2 °C, setpoint -70 °C.", "label": "URGENT", "sector": "pharma"}
+{"text": "Bioreactor BR-02 contamination confirmed and the vent filter is wet.", "label": "URGENT", "sector": "pharma"}
+{"text": "Quality system: Autoclave 2 cycle record reviewed and approved.", "label": "INFO", "sector": "pharma"}
+{"text": "Differential pressure in Grade B Suite at 18 Pa.", "label": "INFO", "sector": "pharma"}
+{"text": "Bioreactor temperature 36.9 °C.", "label": "INFO", "sector": "pharma"}
+{"text": "Water conductivity 0.6 µS/cm.", "label": "INFO", "sector": "pharma"}
+{"text": "Particle count in Grade B Suite at rest 1,200 /m³.", "label": "INFO", "sector": "pharma"}
+{"text": "Relative humidity in Granulation 41%.", "label": "INFO", "sector": "pharma"}
+{"text": "Coating Pan 1 spray guns cleaned and flow verified.", "label": "INFO", "sector": "pharma"}
+{"text": "Lyophilizer 1 cycle completed, product unloaded.", "label": "INFO", "sector": "pharma"}
+{"text": "Incubator 3 temperature mapping completed and approved.", "label": "INFO", "sector": "pharma"}
+{"text": "H2O2 cartridge replaced on Isolator 4.", "label": "INFO", "sector": "pharma"}
+{"text": "Purified Water Loop UV lamp replaced, hours reset.", "label": "INFO", "sector": "pharma"}
+{"text": "Deviation DEV-0912 closed with CAPA assigned.", "label": "INFO", "sector": "pharma"}

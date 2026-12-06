@@ -1,0 +1,58 @@
+{"text": "is the genmachine okay down here", "label": "system.status", "sector": "mining"}
+{"text": "how's the system going", "label": "system.status", "sector": "mining"}
+{"text": "health check on the box please", "label": "system.status", "sector": "mining"}
+{"text": "everything running alright on this unit", "label": "system.status", "sector": "mining"}
+{"text": "is the leaky feeder up", "label": "network.status", "sector": "mining"}
+{"text": "are we connected to the surface", "label": "network.status", "sector": "mining"}
+{"text": "is the underground wifi working", "label": "network.status", "sector": "mining"}
+{"text": "check the network to the control room", "label": "network.status", "sector": "mining"}
+{"text": "what's the methane reading on level four", "label": "sensor.read", "sector": "mining"}
+{"text": "what's the crusher drawing in kilowatts", "label": "sensor.read", "sector": "mining"}
+{"text": "what's the mill bearing temperature", "label": "sensor.read", "sector": "mining"}
+{"text": "how fast is the overland belt running", "label": "sensor.read", "sector": "mining"}
+{"text": "any alarms underground", "label": "alert.list", "sector": "mining"}
+{"text": "what's alarming at the concentrator", "label": "alert.list", "sector": "mining"}
+{"text": "read the active alarms", "label": "alert.list", "sector": "mining"}
+{"text": "any trips on the crushers", "label": "alert.list", "sector": "mining"}
+{"text": "hold the overland conveyor", "label": "process.pause", "sector": "mining"}
+{"text": "pause the crusher feed", "label": "process.pause", "sector": "mining"}
+{"text": "put the mill on hold", "label": "process.pause", "sector": "mining"}
+{"text": "hold the flotation circuit", "label": "process.pause", "sector": "mining"}
+{"text": "start the overland back up", "label": "process.resume", "sector": "mining"}
+{"text": "bring the crusher feed back", "label": "process.resume", "sector": "mining"}
+{"text": "release the mill", "label": "process.resume", "sector": "mining"}
+{"text": "carry on with the flotation circuit", "label": "process.resume", "sector": "mining"}
+{"text": "emergency stop the conveyor there's a fire", "label": "process.estop", "sector": "mining"}
+{"text": "stop the crusher now someone's in there", "label": "process.estop", "sector": "mining"}
+{"text": "emergency shutdown on the hoist", "label": "process.estop", "sector": "mining"}
+{"text": "e stop the mill now", "label": "process.estop", "sector": "mining"}
+{"text": "read the number on this haul truck", "label": "app.open:ocr_scanner", "sector": "mining"}
+{"text": "what's on the plate of this pump", "label": "app.open:ocr_scanner", "sector": "mining"}
+{"text": "read this cap lamp tag", "label": "app.open:ocr_scanner", "sector": "mining"}
+{"text": "scan the tag on this sample bag", "label": "app.open:ocr_scanner", "sector": "mining"}
+{"text": "any people near the crusher on camera", "label": "app.open:object_detection", "sector": "mining"}
+{"text": "count the trucks at the dump", "label": "app.open:object_detection", "sector": "mining"}
+{"text": "check the camera for anyone without a helmet", "label": "app.open:object_detection", "sector": "mining"}
+{"text": "is there a light vehicle in the pit on camera", "label": "app.open:object_detection", "sector": "mining"}
+{"text": "did anyone go into the blast zone", "label": "app.open:security_monitor", "sector": "mining"}
+{"text": "who accessed the explosives magazine", "label": "app.open:security_monitor", "sector": "mining"}
+{"text": "any intrusion at the tailings dam", "label": "app.open:security_monitor", "sector": "mining"}
+{"text": "show me access events for level four", "label": "app.open:security_monitor", "sector": "mining"}
+{"text": "is the mill acting normal", "label": "app.open:anomaly_detect", "sector": "mining"}
+{"text": "anything odd with the methane readings", "label": "app.open:anomaly_detect", "sector": "mining"}
+{"text": "has the conveyor been doing anything strange", "label": "app.open:anomaly_detect", "sector": "mining"}
+{"text": "spot abnormal patterns on the crusher", "label": "app.open:anomaly_detect", "sector": "mining"}
+{"text": "why did the crusher trip", "label": "app.open:machine_diagnostics", "sector": "mining"}
+{"text": "what's wrong with haul truck seventeen", "label": "app.open:machine_diagnostics", "sector": "mining"}
+{"text": "diagnose ventilation fan three", "label": "app.open:machine_diagnostics", "sector": "mining"}
+{"text": "work out why the thickener rake keeps lifting", "label": "app.open:machine_diagnostics", "sector": "mining"}
+{"text": "plot methane on level four for the shift", "label": "app.open:data_dashboard", "sector": "mining"}
+{"text": "show me crusher power over the day", "label": "app.open:data_dashboard", "sector": "mining"}
+{"text": "graph mill bearing temperatures this week", "label": "app.open:data_dashboard", "sector": "mining"}
+{"text": "chart belt speed on the overland", "label": "app.open:data_dashboard", "sector": "mining"}
+{"text": "it's dusty as anything up on the bench", "label": "unknown", "sector": "mining"}
+{"text": "who's got the keys to the lv", "label": "unknown", "sector": "mining"}
+{"text": "the bus leaves at five thirty", "label": "unknown", "sector": "mining"}
+{"text": "crib room's out of milk", "label": "unknown", "sector": "mining"}
+{"text": "hey glen what's the blast time", "label": "unknown", "sector": "mining"}
+{"text": "roster comes out tomorrow", "label": "unknown", "sector": "mining"}

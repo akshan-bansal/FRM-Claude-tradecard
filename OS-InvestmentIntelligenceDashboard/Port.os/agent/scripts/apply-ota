@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""apply-ota VERSION [--allow-downgrade] [--dry-run]
+apply-ota --rollback [--dry-run]
+
+Update the Port.os agent (and these scripts) to a signed release, A/B style:
+
+  <releases_dir>/<version>/        one release: release.json, wheels/, bin/, and the venv built from them
+  <releases_dir>/current           symlink to the live release
+  /opt/portos/venv -> releases/current/venv,  /opt/portos/bin -> releases/current/bin   (made once at deploy)
+
+  1. download <ota_url>/portos-<version>.tar.gz with .sha256 and .sig and check them
+  2. unpack into <releases_dir>/<version>/; release.json must name the same version
+  3. build a fresh venv there and install portos-agent==<version> from the bundled wheels, offline
+  4. check that the new venv imports portos_agent at that version
+  5. switch `current` in one rename; the running agent keeps its old code until it restarts
+  6. run restart_agent if configured, otherwise report restart_required
+  7. delete releases beyond keep_releases (never current or the previous one)
+
+Any failure before step 5 deletes the half-built release and leaves the live one untouched.
+Downgrades are refused unless --allow-downgrade. --rollback switches back to the previous release.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import stat
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _portos_common as C  # noqa: E402
+
+PACKAGE = "portos-agent"
+COMPLETE = ".portos-complete"
+
+
+def venv_python(venv: Path) -> Path:
+    return venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def history(releases: Path) -> list[dict]:
+    path = releases / "history.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def record(releases: Path, version: str, how: str) -> None:
+    items = history(releases) + [{"version": version, "at": C.now(), "how": how}]
+    tmp = releases / "history.json.tmp"
+    tmp.write_text(json.dumps(items[-50:], indent=1), encoding="utf-8")
+    os.replace(tmp, releases / "history.json")
+
+
+def complete(releases: Path, version: str) -> bool:
+    return (releases / version / COMPLETE).exists()
+
+
+def build(cfg: dict, releases: Path, version: str) -> dict:
+    target = releases / version
+    if target.exists():
+        C.remove_tree(target, releases)                  # a half-built leftover from an earlier attempt
+    with tempfile.TemporaryDirectory(dir=releases, prefix=f".dl-{version}-") as tmp:
+        bundle, check = C.download_verified(cfg["ota_url"], [f"portos-{version}.tar.gz"], Path(tmp), cfg)
+        try:
+            C.safe_extract(bundle, target)
+            meta_path = target / "release.json"
+            if not meta_path.exists():
+                raise C.Refused("bundle has no release.json")
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if meta.get("version") != version:
+                raise C.Refused(f"bundle is release {meta.get('version')}, not {version}")
+            if not list((target / "wheels").glob("*.whl")):
+                raise C.Refused("bundle has no wheels/")
+            # The venv is built in place: venvs hard-code their own path, so it cannot be moved afterwards.
+            C.run_cmd([cfg["python"], "-m", "venv", str(target / "venv")], timeout=300)
+            py = str(venv_python(target / "venv"))
+            C.run_cmd([py, "-m", "pip", "install", "--quiet", "--no-index", "--find-links", str(target / "wheels"),
+                       f"{PACKAGE}=={version}"], timeout=600)
+            got = C.run_cmd([py, "-c", "import portos_agent; print(portos_agent.__version__)"], timeout=60).stdout.strip()
+            if got != version:
+                raise C.Failed(f"the new venv reports portos_agent {got}, expected {version}")
+            for script in (target / "bin").glob("*") if (target / "bin").is_dir() else []:
+                if script.is_file():
+                    script.chmod(script.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+            (target / COMPLETE).write_text(json.dumps({**check, "built_at": C.now()}), encoding="utf-8")
+        except BaseException:
+            C.remove_tree(target, releases)
+            raise
+    return check
+
+
+def prune(releases: Path, keep_n: int, protect: set[str]) -> list[str]:
+    versions = sorted((p.name for p in releases.iterdir() if p.is_dir() and not p.is_symlink()
+                       and C.SEMVER.match(p.name)), key=C.version_key, reverse=True)
+    keep = set(protect) | set(versions[:max(keep_n, 2)])
+    removed = [v for v in versions if v not in keep]
+    for v in removed:
+        C.remove_tree(releases / v, releases)
+    return removed
+
+
+def apply(args) -> dict:
+    cfg = C.load_config()
+    releases = Path(cfg["releases_dir"])
+    current = C.link_target(releases / "current")
+    if current is None:
+        raise C.Refused(f"{releases / 'current'} is not a symlink: set up the release layout first (agent/scripts/README.md)")
+
+    if args.rollback:
+        previous = [h["version"] for h in history(releases) if h["version"] != current and complete(releases, h["version"])]
+        if not previous:
+            raise C.Refused("no earlier complete release to roll back to")
+        version, how = previous[-1], "rollback"
+    else:
+        version, how = C.check_version(args.version), "update"
+        if version == current:
+            return {"version": version, "from": current, "already_current": True}
+        if C.SEMVER.match(current) and C.version_key(version) < C.version_key(current) and not args.allow_downgrade:
+            raise C.Refused(f"{version} is older than the running {current}; pass --allow-downgrade to force it")
+        if not complete(releases, version) and not cfg.get("ota_url"):
+            raise C.Refused(f"ota_url is not set in {cfg['_path']}")
+
+    plan = {"version": version, "from": current, "how": how, "cached": complete(releases, version)}
+    if C.dry_run_requested(args):
+        return {"dry_run": True, **plan}
+
+    with C.locked(releases):
+        check = {}
+        if not complete(releases, version):
+            check = build(cfg, releases, version)
+        C.switch_link(releases / "current", version)
+        record(releases, version, how)
+        removed = prune(releases, int(cfg["keep_releases"]), {version, current})
+        restarted = False
+        if cfg.get("restart_agent"):
+            C.run_cmd(list(cfg["restart_agent"]), timeout=60)
+            restarted = True
+    return {**plan, "signed": check.get("signed"), "pruned": removed, "restarted": restarted,
+            "restart_required": not restarted}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("version", nargs="?")
+    ap.add_argument("--rollback", action="store_true", help="switch back to the previous complete release")
+    ap.add_argument("--allow-downgrade", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="print the plan and change nothing")
+    parsed = ap.parse_args()
+    if bool(parsed.version) == parsed.rollback:
+        ap.error("give either a VERSION or --rollback")
+    C.main(lambda: apply(parsed))

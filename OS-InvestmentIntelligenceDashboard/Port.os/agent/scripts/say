@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""say --voice VOICE [--volume PCT] [--dry-run]   (text on stdin)
+
+Speak text through the GenMachine's speaker with Piper and aplay:
+
+  piper --model <voices_dir>/<VOICE>.onnx --output_file <tmp>.wav   (text on stdin)
+  volume scaling in Python, if below 100%
+  aplay -q <tmp>.wav
+
+The agent's POST /v1/voice/test calls it with the configured voice.tts_voice. The voice name must
+be a plain file stem with a matching .onnx (and .onnx.json) in voices_dir: no paths. Text is
+stripped of control characters and capped at tts.max_chars. Voices are not bundled; download
+them separately (each is about 60 MB).
+"""
+from __future__ import annotations
+
+import argparse
+import array
+import re
+import sys
+import tempfile
+import wave
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _portos_common as C  # noqa: E402
+
+VOICE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def scale_volume(path: Path, pct: int) -> None:
+    """Scale 16-bit PCM in place. Piper writes 16-bit mono WAV."""
+    with wave.open(str(path), "rb") as w:
+        params, frames = w.getparams(), w.readframes(w.getnframes())
+    if params.sampwidth != 2:
+        return
+    samples = array.array("h", frames)
+    if sys.byteorder == "big":
+        samples.byteswap()
+    factor = max(0, min(pct, 100)) / 100
+    samples = array.array("h", (int(s * factor) for s in samples))
+    if sys.byteorder == "big":
+        samples.byteswap()
+    with wave.open(str(path), "wb") as w:
+        w.setparams(params)
+        w.writeframes(samples.tobytes())
+
+
+def say(args) -> dict:
+    if not VOICE.match(args.voice or ""):
+        raise C.Refused(f"invalid voice name {args.voice!r}")
+    cfg = C.load_config()
+    tts = cfg["tts"]
+    text = " ".join(CONTROL.sub(" ", sys.stdin.read()).split())
+    if not text:
+        raise C.Refused("no text on stdin")
+    if len(text) > int(tts["max_chars"]):
+        raise C.Refused(f"text is {len(text)} characters; the limit is {tts['max_chars']}")
+    model = Path(tts["voices_dir"]) / f"{args.voice}.onnx"
+    volume = int(args.volume if args.volume is not None else tts.get("volume_pct", 100))
+    plan = {"voice": args.voice, "model": str(model), "chars": len(text), "volume_pct": volume}
+    if C.dry_run_requested(args):
+        return {"dry_run": True, **plan}
+    if not model.exists():
+        raise C.Refused(f"voice model {model} is not installed")
+
+    timeout = float(tts.get("timeout_s", 60))
+    with tempfile.TemporaryDirectory(prefix="portos-say-") as tmp:
+        wav = Path(tmp) / "say.wav"
+        C.run_cmd([*tts["piper"], "--model", str(model), "--output_file", str(wav)], timeout=timeout, stdin=text)
+        if not wav.exists() or wav.stat().st_size <= 44:
+            raise C.Failed("piper produced no audio")
+        with wave.open(str(wav), "rb") as w:
+            rate, seconds = w.getframerate(), w.getnframes() / max(w.getframerate(), 1)
+        if volume < 100:
+            scale_volume(wav, volume)
+        C.run_cmd([*tts["aplay"], str(wav)], timeout=timeout)
+    return {**plan, "sample_rate": rate, "seconds": round(seconds, 2)}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--voice", required=True)
+    ap.add_argument("--volume", type=int, help="0-100; default tts.volume_pct")
+    ap.add_argument("--dry-run", action="store_true", help="check the input, print the plan, play nothing")
+    C.main(lambda: say(ap.parse_args()))

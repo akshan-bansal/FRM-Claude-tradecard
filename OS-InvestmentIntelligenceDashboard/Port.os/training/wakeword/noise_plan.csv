@@ -1,0 +1,41 @@
+sector,sector_name,environment,folder,minutes
+manufacturing,Discrete manufacturing,CNC machining,noise/manufacturing/,30
+manufacturing,Discrete manufacturing,stamping press impacts,noise/manufacturing/,30
+manufacturing,Discrete manufacturing,compressed air hiss,noise/manufacturing/,30
+manufacturing,Discrete manufacturing,conveyor rattle,noise/manufacturing/,30
+automotive,Automotive and battery,spot welding bursts,noise/automotive/,30
+automotive,Automotive and battery,robot servo whine,noise/automotive/,30
+automotive,Automotive and battery,paint booth extraction fans,noise/automotive/,30
+automotive,Automotive and battery,impact wrenches,noise/automotive/,30
+energy,Power generation and grid,turbine hall roar,noise/energy/,30
+energy,Power generation and grid,transformer hum,noise/energy/,30
+energy,Power generation and grid,steam venting,noise/energy/,30
+energy,Power generation and grid,cooling tower fans,noise/energy/,30
+oil_gas,Oil and gas,compressor engine drone,noise/oil_gas/,30
+oil_gas,Oil and gas,flare roar,noise/oil_gas/,30
+oil_gas,Oil and gas,pump skid hum,noise/oil_gas/,30
+oil_gas,Oil and gas,wind across the pad,noise/oil_gas/,30
+water,Water and wastewater,pump gallery hum,noise/water/,30
+water,Water and wastewater,aeration blowers,noise/water/,30
+water,Water and wastewater,running water,noise/water/,30
+water,Water and wastewater,rain on the roof,noise/water/,30
+food_bev,Food and beverage,bottle line clatter,noise/food_bev/,30
+food_bev,Food and beverage,refrigeration compressors,noise/food_bev/,30
+food_bev,Food and beverage,conveyor chains,noise/food_bev/,30
+food_bev,Food and beverage,washdown hoses,noise/food_bev/,30
+pharma,Pharma and life sciences,cleanroom HVAC,noise/pharma/,30
+pharma,Pharma and life sciences,tablet press rhythm,noise/pharma/,30
+pharma,Pharma and life sciences,isolator fans,noise/pharma/,30
+pharma,Pharma and life sciences,lab equipment beeps,noise/pharma/,30
+logistics,Logistics and warehousing,reversing beepers,noise/logistics/,30
+logistics,Logistics and warehousing,conveyor rumble,noise/logistics/,30
+logistics,Logistics and warehousing,forklift horns,noise/logistics/,30
+logistics,Logistics and warehousing,dock door motors,noise/logistics/,30
+mining,Mining and minerals,crusher impacts,noise/mining/,30
+mining,Mining and minerals,ventilation fans,noise/mining/,30
+mining,Mining and minerals,haul truck diesel,noise/mining/,30
+mining,Mining and minerals,conveyor idlers,noise/mining/,30
+facilities,Buildings and data centers,data hall fans,noise/facilities/,30
+facilities,Buildings and data centers,chiller compressors,noise/facilities/,30
+facilities,Buildings and data centers,rooftop wind,noise/facilities/,30
+facilities,Buildings and data centers,generator test run,noise/facilities/,30
