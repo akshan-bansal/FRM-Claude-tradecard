@@ -26,7 +26,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, SupportsFloat, cast
 
 from ..analysis.params import PARAMS_MODES, build_strategy, running_params
 from ..analysis.symbol_validation import preflight
@@ -724,7 +724,7 @@ def alert_emitter(alerter: Alerter, book: StrategyBook, *, label: str = "", curr
                                    poll_count=ev.poll_count, wf_record=validated_for(ev.symbol),
                                    live_params=running_params(book.strategy_for(ev.symbol)))
         elif ev.kind == "exit":
-            shares = float(ev.detail.get("shares", 0)) if isinstance(ev.detail, dict) else 0.0
+            shares = float(cast(SupportsFloat, ev.detail.get("shares", 0))) if isinstance(ev.detail, dict) else 0.0
             message = format_exit(strategy_name=book.name_for(ev.symbol), symbol=ev.symbol,
                                   price=ev.price, shares=shares,
                                   detail=ev.detail if isinstance(ev.detail, dict) else None)
@@ -766,7 +766,7 @@ class Session:
                 signal.signal(sig, _on_signal)
 
     def _run_one_shots(self) -> None:
-        for row in self.monitor.close_symbols(self.close_symbols) if self.close_symbols else ():
+        for row in self.monitor.close_symbols(list(self.close_symbols)) if self.close_symbols else ():
             state = "ACCEPTED" if row["accepted"] else f"NOT CLOSED: {row['reason']}"
             self.emit(f"close {row['symbol']}: {row['qty']:g} @ {row.get('price', 0):.4f} {state}")
         for row in self.monitor.trim_to_slots() if self.trim_to_slots else ():

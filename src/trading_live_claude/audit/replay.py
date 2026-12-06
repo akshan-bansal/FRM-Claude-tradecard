@@ -128,7 +128,7 @@ def replay_row(row: Mapping[str, Any]) -> dict[str, Any]:
     routes = thr.get("brokers") or ["replay"]
     held = observed.get("held_quantity")
     router = Router(mode="dry-run",
-                    brokers={r: _NullBroker(str(p["symbol"]), held) for r in routes},  # type: ignore[misc]
+                    brokers={r: _NullBroker(str(p["symbol"]), held) for r in routes},
                     default_broker=thr.get("default_broker") or routes[0],
                     journal=_NullJournal(),  # type: ignore[arg-type]
                     kill_switch=_KS(bool(observed.get("kill_switch_halted"))),  # type: ignore[arg-type]
