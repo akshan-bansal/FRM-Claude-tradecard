@@ -69,22 +69,12 @@ class AutonomousDaemon:
             env.update(extra_env)
         stdout = self.stdout_log.open("ab")
         stderr = self.stderr_log.open("ab")
-        kwargs: dict[str, object] = {
-            "stdout": stdout,
-            "stderr": stderr,
-            "stdin": subprocess.DEVNULL,
-            "env": env,
-            "cwd": str(Path.cwd()),
-            "close_fds": True,
-        }
-        if sys.platform == "win32":
-            DETACHED = 0x00000008
-            CREATE_NEW = 0x00000200
-            kwargs["creationflags"] = DETACHED | CREATE_NEW
-        else:
-            kwargs["start_new_session"] = True
-
-        proc = subprocess.Popen(argv, **kwargs)
+        win = sys.platform == "win32"
+        detached, create_new = 0x00000008, 0x00000200   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        proc = subprocess.Popen(argv, stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL, env=env,
+                                cwd=str(Path.cwd()), close_fds=True,
+                                creationflags=(detached | create_new) if win else 0,
+                                start_new_session=not win)
         self.pidfile.write_text(str(proc.pid), encoding="utf-8")
         # Give the process a moment to crash early so status() reports correctly.
         time.sleep(0.5)

@@ -159,9 +159,10 @@ def retrieve_evidence(view: GraphView, target: Target, *, budget: int = 12, scop
     fused = reciprocal_rank_fusion([graph_hits, text_hits])
     records = {str(r["id"]): r for r in v.recent_events(limit=ALL_EVENTS)}
     candidates = [e for e, _ in fused if e in records]
-    relevance = {("event", e): score for e, score in fused}
+    relevance: dict[Node, float] = {("event", e): score for e, score in fused}
     similarity = neighbor_similarity(v, scope)
-    chosen = mmr_diversify([("event", e) for e in candidates], relevance, similarity, top=budget)
+    pool: list[Node] = [("event", e) for e in candidates]
+    chosen = mmr_diversify(pool, relevance, similarity, top=budget)
     mentions: dict[str, set[str]] = {}
     for e in v.edges(predicate="mentions"):
         mentions.setdefault(e.subject[1], set()).add(e.object[1])
