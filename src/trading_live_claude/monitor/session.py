@@ -766,7 +766,7 @@ class Session:
                 signal.signal(sig, _on_signal)
 
     def _run_one_shots(self) -> None:
-        for row in self.monitor.close_symbols(list(self.close_symbols)) if self.close_symbols else ():
+        for row in self.monitor.close_symbols(self.close_symbols) if self.close_symbols else ():
             state = "ACCEPTED" if row["accepted"] else f"NOT CLOSED: {row['reason']}"
             self.emit(f"close {row['symbol']}: {row['qty']:g} @ {row.get('price', 0):.4f} {state}")
         for row in self.monitor.trim_to_slots() if self.trim_to_slots else ():

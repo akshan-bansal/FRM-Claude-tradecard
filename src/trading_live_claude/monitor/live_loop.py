@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1382,7 +1382,7 @@ class LiveMonitor:
                 log.warning("monitor.ledger_flatten_failed", error=str(e))
         return failed
 
-    def close_symbols(self, symbols: frozenset[str] | set[str] | list[str]) -> list[dict[str, object]]:
+    def close_symbols(self, symbols: Iterable[str]) -> list[dict[str, object]]:
         """Close the named positions in full through the Router. Returns one row per attempt.
 
         For dropping a name from the sleeve without flattening the rest of the book: the sells are
