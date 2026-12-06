@@ -71,12 +71,17 @@ def canonical_bytes(
     account: str,
     intent_id: str,
     nonce: str,
+    limit: float | None = None,
 ) -> bytes:
     """Bytes the card must sign. WYSIWYS: every field a user cares about is in here.
 
     ``broker`` is included so a MITM cannot silently redirect an approved
     intent from (say) IB to Kraken and back — the destination brokerage is
     part of what the user is approving.
+
+    ``limit`` is the worst price the order may fill at, present only for a ``marketable_limit`` entry (user's call,
+    2026-12-06). It is appended as a tenth field, so every market order's bytes, and every deployed card's signature
+    over them, are unchanged. Firmware that reads nine fields refuses a ten-field prompt, the safe failure.
     """
     parts = [
         broker,
@@ -91,6 +96,8 @@ def canonical_bytes(
         intent_id,
         nonce,
     ]
+    if limit is not None:
+        parts.append(f"{float(limit):.4f}")
     return "|".join(parts).encode("utf-8")
 
 
@@ -382,6 +389,7 @@ class InMemoryApprovalStore:
             account=intent.account_number,
             intent_id=intent_id,
             nonce=nonce,
+            limit=getattr(intent, "limit_price", None),
         ).decode("utf-8")
         prompt = Prompt(
             intent_id=intent_id,

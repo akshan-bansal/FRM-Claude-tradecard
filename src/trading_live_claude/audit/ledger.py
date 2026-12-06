@@ -72,6 +72,7 @@ LedgerEvent = Literal[
     # broker
     "BROKER_SUBMITTED", "FILLED", "PARTIAL", "BROKER_REJECTED",
     "BROKER_ERROR",            # dispatch raised something other than a rejection: state unknown
+    "ORDER_UNFILLED",          # a marketable limit (IOC) took nothing: dropped, not retried; a miss, not a rejection
     "CANCEL_REQUESTED", "CANCELLED", "CANCEL_FAILED",
     "EXECUTION_REPORTED",      # pulled back from the broker, not taken from place_order's return
     "RECON_BREAK",             # an execution with no intent, or an intent with no execution

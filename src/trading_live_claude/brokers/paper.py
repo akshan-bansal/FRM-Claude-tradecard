@@ -30,7 +30,7 @@ from typing import Iterator, Literal
 from ..execution.venue_costs import VenueCostModel
 from ..logging_setup import get_logger
 from .base import Broker, OrderRejected, StaleQuote
-from .models import Account, Candle, Execution, Fill, Order, OrderAction, Position, Quote
+from .models import Account, Candle, Execution, Fill, Order, OrderAction, OrderType, Position, Quote
 
 log = get_logger(__name__)
 
@@ -185,6 +185,20 @@ class PaperBroker(Broker):
 
         slippage = ref_price * (self._slippage_bps / 10_000.0)
         fill_price = ref_price + slippage if order.action == OrderAction.BUY else ref_price - slippage
+
+        # A limit fills only if the market is on the right side of it NOW, and never worse than the limit. An IOC
+        # takes nothing otherwise: the quantity comes back 0 and the Router records a miss. This keeps paper from
+        # flattering a capped order by filling it through its own cap (a haircut for queue position belongs to the
+        # passive style, which is not built).
+        if order.orderType == OrderType.LIMIT and order.limitPrice is not None:
+            buying = order.action == OrderAction.BUY
+            if (buying and fill_price > order.limitPrice) or (not buying and fill_price < order.limitPrice):
+                log.info("paper.order.unfilled", order_id=order.id, symbol=order.symbol, limit=order.limitPrice,
+                         would_fill_at=fill_price, action=order.action.value)
+                self._journal_order(order, ref_price=ref_price, accepted=False,
+                                    rejected_reasons=[f"ioc_unfilled: {fill_price:.4f} is through the limit {order.limitPrice}"])
+                order.totalQuantity = 0.0
+                return order
 
         signed_qty = order.totalQuantity if order.action == OrderAction.BUY else -order.totalQuantity
         commission = self.commission_for(shares=order.totalQuantity, price=fill_price)

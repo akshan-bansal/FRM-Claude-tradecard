@@ -186,6 +186,10 @@ class Settings(BaseSettings):
     # GPD tail index per venue (risk/spectral_var.py); a venue left out, or null, uses the Hill estimate.
     # User decision 2026-12-06 from the held-out walk-forward in NEXT_SESSION.md section 12.1: 10 on IB,
     # where Hill under-covered; Hill on Kraken, where the crypto tuning split preferred it.
+    # Order style per venue: "market" (the default) or "marketable_limit" (an entry is an IOC limit at the decision
+    # price moved half of max_round_trip_cost_ratio the wrong way; exits stay market). The user's call, 2026-12-06:
+    # IB marketable_limit, Kraken market, but nothing is on until set here, after a week of paper fill-quality.
+    order_style: dict[str, str] = Field(default_factory=dict)
     spectral_var_tail_k: dict[str, float | None] = Field(default_factory=lambda: {"ib": 10.0, "kraken": None})
     hedge_symbol: str = ""                   # UUP to run the dollar-hedge overlay
     # Set this to the money you plan to trade. Whole-unit rounding, the minimum ticket and fees all scale
@@ -261,6 +265,14 @@ class Settings(BaseSettings):
     ledger_dir: str = ""
     log_dir: Path = Path("logs")
     data_cache_dir: Path = Path("data/cache")
+
+    @field_validator("order_style")
+    @classmethod
+    def _order_style_known(cls, v: dict[str, str]) -> dict[str, str]:
+        for venue, style in v.items():
+            if style not in ("market", "marketable_limit"):
+                raise ValueError(f"order_style[{venue}] must be 'market' or 'marketable_limit', got {style!r}")
+        return v
 
     @field_validator("spectral_var_tail_k")
     @classmethod
@@ -346,6 +358,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "spectral_var_level",
     "spectral_var_horizon",
     "spectral_var_tail_k",
+    "order_style",
     "hedge_symbol",
     "paper_starting_equity",
     "paper_costs",

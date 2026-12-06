@@ -131,6 +131,8 @@ CANONICAL_FIELDS = (
     "broker", "action", "symbol", "shares", "entry",
     "notional_usd", "account", "intent_id", "nonce",
 )
+# SPEC_VERSION 1.1.0: a marketable_limit entry carries a tenth field, the worst price it may fill at.
+CANONICAL_LIMIT_FIELD = "limit"
 
 
 def _fingerprint(canonical: str, chars: int = 8) -> str:
@@ -153,9 +155,16 @@ def parse_canonical(p: dict) -> dict[str, str] | None:
     Mirrors ``parse_canonical`` in ``firmware/tradecard/main/main.c``.
     """
     parts = str(p.get("canonical", "")).split("|")
-    if len(parts) != len(CANONICAL_FIELDS) or not all(parts):
+    names = CANONICAL_FIELDS + ((CANONICAL_LIMIT_FIELD,) if len(parts) == len(CANONICAL_FIELDS) + 1 else ())
+    if len(parts) != len(names) or not all(parts):
         return None
-    signed = dict(zip(CANONICAL_FIELDS, parts, strict=True))
+    signed = dict(zip(names, parts, strict=True))
+    if "limit" in signed:
+        try:
+            if not float(signed["limit"]) > 0:
+                return None
+        except ValueError:
+            return None
     if signed["intent_id"] != p.get("intent_id"):
         return None
     return signed
@@ -171,6 +180,7 @@ def render_prompt(p: dict, signed: dict[str, str]) -> str:
         f"[{signed['broker'].upper()}] {signed['action']:>4} {signed['symbol']:<8} "
         f"{signed['shares']:>4}sh  ${float(signed['notional_usd']):>10,.2f}  "
         f"R=${p['risk_dollars']:>7,.2f}  [{p['strategy']}]  {seconds_left}s"
+        + (f"  LIMIT ${float(signed['limit']):,.4f}" if "limit" in signed else "")
     )
     # Recomputed here over the exact bytes about to be signed, not read from the prompt's own
     # `fingerprint` field: the point is that the desk panel and the card agree independently.

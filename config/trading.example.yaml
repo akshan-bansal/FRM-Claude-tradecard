@@ -152,3 +152,12 @@ last_tune:
 # `trading audit move-ledger <dir>` (copies, verifies, deletes nothing), then set the directory here. A live
 # or autonomous session needs it writable and stops if it is not (a NAS that is not mounted).
 ledger_dir: ""
+
+# Order style per venue: market (default) or marketable_limit. An entry under marketable_limit is an IOC limit at the
+# decision price moved HALF of max_round_trip_cost_ratio the wrong way (so that ratio must be > 0); exits stay market.
+# The user's call, 2026-12-06: IB marketable_limit, Kraken market, but only after a week of paper fill-quality, so it
+# ships off. Paper fills a limit only if the touch is inside it, and a miss is recorded as ORDER_UNFILLED. A card
+# session signs the limit as a tenth canonical field (SPEC_VERSION 1.1.0); firmware reading nine fields refuses it.
+order_style: {}
+# order_style: {ib: marketable_limit}
+

@@ -394,6 +394,7 @@ class SqliteApprovalStore:
             account=intent.account_number,
             intent_id=intent_id,
             nonce=nonce,
+            limit=getattr(intent, "limit_price", None),
         ).decode("utf-8")
         prompt = Prompt(
             intent_id=intent_id,

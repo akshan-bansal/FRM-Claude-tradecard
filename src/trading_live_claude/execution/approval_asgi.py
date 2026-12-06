@@ -57,7 +57,7 @@ from ..brokers.models import OrderAction
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
 from .router import OrderIntent
 
-SPEC_VERSION = "1.0.0"
+SPEC_VERSION = "1.1.0"   # 1.1.0: an optional tenth canonical field, the limit of a marketable_limit entry
 DEFAULT_DESK_PAGE = Path(__file__).resolve().parents[3] / "pwa" / "desk.html"
 
 # Destination tags a prompt can carry. These are broker ``.venue`` values, NOT ``.name`` values

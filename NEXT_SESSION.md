@@ -173,6 +173,36 @@ the current ones), Q22 and Q24 (answered 2026-11-03). **Still open:** Q19, wheth
 
 Still open from phase 8: `INTENT_DISPLAYED` (a small `approval.db` migration), the firmware fingerprint line, and the 8" display question.
 
+### Section 14: `marketable_limit` built, off by default (2026-12-06)
+
+Your decisions: the card signs a **worst acceptable price** (so Q10 and Q12 no longer clash: the limit is signed, and anything inside it
+needs no second tap); the cap is **half of `max_round_trip_cost_ratio`**; an IOC that fills nothing is **dropped and logged
+`ORDER_UNFILLED`**, not retried; build **`marketable_limit` only**, off until set.
+
+- **Setting:** `order_style` in `trading.yaml`, per venue (`{ib: marketable_limit}`); empty means market everywhere. It is in the session
+  plan, so paper and money read it alike (the fingerprint moves). Your Q11 choice (IB `marketable_limit`, Kraken `market`) is in
+  `config/trading.example.yaml` as a comment: **it is not on**, per the data-first rule. Turn it on after a week of paper `fill-quality`.
+  It refuses to start while `max_round_trip_cost_ratio` is 0, since the cap is derived from it.
+- **Router:** an ENTRY gets `limit_price` = the decision price moved the cap the wrong way, rounded the strict way (to the cent, to 4 places
+  under $1), set once and never recomputed, so what the card signed is what is sent. An order that reduces a held position (an exit)
+  stays market. The limit, style and cap are in the gate's `observed`, so `audit replay` sees them. The order goes out as `Limit` + `IOC`
+  (new `TimeInForce.IOC`); IB socket sets `tif=IOC`, Kraken sends `timeinforce=IOC`, IB web already passes `tif`.
+- **Card:** the limit is a **tenth canonical field**, present only on a limit entry, so every market order's bytes are unchanged.
+  `SPEC_VERSION` is 1.1.0. The simulated card parses and shows it. **Firmware reads nine fields and will refuse a ten-field prompt**
+  (the safe failure), so a physical card cannot approve a `marketable_limit` entry until `main.c`'s `parse_canonical` takes the tenth field.
+- **Paper:** a limit fills only if the touch (with slippage) is inside it, never worse than the limit; otherwise the quantity comes back 0 and
+  the Router records `ORDER_UNFILLED` and returns nothing. No queue-position haircut, because there is no passive order yet.
+- **Audit:** new event `ORDER_UNFILLED` (projection outcome `unfilled`); `BROKER_SUBMITTED` carries style, limit and TIF.
+  `trading audit query fill-quality` now splits by `style` and counts `unfilled` beside the cost, so a saving by not trading shows.
+- ⚠️ **Not verified on a real broker, and one gap:** the IB and Kraken adapters have never run an IOC order. IB's `place_order` returns on
+  submission, not on the fill, so for a real broker an IOC that misses is **not seen at placement**: the Router logs the usual
+  `FILLED`/`PARTIAL` acknowledgement and `audit/recon.py` later pulls the real executions. A miss there shows as an intent with no
+  execution (a `RECON_BREAK`), not as `ORDER_UNFILLED`, which today only paper raises. Closing that needs the working-order manager
+  (poll the order's status), which is the next piece.
+
+**Still not built:** `passive_limit` (resting, repricing, three polls then cross), the working-order manager, `venue_algo`, and a
+backtest `CostModel` by style. The `passive_limit` card question is settled by the signed worst price: resting and crossing stay inside it.
+
 ### Triage of section 13: closed by earlier sessions, found on reading the code
 
 - **Item 1, `QUESTRADE_ENV`: obsolete.** Questrade was removed 2026-11-16 (`faabeb4`). A money session now checks the login
@@ -2382,7 +2412,7 @@ cache key, the interval lexicon, the conviction clip, and the intel hooks.
     adds these; Claude is blocked from editing its own permissions.
 21. **Unanswered question.** "Unilateral contract", said during the Kalshi work, was never explained.
 
-## 14. Order types: minimise spread and slippage  🟡 SCOPED, NOT BUILT (2026-11-01)
+## 14. Order types: minimise spread and slippage  🟡 `marketable_limit` BUILT, OFF (2026-12-06); passive, working-order manager and algos not built
 
 **Why.** Every order is a market order, so every entry and exit pays the spread and takes whatever slippage comes.
 That cost is now visible rather than hidden: paper crosses the spread as of `monitor/session.py`, and

@@ -235,6 +235,7 @@ class SessionPlan:
     spectral_var_level: float
     spectral_var_horizon: int
     spectral_var_tail_k: float | None               # resolved for this venue; None = Hill
+    order_style: str                                # "market" or "marketable_limit", for this venue
     intel_overlay: bool
     intel_refresh_seconds: float
     hedge_symbol: str
@@ -401,6 +402,7 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         spectral_var_level=float(pick(o.spectral_var_level, settings.spectral_var_level)),
         spectral_var_horizon=int(pick(o.spectral_var_horizon, settings.spectral_var_horizon)),
         spectral_var_tail_k=resolve_tail_k(o.spectral_var_tail_k, settings.spectral_var_tail_k, venue),
+        order_style=str(settings.order_style.get(venue, "market")),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
         intel_refresh_seconds=float(pick(o.intel_refresh, settings.intel_refresh_seconds)),
         hedge_symbol="UUP" if o.hedge else (settings.hedge_symbol if o.hedge is None else ""),
@@ -982,6 +984,13 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
                                     horizon_days=plan.spectral_var_horizon, tail_k=plan.spectral_var_tail_k)
     if spectral is not None:
         emit(f"spectral VaR gate ON: {spectral.thresholds()}")
+    if plan.order_style != "market":
+        try:
+            router.set_order_styles({router.default_broker: plan.order_style},
+                                    cap_ratio=0.5 * float(plan.limits.get("max_round_trip_cost_ratio", 0.0)))
+        except ValueError as e:
+            raise SessionError(f"order_style {plan.order_style!r} on {plan.venue}: {e}") from e
+        emit(f"order style: {plan.order_style} on {plan.venue} (entries only; cap {router.limit_cap_ratio:.4%} through the decision price).")
     router.price_currency = plan.account_currency
     sizing_policy = _sizing_policy(plan, feed, router, state_dir, session_id, rates, emit)
     monitor_ref: list[LiveMonitor] = []

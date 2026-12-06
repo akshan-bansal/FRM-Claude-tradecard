@@ -85,6 +85,7 @@ jobs:
             tests/test_retrieval.py \
             tests/test_thesis_signal.py \
             tests/test_thesis_promotion.py \
+            tests/test_order_style.py \
             tests/test_daemon.py \
             tests/test_walk_forward_warmup.py \
             tests/test_l2_recorder.py \

@@ -60,6 +60,14 @@ def test_fractional_crypto_quantity_is_displayed_as_signed() -> None:
     assert "0.05sh" in sim.render_prompt(p, signed)
 
 
+def test_a_signed_limit_is_a_tenth_field_and_is_shown(prompt: dict) -> None:
+    capped = {**prompt, "canonical": "ib|Buy|XIC.TO|10|31.0500|310.50|PAPER-001|iid|nonce|31.3600", "intent_id": "iid"}
+    signed = sim.parse_canonical(capped)
+    assert signed is not None and signed["limit"] == "31.3600"
+    assert "LIMIT $31.3600" in sim.render_prompt({**capped, "expires_at": "2099-01-01T00:00:00+00:00",
+                                                  "risk_dollars": 1.0, "strategy": "s"}, signed)
+
+
 def test_canonical_bound_to_another_intent_is_refused(prompt: dict) -> None:
     assert sim.parse_canonical({**prompt, "intent_id": "some-other-intent"}) is None
 
@@ -67,7 +75,8 @@ def test_canonical_bound_to_another_intent_is_refused(prompt: dict) -> None:
 @pytest.mark.parametrize("canonical", [
     "",
     "ib|Buy|XIC.TO|10",
-    "ib|Buy|XIC.TO|10|31.0500|310.50|PAPER-001|iid|nonce|extra",
+    "ib|Buy|XIC.TO|10|31.0500|310.50|PAPER-001|iid|nonce|extra",       # a tenth field must be a price
+    "ib|Buy|XIC.TO|10|31.0500|310.50|PAPER-001|iid|nonce|31.36|extra",
     "ib|Buy||10|31.0500|310.50|PAPER-001|iid|nonce",
 ])
 def test_malformed_canonical_is_refused(prompt: dict, canonical: str) -> None:

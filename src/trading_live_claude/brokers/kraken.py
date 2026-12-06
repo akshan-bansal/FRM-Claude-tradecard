@@ -293,6 +293,8 @@ class KrakenBroker(Broker):
             body["price"] = plain_decimal(order.limitPrice)
         if order.orderType in (OrderType.STOP, OrderType.STOP_LIMIT) and order.stopPrice is not None:
             body["price2"] = plain_decimal(order.stopPrice)
+        if order.timeInForce.value == "IOC":
+            body["timeinforce"] = "IOC"
 
         try:
             result = private_post(

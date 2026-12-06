@@ -64,6 +64,8 @@ def wiring_rows(settings: Any) -> list[Row]:
             "paper only unless money is set"),
         Row("risk", "require_card / require_basket", f"{settings.require_card} / {settings.require_basket}", "every runner but autonomous"),
         Row("risk", "spectral_var_cap", str(settings.spectral_var_cap), "off unless set"),
+        Row("risk", "order_style", str(settings.order_style or {"all": "market"}),
+            "per venue; marketable_limit needs max_round_trip_cost_ratio > 0"),
         Row("risk", "spectral_var_tail_k", str(settings.spectral_var_tail_k), "per venue; null = Hill"),
         Row("risk", "position_cap_mode", settings.position_cap_mode, "every runner"),
         Row("risk", "max_round_trip_cost_ratio", str(settings.max_round_trip_cost_ratio), "0 = off"),

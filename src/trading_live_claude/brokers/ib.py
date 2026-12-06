@@ -651,6 +651,8 @@ class IBBroker(Broker):
                 action="BUY" if order.action == OrderAction.BUY else "SELL",
                 totalQuantity=order.totalQuantity,
             )
+        if order.timeInForce.value == "IOC":
+            ib_order.tif = "IOC"
         if self._account:
             ib_order.account = self._account
         trade = ib.placeOrder(contract, ib_order)

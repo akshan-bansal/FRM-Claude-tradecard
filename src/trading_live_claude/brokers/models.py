@@ -35,6 +35,7 @@ class TimeInForce(StrEnum):
     DAY = "Day"
     GTC = "GoodTillCanceled"
     GTD = "GoodTillDate"
+    IOC = "IOC"      # immediate-or-cancel: fill what the limit allows now, cancel the rest (marketable_limit)
 
 
 class Account(BaseModel):
