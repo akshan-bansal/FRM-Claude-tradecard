@@ -32,6 +32,7 @@ htmlcov/
 data/cache/
 data/*.parquet
 data/*.csv
+data/raw/
 logs/
 reports/*.md
 # state/ is runtime ground truth (journals, tokens, sentinels): ignore everything except the
