@@ -5,6 +5,24 @@ superseded, or closed by an explicit user decision; the full pre-prune text is i
 (last committed version: `4d471f3`) and in the session scratchpad backup
 `NEXT_SESSION.backup-2026-09-16.md`.
 
+## Marks added 2026-12-06 (second pass, on `claude/zealous-dijkstra-s7wa5r` at `0ed2660`)
+
+This file is the unpruned backlog plus the 2026-12-06 session note below. Sections 12 to 17 and the older
+Questrade-era sections were rechecked against this branch's code; only the section headers and a one-line **Status**
+under each were touched, so the body text under them is as written. Marks: **[done]** built on this branch,
+and the body is history; **[changed]** part of the item was settled and the rest stands; **[obsolete]** the thing
+it refers to no longer exists; **[machine]** true of the desk, not of the repo; **[checked]** confirmed still open
+in code on this date. Unmarked text was not rechecked. Nothing that depends on `state/`, `data/`, `config/trading.yaml`
+or a broker or feed could be checked here.
+
+Still open in code, **[checked]**: five ledger events are defined and never emitted (`INTENT_DISPLAYED`, `SIZED`,
+`CARD_REGISTERED`, `CARD_REVOKED`, `FUTURES_ROLLED`); `import jwt` in `brokers/ib_web.py` is lazy and `PyJWT` is not in
+`pyproject.toml`; `venues.py` maps `.L` to `LSE` only (no `LSEETF`); `scripts/feed_diff.py` does not exist; an unlisted
+suffix such as `.DE` falls through to the US venue.
+**Settled since written:** `uv.lock` now lists the `graph` extra (`provides-extras`), so the "`uv.lock` lacks the `graph` extra"
+lines in section 17 are stale; `mypy --strict` has run on the order path and the intel graph, retrieval and sentiment modules;
+`enrich_with_agents` and `debate()` no longer exist (`c848e75`).
+
 ## Session 2026-12-06 — backlog pass in a cloud container  🟢 READ FIRST
 
 Branch `claude/zealous-dijkstra-s7wa5r`, cut from `main` at `faabeb4`, pushed, no PR. Linux, so the POSIX-only tests ran
@@ -440,6 +458,10 @@ signal test). Ruff clean on every file touched. Nothing staged or committed by C
 
 ## Next session — ordered work list (set by the user 2026-09-18)
 
+**Status [changed] 2026-12-06:** written for the Questrade era and mostly overtaken: `ib_insync` is now `ib_async` (item 4's
+rename; dependency caps were declined), the token-store and flatten items predate Questrade's removal. Read the 2026-12-06
+session note first and treat this list as history.
+
 Work these in order. Each links to its detail further down.
 
 1. **Flatten-on-exit gaps.** ✅ **Journal rehydration DONE 2026-09-21:** `PaperBroker.resume()`
@@ -511,6 +533,10 @@ Open decisions carried alongside (not ordered): the `QUESTRADE_ENV` / autonomous
 
 ## Open decisions — 🔴 user call
 
+**Status [changed] 2026-12-06:** item 1 (rotate the IBKR token) is not recorded as done. Items that name `QUESTRADE_ENV`, the
+Questrade commission reserve, or the QT paper book are **[obsolete]**: the broker is deleted. Kill-switch, overlay and
+forced-exit items are answered in the session note; recheck `config/trading.yaml` on the desk for the 8% override **[machine]**.
+
 1. **Rotate the IBKR OAuth token.** Its value was committed (`638f8d3`) and pushed to
    `origin/feat/multi-scoring-attention-map` and `origin/feat/tradecard-approval`. Now redacted
    here, but still in git history.
@@ -537,6 +563,10 @@ Open decisions carried alongside (not ordered): the `QUESTRADE_ENV` / autonomous
    continuous, or require a minimum intensity before alerting.
 
 ## Plan — robust entry/exit signal system for the QT book, by strategy family (drafted 2026-09-18)
+
+**Status [changed] 2026-12-06:** "the QT book" is the equity book, which now runs on IB. Every calibrated parameter this plan
+builds on was fitted on Questrade bars, and `scripts/feed_diff.py` (below) was never built, so settle the feed question
+before Phase 3. **[checked]** `feed_diff.py` is absent. The Questrade side can only come from bars already cached on the desk.
 
 **Scope (user decisions 2026-09-18): the entry/exit V-layer (V1–V4) applies to the QT equity-venue
 book, all 14 names.** That includes DBC (`commodity`) and CGL.TO (`precious_metals`), which trade on
@@ -653,6 +683,10 @@ the resolved policy per symbol.
 - **Still open:** should the Phase 5 concurrent A/B run two QT paper books (doubling alert volume)?
 
 ## Runbook — resume from cold
+
+**Status [changed] 2026-12-06:** the QT launch commands are **[obsolete]** (the Questrade runner is gone); the Kraken command
+and the stop-sentinel notes still apply. Paths use `.venv/Scripts/python.exe` **[machine]**. Current commands are in `CLAUDE.md`,
+`docs/ENGINE_WIRING.md` and `trading doctor`.
 
 ```
 # 1. Tests
@@ -2235,6 +2269,10 @@ Do NOT commit any of this until the user says so — the standing rule in
 
 ## 12. Spectral VaR gate — tail index, then the post-GBM dynamics queue  🔴 NEXT (2026-10-31)
 
+**Status [done, partly] 2026-12-06:** 12.1 is built (`tail_k`, `spectral_var_tail_k` per venue, k = 10 on IB and Hill on Kraken,
+`scripts/spectral_tail_k_wf.py`). **[checked]** `tail_k` is in `risk/spectral_var.py`. Open: the same split on FRED's SPX, DJIA,
+BTC and ETH, and 6 of 37 equities still reject at 99%. 12.2 (post-GBM queue) is untouched.
+
 **Context.** `risk/spectral_var.py` (opt-in via `--spectral-var-cap` on `paper_ib.py` /
 `paper_kraken.py`) caps an entry's tail loss with `BSM_Spectral/bsm_event.py`: walk-forward
 GJR-GARCH plus a semi-parametric GPD law on the standardised residuals. Scope item 1 (multi-day
@@ -2319,6 +2357,12 @@ Not supported by the data: momentum or inertia (price variance ratios sit inside
 bands), and daily jumps beyond FHS except WTI. Microstructure is deferred by user decision.
 
 ## 13. Open items after the intel-hook work  🔴 START HERE (2026-11-01)
+
+**Status [changed] 2026-12-06:** no longer "start here". Items 0 to 8, 10 to 12, 15, 16, 19 and 20 are closed or answered
+(see the session note's triage and "Decided and built later"). Item 17 is only partly closed: `mypy --strict` is clean on the order
+path, with 162 errors in 32 files package-wide. Item 21 ("unilateral contract") is still unanswered. **Item 13 is [obsolete]:** the LLM layer, `intel/agents.py`
+and `debate()` were removed 2026-11-04 (`c848e75`), so there is no agent call to run. Open: item 9 (what the `disaster` exit alert
+should do) and item 14 (accruing data); item 18 is the PR to `main`, which the user opens.
 
 Recorded after `5b80db6` on `feat/backlog-routing-triggers`. In priority order; the spectral tail index
 is in 12.1 and the post-GBM queue in 12.2.
@@ -2434,7 +2478,7 @@ cache key, the interval lexicon, the conviction clip, and the intel hooks.
     adds these; Claude is blocked from editing its own permissions.
 21. **Unanswered question.** "Unilateral contract", said during the Kalshi work, was never explained.
 
-## 14. Order types: minimise spread and slippage  🟡 `marketable_limit` BUILT, OFF (2026-12-06); passive, working-order manager and algos not built
+## 14. Order types: minimise spread and slippage  🟡 `marketable_limit`, working-order manager and `passive_limit` BUILT, OFF (2026-12-06); `venue_algo` and a style-aware backtest `CostModel` not built
 
 **Why.** Every order is a market order, so every entry and exit pays the spread and takes whatever slippage comes.
 That cost is now visible rather than hidden: paper crosses the spread as of `monitor/session.py`, and
@@ -2511,6 +2555,10 @@ the daily budget counting only its own mode; `trading doctor`; and `fill-quality
 **Standing rule from the user, 2026-11-01:** no removals from this build without their express permission.
 
 ## 16. Questions for the user  🔴 ANSWER FIRST (2026-11-01)
+
+**Status [changed] 2026-12-06:** answered in the session note, "Section 16 answered", "Decided and built later" and "Phase 8 decided": 1 to 18
+(Q12: the card signs a worst acceptable price), 20, 22 and 24. **Still open:** Q19 (market-data subscription budget), Q21's path,
+Q23's author name, and Q22's TFSA CSV. Q17's Questrade keys are **[obsolete]**.
 
 Each has a recommendation. Answers go here or in chat.
 
@@ -2623,6 +2671,10 @@ question 4's case happening now, not a hypothetical. Check the key when the othe
 
 ## 17. GraphRAG search and thesis signals  🟢 PHASES 1–4 BUILT (2026-11-04)
 
+**Status [changed] 2026-12-06:** phase 5 (`intel/thesis_promotion.py`) is built, and the direction table is reviewed and pinned at `v1`.
+Phase 3's `debate()` and agent tools are **[obsolete]**: `intel/agents.py` was removed 2026-11-04 (`c848e75`); `retrieval.py` and
+the search stay. Phases 6 to 8 are not built. See 17.5 for what is left.
+
 **Goal.** Build search into our GraphRAG (not CAMEL-OASIS, whose `AgentGraph` has no traversal and whose
 `search_posts` is an unranked SQL `LIKE`), so theses can influence and post entry and exit signals on top of
 the composites and microstructure pipelines.
@@ -2670,6 +2722,10 @@ drops `disaster` and its events. For phase 3:
 * **Evidence is empty today.** The real journal holds 27 edges, all `traded`, so every search on it returns nothing.
 
 ### 17.5 Pick up here: review the direction table, then phase 5  🔴 NEXT
+
+**Status [done, partly] 2026-12-06:** item 1 (direction table) is done at `v1` **[checked]**, and item 3 (phase 5) is built. Item 2's
+WorldMonitor key is confirmed for `worldmonitor.app/mcp`; its "add Anthropic credit" bullet is **[obsolete]**. Open: a first live
+read through the new host, a regular `scripts/thesis_shadow.py` run, and whether to start `record_l2.py`.
 
 **State, 2026-11-04.** Phases 1 to 4 are on `feat/graphrag-search`, at `745c1d6` plus this note, not pushed and not in
 `main`. That branch was cut from `main` at `e9b8aa7`; `feat/runner-parity` holds the older copies of the same work and
