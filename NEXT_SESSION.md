@@ -5,6 +5,93 @@ superseded, or closed by an explicit user decision; the full pre-prune text is i
 (last committed version: `4d471f3`) and in the session scratchpad backup
 `NEXT_SESSION.backup-2026-09-16.md`.
 
+## Session 2026-12-06 — backlog pass in a cloud container  🟢 READ FIRST
+
+Branch `claude/zealous-dijkstra-s7wa5r`, cut from `main` at `faabeb4`, pushed, no PR. Linux, so the POSIX-only tests ran
+for the first time. FRED, the market-data hosts and both brokers were unreachable from the container, so nothing here
+touched a venue or fetched a price. Full suite at the end: 2,737 passed, 1 skipped, 0 failed (92 s on Linux).
+
+### Done
+
+- **Daemon stop on POSIX** (`6c7a566`). `_pid_alive` asked `kill(pid, 0)`, which a zombie answers, so `stop` timed out and
+  `status` said running when the launcher was also the parent. It now reaps its own child and reads `Z` in `/proc` as dead.
+  `test_daemon.py` had never run on the Windows desk; it is in CI now.
+- **`mypy --strict` (section 13, item 17)** (`e3fe27a`, `c86b976`, `94aa8e4`). Clean on the order path: Router, risk, ledger,
+  versioning, replay, the session builder, the daemon, and the intel graph, retrieval and sentiment modules. Typing only:
+  no behaviour changed. **Package-wide, 162 errors in 32 files remain**, none on the order path.
+- **`ib_insync` → `ib_async`** (`25ec350`). Same API under a new import name; quantities and prices are `Decimal` or `None`.
+  It exposed two bugs that were broken under both libraries: `place_algo_order` put dicts in `algoParams` (any VWAP/TWAP with
+  parameters raised at placement) and `MutualFund` was called positionally (TypeError). Neither path has run against TWS or
+  IB Gateway; the tests use ib_async's real objects and serialiser over a fake connection.
+  **On the desk's `.venv`:** after `uv sync`, run it once more with
+  `--reinstall-package aeventkit --reinstall-package anest-asyncio`. Removing the old packages deletes module files the new
+  ones share, and `import ib_async` then fails with "No module named 'eventkit'".
+- **Spectral VaR tail index (section 12.1)** (`ce37807`). `tail_k` on `estimate_tail`, `SpectralVarGate` and
+  `attach_spectral_gate`, in `thresholds()` so it moves `risk_check_version`. Configured by `spectral_var_tail_k` in
+  `trading.yaml` (per venue), with `--spectral-var-tail-k <k|hill>` for one run, and shown in `trading doctor`. Chosen with
+  `scripts/spectral_tail_k_wf.py` on the committed close panels (FRED unreachable): tune on the first half of each name's
+  held-out windows, judge on the second. Held-out 1-day 99% breach: TSX 1.99% Hill → 1.38% at k = 10, Kupiec rejects
+  16/37 → 6/37. Crypto 0.79% Hill → 0.39% at k = 10. k = 10's VaR was never below Hill's at 1 day. Full tables in
+  `BSM_Spectral/RECONSTRUCTION.md`, "The VaR gate's tail index".
+  **Done-when only partly met:** 6 of 37 equities still reject. **Still open:** the same split on FRED's SPX, DJIA, BTC and
+  ETH, which needs a closes parquet built from `BSM_Spectral/data/` on the desk. If Hill under-covers crypto there, as it
+  did in the October run, revisit Kraken's default.
+- **Phase 5: thesis promotion gate (section 17.5, item 3)** (`ea1c11d`). `intel/thesis_promotion.py` and
+  `scripts/thesis_promotion.py` (report to `reports/thesis_promotion_<date>.md`). Decides **eligibility only**; the user's
+  approval promotes, and phase 6 is not built. Off the order path, checked by a test.
+  What counts as evidence:
+  * forward rows only (replay rows are scored with `--replay`, for information, never eligible);
+  * recorded on the ledger before the outcome window opens;
+  * on a `thesis` stream that verifies, or nothing is judged;
+  * a window counts once it has closed, and repeats on one symbol in one window count once;
+  * `watch` is never scored.
+
+  Method: mean signed forward return against the risk lens's date-rotation null, with Benjamini–Hochberg over every pair
+  tested. The report states the count. **It cannot judge anything real until the shadow book has weeks of forward rows**,
+  which needs the WorldMonitor feed and a regular `scripts/thesis_shadow.py` run (section 17.5, item 2).
+
+### Decisions taken by the user 2026-12-06
+
+- Dependency bounds stay uncapped (`ib_async>=3.0` has no ceiling either).
+- `ib_async` replaces `ib_insync` now.
+- Spectral VaR tail index per venue: **k = 10 on IB, Hill on Kraken**.
+- Promotion gate:
+  * multiple testing by **Benjamini–Hochberg FDR at q ≤ 0.20**;
+  * `entry` needs **q ≤ 0.10, 40 distinct dates and a favourable later half**;
+  * a pair is tested from **20 distinct dates**;
+  * the outcome window **opens at the first close after the signal's day**.
+
+  All of these are `PromotionBars` defaults.
+
+### Triage of section 13: closed by earlier sessions, found on reading the code
+
+- **Item 1, `QUESTRADE_ENV`: obsolete.** Questrade was removed 2026-11-16 (`faabeb4`). A money session now checks the login
+  against the account (`check_account_environment`; IB paper logins are DU accounts).
+- **Item 13, the one real agent call: obsolete.** The LLM layer was removed 2026-11-04 (`c848e75`), which also drops the
+  "add Anthropic credit" bullet in 17.5, item 2.
+- **Item 3, sizing causes: fixed.** Signal rows carry a `sizing` record (mitigation, strategy and OSINT scalars, overlay halt
+  and class, interpret bias and theses, allocator bias, persistence halt and reason; `monitor/live_loop.py`).
+- **Item 4, CI: fixed.** The workflow runs the risk and wiring tests and the BSM self-test.
+- **Item 5, IB Web prompts: fixed.** Auto-confirm is off by default and capped at `MAX_ORDER_CONFIRMATIONS` (`brokers/ib_web.py`).
+- **Item 16, `test_crypto_sleeve`: passes.**
+
+### 🔴 Needs the user
+
+- **The WorldMonitor key may already be going to the new host.** Section 13, item 0 and section 17.5, item 2 say the client
+  still points at the old host, pending your OK. On this branch, `intel/worldmonitor.py:35` has defaulted to
+  `https://worldmonitor.app/mcp` since `8796d97` (2026-09-30), and every caller passes only the key. So any runner with
+  `worldmonitor_api_key` set sends it there. Either confirm that stands, or say to point it back. Not changed here.
+- **Still open from section 13:**
+  * item 2, the overlay outage policy and the unreachable halt (`floor` 0.25 against `halt_below` 0.20);
+  * item 6, the overlay refreshing inside the poll;
+  * item 9, the `disaster` thesis and specialist;
+  * item 14, accruing data.
+- **Unchanged:**
+  * the direction table and its version bump (section 17.5, item 1);
+  * the questions in section 16;
+  * the order-type scope in section 14;
+  * the audit decisions in phase 8.
+
 ## Session 2026-09-30 — QuantPort.io basket gate (code-complete, unit-tested; not run live)
 
 Dash renamed QuantPort.io. New **BASKET** tab (first) beside **IB ACCESS**, both ahead of Approvals.
