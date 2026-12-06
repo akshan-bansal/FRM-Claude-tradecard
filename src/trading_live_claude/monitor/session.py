@@ -639,7 +639,9 @@ def venue_weight_bias(venue: str, market: Any, symbols: Sequence[str], overlay_f
     """Each venue's allocator. Same function for paper and money, so a practised bias is the real one."""
     if venue == "kraken":
         from ..portfolio.sleeve_bias import sleeve_allocation
-        bias, allocation, equal_weight = sleeve_allocation(CRYPTO_SLEEVE, method=method, hrp_denoise=hrp_denoise)
+        bias, allocation, equal_weight = (
+            sleeve_allocation(CRYPTO_SLEEVE) if method == "score_vol" and not hrp_denoise
+            else sleeve_allocation(CRYPTO_SLEEVE, method=method, hrp_denoise=hrp_denoise))
         _print_bias(bias, emit)
         if overlay_for is not None and allocation is not None:
             emit("live overlay applied to the allocation through apply_overlay.")
