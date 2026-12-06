@@ -76,7 +76,8 @@ def test_a_money_plan_differs_from_paper_only_where_it_must(venue: str) -> None:
     {"respect_market_hours": False}, {"forced_exits": True}, {"entry_triggers": {"AAA": "both"}},
     {"poll_interval_seconds": 60}, {"intel_overlay": False}, {"intel_refresh_seconds": 120.0},
     {"require_card": True}, {"card_ttl_seconds": 30.0}, {"require_basket": True}, {"spectral_var_cap": 0.005},
-    {"spectral_var_level": 0.95}, {"spectral_var_horizon": 5}, {"hedge_symbol": "UUP"},
+    {"spectral_var_level": 0.95}, {"spectral_var_horizon": 5}, {"spectral_var_tail_k": {"ib": 6.0}},
+    {"hedge_symbol": "UUP"},
     {"profit_lock": True}, {"profit_lock_exempt": ""}, {"candle_exit": True}, {"candle_exit_exempt": "bollinger"},
     {"overbought_exit": True}, {"overbought_exit_exempt": "bollinger"}, {"oversold_entry": True},
     {"oversold_entry_only": "bollinger"}, {"parallel_sizing": False}, {"sizing_v2": False}, {"mute_alerts": "AAA"},
@@ -462,3 +463,35 @@ def test_paper_orders_do_not_spend_the_autonomous_budget(tmp_path: Path) -> None
     snap = DailyBudget(tmp_path, mode="autonomous").snapshot()
     assert snap.trades_today == 2 and snap.notional_today_usd == 200.0     # an unlabelled row still counts
     assert DailyBudget(tmp_path).snapshot().trades_today == 3
+
+
+# ---------------------------------------------------------------- spectral tail index per venue
+
+def test_the_tail_index_defaults_to_10_on_ib_and_hill_on_kraken() -> None:
+    """User decision 2026-12-06, from the held-out walk-forward in NEXT_SESSION.md section 12.1."""
+    assert _plan(_settings(), venue="ib").spectral_var_tail_k == 10.0
+    assert _plan(_settings(), venue="kraken").spectral_var_tail_k is None
+
+
+def test_a_venue_left_out_of_the_tail_index_map_uses_hill() -> None:
+    assert _plan(_settings(spectral_var_tail_k={"kraken": 6.0}), venue="ib").spectral_var_tail_k is None
+
+
+@pytest.mark.parametrize(("flag", "want"), [("4", 4.0), (6.0, 6.0), ("hill", None), ("HILL", None)])
+def test_the_tail_index_flag_overrides_the_venue_for_one_run(flag: Any, want: float | None) -> None:
+    for venue in VENUES:
+        for mode in ("paper", "live"):
+            plan = _plan(_settings(), venue=venue, mode=mode, options=SessionOptions(spectral_var_tail_k=flag))
+            assert plan.spectral_var_tail_k == want
+
+
+@pytest.mark.parametrize("flag", ["0", "-2", "nan", "inf", "ten"])
+def test_a_bad_tail_index_flag_refuses_the_session(flag: str) -> None:
+    with pytest.raises(sess.SessionError, match="tail-k"):
+        _plan(_settings(), options=SessionOptions(spectral_var_tail_k=flag))
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan")])
+def test_a_bad_tail_index_in_the_yaml_is_refused(bad: float) -> None:
+    with pytest.raises(ValueError, match="spectral_var_tail_k"):
+        _settings(spectral_var_tail_k={"ib": bad})

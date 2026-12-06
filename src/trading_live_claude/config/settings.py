@@ -15,6 +15,7 @@ Precedence:
 """
 from __future__ import annotations
 
+import math
 import os
 import threading
 from pathlib import Path
@@ -179,6 +180,10 @@ class Settings(BaseSettings):
     spectral_var_cap: float | None = Field(default=None, gt=0.0, le=1.0)  # None = gate off
     spectral_var_level: float = Field(default=0.99, gt=0.5, lt=1.0)
     spectral_var_horizon: int = Field(default=1, ge=1, le=60)
+    # GPD tail index per venue (risk/spectral_var.py); a venue left out, or null, uses the Hill estimate.
+    # User decision 2026-12-06 from the held-out walk-forward in NEXT_SESSION.md section 12.1: 10 on IB,
+    # where Hill under-covered; Hill on Kraken, where the crypto tuning split preferred it.
+    spectral_var_tail_k: dict[str, float | None] = Field(default_factory=lambda: {"ib": 10.0, "kraken": None})
     hedge_symbol: str = ""                   # UUP to run the dollar-hedge overlay
     # Set this to the money you plan to trade. Whole-unit rounding, the minimum ticket and fees all scale
     # with it, so a rehearsal at another size does not translate.
@@ -249,6 +254,14 @@ class Settings(BaseSettings):
     state_dir: Path = Path("state")
     log_dir: Path = Path("logs")
     data_cache_dir: Path = Path("data/cache")
+
+    @field_validator("spectral_var_tail_k")
+    @classmethod
+    def _tail_k_positive(cls, v: dict[str, float | None]) -> dict[str, float | None]:
+        for venue, k in v.items():
+            if k is not None and not (math.isfinite(k) and k > 0):
+                raise ValueError(f"spectral_var_tail_k[{venue}] must be a positive tail index or null (Hill), got {k}")
+        return v
 
     @field_validator("default_symbols", "autonomous_symbols")
     @classmethod
@@ -324,6 +337,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "spectral_var_cap",
     "spectral_var_level",
     "spectral_var_horizon",
+    "spectral_var_tail_k",
     "hedge_symbol",
     "paper_starting_equity",
     "paper_costs",

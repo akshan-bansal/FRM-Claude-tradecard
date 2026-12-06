@@ -541,7 +541,10 @@ def test_turning_the_spectral_gate_on_moves_the_risk_check_version(tmp_path: Pat
     router = Router.build_default(mode="paper", broker=_StubBroker(), state_dir=tmp_path)
     before = router.risk_check_version()
     router.spectral_gate = SpectralVarGate(lambda _s: _closes(), cap_pct=0.01)
-    assert router.risk_check_version() != before
+    hill = router.risk_check_version()
+    assert hill != before
+    router.spectral_gate = SpectralVarGate(lambda _s: _closes(), cap_pct=0.01, tail_k=10.0)
+    assert router.risk_check_version() not in (before, hill)
 
 
 # --------------------------------------------------------------------------- G9

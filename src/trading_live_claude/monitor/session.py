@@ -20,6 +20,7 @@ import atexit
 import contextlib
 import hashlib
 import json
+import math
 import signal
 import sys
 import time
@@ -151,6 +152,7 @@ class SessionOptions:
     spectral_var_cap: float | None = None
     spectral_var_level: float | None = None
     spectral_var_horizon: int | None = None
+    spectral_var_tail_k: float | str | None = None   # a number, or "hill"; None takes the venue's setting
     paper_equity: float | None = None
     audit_ledger: bool = True
     allow_screened: bool = False
@@ -228,6 +230,7 @@ class SessionPlan:
     spectral_var_cap: float | None
     spectral_var_level: float
     spectral_var_horizon: int
+    spectral_var_tail_k: float | None               # resolved for this venue; None = Hill
     intel_overlay: bool
     intel_refresh_seconds: float
     hedge_symbol: str
@@ -392,6 +395,7 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         spectral_var_cap=pick(o.spectral_var_cap, settings.spectral_var_cap),
         spectral_var_level=float(pick(o.spectral_var_level, settings.spectral_var_level)),
         spectral_var_horizon=int(pick(o.spectral_var_horizon, settings.spectral_var_horizon)),
+        spectral_var_tail_k=resolve_tail_k(o.spectral_var_tail_k, settings.spectral_var_tail_k, venue),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
         intel_refresh_seconds=float(pick(o.intel_refresh, settings.intel_refresh_seconds)),
         hedge_symbol="UUP" if o.hedge else (settings.hedge_symbol if o.hedge is None else ""),
@@ -970,7 +974,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         emit(f"basket gate ON: entries need a card-signed {_BASKET_VENUES[plan.venue]} basket "
              "(python scripts/basket.py status).")
     spectral = attach_spectral_gate(router, feed, cap_pct=plan.spectral_var_cap, level=plan.spectral_var_level,
-                                    horizon_days=plan.spectral_var_horizon)
+                                    horizon_days=plan.spectral_var_horizon, tail_k=plan.spectral_var_tail_k)
     if spectral is not None:
         emit(f"spectral VaR gate ON: {spectral.thresholds()}")
     router.price_currency = plan.account_currency
@@ -1115,6 +1119,9 @@ def add_session_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--spectral-var-level", dest="spectral_var_level", type=float, default=None)
     ap.add_argument("--spectral-var-horizon", dest="spectral_var_horizon", type=int, default=None,
                     help="VaR horizon in trading days.")
+    ap.add_argument("--spectral-var-tail-k", dest="spectral_var_tail_k", default=None,
+                    help="GPD tail index for this run (shape 1/k), e.g. 10, or 'hill' for the Hill estimate. "
+                         "Default: spectral_var_tail_k for the venue in trading.yaml.")
     ap.add_argument("--flatten-on-exit", dest="flatten_on_exit", action=bool_flag, default=None,
                     help="PAPER ONLY. Close every open position through the Router when the session stops. To stop "
                          "cleanly, touch state/STOP_<session_id>; a hard kill skips this.")
@@ -1143,12 +1150,29 @@ def add_session_args(ap: argparse.ArgumentParser) -> None:
                     help="PAPER ONLY, one-shot. Trim every holding by the same factor to make room for free slots.")
 
 
+def resolve_tail_k(flag: float | str | None, by_venue: Mapping[str, float | None], venue: str) -> float | None:
+    """The spectral gate's tail index for ``venue``: the run's flag, else the venue's setting. None = Hill."""
+    if flag is None:
+        k = by_venue.get(venue)
+        return None if k is None else float(k)
+    if isinstance(flag, str) and flag.strip().lower() == "hill":
+        return None
+    try:
+        k = float(flag)
+    except (TypeError, ValueError):
+        raise SessionError(f"--spectral-var-tail-k takes a positive number or 'hill', got {flag!r}") from None
+    if not (math.isfinite(k) and k > 0):
+        raise SessionError(f"--spectral-var-tail-k takes a positive number or 'hill', got {flag!r}")
+    return k
+
+
 def options_from_args(args: argparse.Namespace, *, level: bool | None = None) -> SessionOptions:
     return SessionOptions(interval=args.interval, level=level, intel_overlay=args.intel_overlay,
                           require_card=args.require_card, card_shim_port=args.card_shim_port,
                           card_shim_host=args.card_shim_host, card_attach=args.card_attach, card_ttl=args.card_ttl,
                           require_basket=args.require_basket, spectral_var_cap=args.spectral_var_cap,
                           spectral_var_level=args.spectral_var_level, spectral_var_horizon=args.spectral_var_horizon,
+                          spectral_var_tail_k=args.spectral_var_tail_k,
                           paper_equity=args.paper_equity, audit_ledger=args.audit_ledger,
                           flatten_on_exit=args.flatten_on_exit, warmup_interval=args.warmup_interval,
                           warmup_minutes=args.warmup_minutes, parallel_sizing=args.parallel_sizing,

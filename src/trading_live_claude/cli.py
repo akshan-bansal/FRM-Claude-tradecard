@@ -129,6 +129,8 @@ _O_BASKET = typer.Option(
 _O_SPECTRAL_CAP = typer.Option(None, help="Spectral VaR gate: cap an entry's tail loss at this fraction of equity.")
 _O_SPECTRAL_LEVEL = typer.Option(None, help="Spectral VaR confidence level.")
 _O_SPECTRAL_HORIZON = typer.Option(None, help="Spectral VaR horizon in days.")
+_O_SPECTRAL_TAIL_K = typer.Option(None, help="Spectral VaR GPD tail index (shape 1/k), or 'hill'. "
+                                                 "Default: spectral_var_tail_k for the venue.")
 _O_FUTURES = typer.Option("", help="IB only: futures roots to resolve as FUT front-month, e.g. 'ES,NQ,GC'.")
 _O_TRANSPORT = typer.Option(
     "auto", help="IB only: auto (each region on the transport ib_access in trading.yaml names), "
@@ -382,6 +384,7 @@ def signal(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    spectral_var_tail_k: str = _O_SPECTRAL_TAIL_K,
     card_shim_host: str = _O_CARD_HOST,
     card_attach: bool = _O_CARD_ATTACH,
     warmup_interval: int = _O_WARMUP_INTERVAL,
@@ -465,6 +468,7 @@ def paper(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    spectral_var_tail_k: str = _O_SPECTRAL_TAIL_K,
     futures: str = _O_FUTURES,
     transport: str = _O_TRANSPORT,
     card_shim_host: str = _O_CARD_HOST,
@@ -520,6 +524,7 @@ def live(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    spectral_var_tail_k: str = _O_SPECTRAL_TAIL_K,
     futures: str = _O_FUTURES,
     transport: str = _O_TRANSPORT,
     card_shim_host: str = _O_CARD_HOST,
