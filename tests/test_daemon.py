@@ -45,3 +45,17 @@ def test_start_and_stop_short_lived(tmp_path: Path) -> None:
     assert d.status().running
     assert d.stop(timeout_seconds=5)
     assert not d.status().running
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX-only zombie semantics test")
+def test_a_daemon_that_exits_on_its_own_reads_as_stale_not_running(tmp_path: Path) -> None:
+    """Its launcher is still alive and has not reaped it: a zombie must not read as running."""
+    import time
+
+    d = AutonomousDaemon(tmp_path / "state", tmp_path / "logs")
+    d.start([sys.executable, "-c", "import time;time.sleep(1.0)"])
+    deadline = time.time() + 10
+    while d.status().running and time.time() < deadline:
+        time.sleep(0.1)
+    st = d.status()
+    assert not st.running and st.stale

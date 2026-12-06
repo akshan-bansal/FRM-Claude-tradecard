@@ -14,7 +14,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-
 PIDFILE_NAME = "autonomous.pid"
 STDOUT_LOG = "autonomous.out.log"
 STDERR_LOG = "autonomous.err.log"
@@ -135,8 +134,31 @@ def _pid_alive(pid: int) -> bool:
             return str(pid) in out.stdout
         except (subprocess.SubprocessError, OSError):
             return False
+    # A process that has exited but not been reaped (a zombie) still answers kill(pid, 0). When
+    # this process launched it, as `start` then `stop` in one process does, reap it here, or
+    # `stop` waits out its timeout on a dead daemon and `status` reports it running.
+    if _reaped(pid) or _zombie(pid):
+        return False
     try:
         os.kill(pid, 0)
         return True
     except (OSError, ProcessLookupError):
         return False
+
+
+def _reaped(pid: int) -> bool:
+    """True when ``pid`` is our own child and has exited (it is reaped now). POSIX only."""
+    try:
+        done, _ = os.waitpid(pid, os.WNOHANG)
+    except (ChildProcessError, OSError):   # not our child, or already reaped
+        return False
+    return done == pid
+
+
+def _zombie(pid: int) -> bool:
+    """True when /proc shows ``pid`` exited and awaiting its parent (Linux; False elsewhere)."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="ascii", errors="replace")
+    except OSError:
+        return False
+    return stat.rpartition(")")[2].split()[:1] == ["Z"]
