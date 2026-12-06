@@ -47,6 +47,7 @@ import pandas as pd
 
 from trading_live_claude.analysis.labeling import forward_return
 from trading_live_claude.intel.graph_store import stamp_to_us
+from trading_live_claude.intel.thesis_signal import DIRECTION_TABLE_VERSION
 
 PROMOTABLE: tuple[str, ...] = ("confirm", "veto", "exit", "entry")
 # +1: the action is right when the price rises over the window; -1: when it falls.
@@ -129,6 +130,7 @@ class _Counts:
     rows: int = 0
     replay_excluded: int = 0
     forward_excluded: int = 0
+    other_table: int = 0
     watch: int = 0
     late: int = 0
     no_prices: int = 0
@@ -161,8 +163,13 @@ def _forward(series: pd.Series, horizon: int, now: date) -> pd.Series:
 
 
 def observations(rows: Iterable[Mapping[str, Any]], closes: Mapping[str, pd.Series], *, now: datetime,
-                 source: Literal["forward", "replay"] = "forward") -> tuple[list[Observation], _Counts]:
-    """Score ledger payloads (``ThesisBook.signals(include_replay=True)``) against daily closes known by ``now``."""
+                 source: Literal["forward", "replay"] = "forward",
+                 table: str = DIRECTION_TABLE_VERSION) -> tuple[list[Observation], _Counts]:
+    """Score ledger payloads (``ThesisBook.signals(include_replay=True)``) against daily closes known by ``now``.
+
+    Only rows stamped with the direction table ``table`` are scored. A table change can flip what a thesis said about
+    a theme, so rows from two tables would pool opposite calls under one (thesis, action) pair.
+    """
     counts = _Counts()
     today = now.astimezone(UTC).date()
     daily = {sym: _daily(s) for sym, s in closes.items()}
@@ -177,6 +184,9 @@ def observations(rows: Iterable[Mapping[str, Any]], closes: Mapping[str, pd.Seri
                 counts.replay_excluded += 1
             else:
                 counts.forward_excluded += 1
+            continue
+        if str(row.get("direction_table") or "") != table:
+            counts.other_table += 1
             continue
         action = str(row.get("action") or "")
         if action not in FAVOURABLE:
@@ -319,13 +329,13 @@ def judge(obs: Sequence[Observation], closes: Mapping[str, pd.Series], *, now: d
 
 def evaluate(rows: Iterable[Mapping[str, Any]], closes: Mapping[str, pd.Series], *, now: datetime,
              chain: tuple[bool, str], bars: PromotionBars = DEFAULT_BARS,
-             source: Literal["forward", "replay"] = "forward") -> GateReport:
+             source: Literal["forward", "replay"] = "forward", table: str = DIRECTION_TABLE_VERSION) -> GateReport:
     """The gate. ``rows`` are ``ThesisBook.signals(before=now, include_replay=True)``; ``chain`` is its ``verify()``."""
     ok, detail = chain
     if not ok:
         return GateReport(as_of=now.isoformat(), source=source, chain_ok=False, chain_detail=detail, bars=bars,
                           counts={"rows": 0})
-    obs, counts = observations(rows, closes, now=now, source=source)
+    obs, counts = observations(rows, closes, now=now, source=source, table=table)
     results = judge(obs, closes, now=now, bars=bars, source=source)
     tally = {k: v for k, v in vars(counts).items() if k != "extra"}
     return GateReport(as_of=now.isoformat(), source=source, chain_ok=True, chain_detail=detail, bars=bars,

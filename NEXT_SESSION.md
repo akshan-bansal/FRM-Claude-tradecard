@@ -78,6 +78,35 @@ touched a venue or fetched a price. Full suite at the end: 2,737 passed, 1 skipp
   no purchases". Nothing was removed and nothing built. The alert itself is not built, and what it should do (log, notify,
   or flag open positions for review) is unspecified.
 
+### Direction table reviewed: v1 (section 17.5, item 1)
+
+Row by row, 2026-12-06. `DIRECTION_TABLE_VERSION` is `v1`; `THEME_DIRECTIONS` is pinned by a test. Changes from the draft in bold:
+
+| Thesis | Theme | v1 |
+|---|---|---|
+| Complacency divergence | `volatility_convexity` | constructive |
+| Complacency divergence | `safe_haven` | **adverse** |
+| Energy event concentration | `energy` | **constructive** |
+| Energy event concentration | `materials` | **adverse** |
+| Conflict escalation watch | `defense_geopolitical` | **constructive** |
+| Conflict escalation watch | `safe_haven` | unsigned |
+| Sentiment stretch — greed | `volatility_convexity` | **adverse** |
+| Commodity carry-inversion proxy | `energy` | constructive |
+| Commodity carry-inversion proxy | `materials` | **unsigned** |
+| Dollar strength divergence | `dollar` | constructive |
+| Dollar strength divergence | `materials`, `emerging_markets` | **constructive** |
+| Dollar weakness divergence | `dollar` | **constructive** |
+| Dollar weakness divergence | `materials` | adverse |
+
+Two calls run against the thesis's own wording and were confirmed: dollar strength on materials and EM is constructive
+though the thesis says "prefer trimming into commodity / EM strength", and conflict escalation on defense is constructive
+though the thesis says "not as a directional bet". The gate judges both on forward returns; keep them in mind when reading it.
+
+**The gate now scores only rows stamped with the current table** (`other_table` in its row counts). A table change can flip a
+theme's direction, and pooled rows would put opposite calls under one (thesis, action) pair. A later edit means a new version,
+and the old rows stay on the ledger unscored unless the gate is run with `table=` set to that version. No shadow rows
+existed in this container, so nothing recorded under `draft-2026-11-04` was affected here; check the desk's `state/ledger/`.
+
 ### Triage of section 13: closed by earlier sessions, found on reading the code
 
 - **Item 1, `QUESTRADE_ENV`: obsolete.** Questrade was removed 2026-11-16 (`faabeb4`). A money session now checks the login
@@ -98,7 +127,6 @@ touched a venue or fetched a price. Full suite at the end: 2,737 passed, 1 skipp
   * With the key confirmed, a run against the new host is the first check that `snapshot()` parses it. Nothing here could
     reach it.
 - **Unchanged:**
-  * the direction table and its version bump (section 17.5, item 1);
   * the questions in section 16;
   * the order-type scope in section 14;
   * the audit decisions in phase 8.
@@ -2530,7 +2558,7 @@ drops `disaster` and its events. For phase 3:
 can be ignored. Full suite on that code: 2,657 passed, 2 skipped, 0 failed. It takes 7 to 11 minutes, so run it in the
 background: `.venv/Scripts/python.exe -m pytest -o addopts="" -q`.
 
-**1. The user reviews this table, then bump `DIRECTION_TABLE_VERSION` off `draft-`.** It decides what phase 5 scores, so
+**1. ✅ DONE 2026-12-06: the user reviewed this table; it is now `v1` (see the end of this item). Original text:** the user reviews this table, then bump `DIRECTION_TABLE_VERSION` off `draft-`. It decides what phase 5 scores, so
 settle it before signals accrue: a change later splits the record. Constructive logs `confirm` and `entry`, adverse logs
 `veto` and `exit`, unsigned logs only `watch`.
 
@@ -2568,7 +2596,7 @@ settle it before signals accrue: a change later splits the record. Constructive 
 **Open decisions.** The `disaster` specialist and thesis stay unless the user says otherwise (section 13, item 9).
 `enrich_with_agents` still cannot see debate errors. `uv.lock` lacks the `graph` extra, and mypy is not in `.venv`.
 
-### 17.4 Phase 4 as built  🟡 TABLE AWAITS REVIEW
+### 17.4 Phase 4 as built  🟢 TABLE REVIEWED 2026-12-06 (v1)
 
 Signals are rows in the ledger's `thesis` stream, so they cannot be edited or added after an outcome without
 breaking the chain. A pass for a past moment is marked `replay` and stays out of `ThesisBook.signals()` by default;

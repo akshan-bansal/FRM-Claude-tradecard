@@ -79,13 +79,13 @@ def test_a_constructive_entry_yields_confirm_and_entry() -> None:
 
 
 def test_an_adverse_entry_yields_veto_and_exit() -> None:
-    got = thesis_to_signals(_thesis("Dollar strength divergence — risk-on into a strong USD", "materials"), as_of=T0, universe={"XLB"})
+    got = thesis_to_signals(_thesis("Dollar weakness divergence — demand rather than currency", "materials"), as_of=T0, universe={"XLB"})
     assert {s.action for s in got} == {"veto", "exit"} and {s.direction for s in got} == {"adverse"}
 
 
 def test_a_thesis_that_says_it_is_not_directional_only_watches() -> None:
-    got = thesis_to_signals(_thesis("Conflict escalation watch", "defense_geopolitical"), as_of=T0, universe={"LMT"})
-    assert [(s.symbol, s.action, s.direction) for s in got] == [("LMT", "watch", "unsigned")]
+    got = thesis_to_signals(_thesis("Conflict escalation watch", "safe_haven"), as_of=T0, universe={"GLD"})
+    assert [(s.symbol, s.action, s.direction) for s in got] == [("GLD", "watch", "unsigned")]
 
 
 def test_a_theme_the_table_does_not_list_is_unsigned_not_guessed() -> None:

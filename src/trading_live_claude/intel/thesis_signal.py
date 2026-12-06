@@ -7,9 +7,9 @@ is why the ledger holds it: a signal cannot be quietly added or edited after the
 for a past moment is marked ``replay`` and must never count as forward evidence.
 
 Rule theses (:func:`~trading_live_claude.intel.interpret.interpret`) name themes and never say which way.
-  :data:`THEME_DIRECTIONS` states it, one entry per thesis and theme, drafted from each thesis's own wording for the
-  user to review. Where a thesis says it is not a directional call, the entry is ``unsigned`` and logs as ``watch``,
-  which can never be promoted. Every row carries :data:`DIRECTION_TABLE_VERSION`, so a later change stays visible.
+  :data:`THEME_DIRECTIONS` states it, one entry per thesis and theme, reviewed by the user (v1, 2026-12-06). Where the
+  user leaves a theme without a direction, the entry is ``unsigned`` and logs as ``watch``, which can never be
+  promoted. Every row carries :data:`DIRECTION_TABLE_VERSION`, so a later change stays visible.
 
 An adverse read yields ``veto`` and ``exit``; a constructive one yields ``confirm`` and ``entry``. Phase 5 judges each
 action separately, with ``entry`` held to the strictest bar. Anything about disasters yields nothing, by the user's
@@ -49,29 +49,32 @@ _BAND_WEIGHT = {"high": 1.0, "moderate": 0.6, "tentative": 0.3}
 _ACTIONS: Mapping[str, tuple[Action, ...]] = {"adverse": ("veto", "exit"), "constructive": ("confirm", "entry"),
                                               "unsigned": ("watch",), "neutral": ("watch",)}
 
-DIRECTION_TABLE_VERSION = "draft-2026-11-04"
-# (thesis, theme) -> what the thesis's own wording implies for that theme's names. Draft: awaiting the user's review.
+DIRECTION_TABLE_VERSION = "v1"
+# (thesis, theme) -> what the thesis's signal says about that theme's names. Reviewed by the user 2026-12-06 (v1); the
+# draft of 2026-11-04 was drafted from each thesis's own wording. Where the two differ the comment says so. A change
+# means a new version, so rows recorded under the old table stay separate.
 THEME_DIRECTIONS: Mapping[tuple[str, str], Sign] = {
-    # "Favour cheap convexity": protection is cheap while the driver of risk is rising.
     ("Complacency divergence", "volatility_convexity"): "constructive",
-    ("Complacency divergence", "safe_haven"): "constructive",
-    # "in both directions": supply disruption helps producers, demand destruction hurts consumers.
-    ("Energy event concentration", "energy"): "unsigned",
-    ("Energy event concentration", "materials"): "unsigned",
-    # "as a hedge on escalation, not as a directional bet".
-    ("Conflict escalation watch", "defense_geopolitical"): "unsigned",
+    # Draft was constructive. The user's call: adverse.
+    ("Complacency divergence", "safe_haven"): "adverse",
+    # Draft was unsigned ("in both directions").
+    ("Energy event concentration", "energy"): "constructive",
+    ("Energy event concentration", "materials"): "adverse",
+    # Draft was unsigned for both ("as a hedge on escalation, not as a directional bet").
+    ("Conflict escalation watch", "defense_geopolitical"): "constructive",
     ("Conflict escalation watch", "safe_haven"): "unsigned",
-    # Stretched greed "thins the buffer against bad news": own the protection.
-    ("Sentiment stretch — greed", "volatility_convexity"): "constructive",
-    # "producers positioned for physical scarcity", though it also says not to size on this alone.
+    # Draft was constructive. The user's call: adverse.
+    ("Sentiment stretch — greed", "volatility_convexity"): "adverse",
+    # Draft had materials constructive too, though the thesis says not to size on this alone.
     ("Commodity carry-inversion proxy", "energy"): "constructive",
-    ("Commodity carry-inversion proxy", "materials"): "constructive",
-    # "Historically the risk asset gives first": "Prefer trimming into commodity / EM strength".
+    ("Commodity carry-inversion proxy", "materials"): "unsigned",
+    # Draft had materials and emerging_markets adverse, from "Prefer trimming into commodity / EM strength". The user
+    # chose constructive, against that wording, so the gate will judge it on forward returns.
     ("Dollar strength divergence — risk-on into a strong USD", "dollar"): "constructive",
-    ("Dollar strength divergence — risk-on into a strong USD", "materials"): "adverse",
-    ("Dollar strength divergence — risk-on into a strong USD", "emerging_markets"): "adverse",
-    # "the driver is demand destruction": it reads the dollar's fall as a fact, not a call on it.
-    ("Dollar weakness divergence — demand rather than currency", "dollar"): "unsigned",
+    ("Dollar strength divergence — risk-on into a strong USD", "materials"): "constructive",
+    ("Dollar strength divergence — risk-on into a strong USD", "emerging_markets"): "constructive",
+    # Draft had the dollar unsigned: the thesis reads its fall as a fact, not a call on it.
+    ("Dollar weakness divergence — demand rather than currency", "dollar"): "constructive",
     ("Dollar weakness divergence — demand rather than currency", "materials"): "adverse",
 }
 

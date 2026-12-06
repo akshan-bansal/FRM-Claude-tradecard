@@ -20,7 +20,12 @@ from trading_live_claude.intel.thesis_promotion import (
     evaluate_book,
     observations,
 )
-from trading_live_claude.intel.thesis_signal import ThesisBook, ThesisSignal
+from trading_live_claude.intel.thesis_signal import (
+    DIRECTION_TABLE_VERSION,
+    THEME_DIRECTIONS,
+    ThesisBook,
+    ThesisSignal,
+)
 
 H = 5
 FAST = PromotionBars(n_perm=400)
@@ -46,7 +51,7 @@ def _row(symbol: str, signal_day: date, action: str = "confirm", thesis: str = "
     rec = at if recorded is None else datetime.combine(recorded, datetime.min.time(), tzinfo=UTC)
     return {"signal_id": f"{thesis}|{symbol}|{action}|{at.isoformat()}", "thesis": thesis, "symbol": symbol,
             "action": action, "as_of": at.isoformat(), "horizon_days": horizon, "replay": replay,
-            "recorded_at": rec.isoformat()}
+            "recorded_at": rec.isoformat(), "direction_table": DIRECTION_TABLE_VERSION}
 
 
 def _signal_day_before(start: date, closes: pd.Series) -> date:
@@ -212,6 +217,38 @@ def test_repeats_of_one_thesis_in_one_window_count_once() -> None:
     assert _by_pair(rep)[("T", "confirm")].n_obs == len(rows)
 
 
+def test_rows_from_another_direction_table_are_never_pooled() -> None:
+    """A table change can flip what a thesis said about a theme, so its rows may not mix with the new table's."""
+    closes = _closes()
+    rows = _oracle(closes, 30)
+    old = [dict(r, direction_table="draft-2026-11-04") for r in _oracle(closes, 30, thesis="Old")]
+    unstamped = [{k: v for k, v in r.items() if k != "direction_table"} for r in _oracle(closes, 30, thesis="None")]
+    rep = evaluate(rows + old + unstamped, closes, now=NOW, chain=OK, bars=FAST)
+    assert rep.counts["other_table"] == len(old) + len(unstamped)
+    assert {r.thesis for r in rep.results} == {"T"}
+    kept = evaluate(old, closes, now=NOW, chain=OK, bars=FAST, table="draft-2026-11-04")
+    assert {r.thesis for r in kept.results} == {"Old"}
+
+
+def test_the_reviewed_direction_table_is_pinned() -> None:
+    """The user's v1 review, 2026-12-06. A change is a new version, not an edit: rows are scored by it."""
+    assert DIRECTION_TABLE_VERSION == "v1"
+    usd, weak = "Dollar strength divergence — risk-on into a strong USD", "Dollar weakness divergence — demand rather than currency"
+    assert dict(THEME_DIRECTIONS) == {
+        ("Complacency divergence", "volatility_convexity"): "constructive",
+        ("Complacency divergence", "safe_haven"): "adverse",
+        ("Energy event concentration", "energy"): "constructive",
+        ("Energy event concentration", "materials"): "adverse",
+        ("Conflict escalation watch", "defense_geopolitical"): "constructive",
+        ("Conflict escalation watch", "safe_haven"): "unsigned",
+        ("Sentiment stretch — greed", "volatility_convexity"): "adverse",
+        ("Commodity carry-inversion proxy", "energy"): "constructive",
+        ("Commodity carry-inversion proxy", "materials"): "unsigned",
+        (usd, "dollar"): "constructive", (usd, "materials"): "constructive", (usd, "emerging_markets"): "constructive",
+        (weak, "dollar"): "constructive", (weak, "materials"): "adverse",
+    }
+
+
 def test_a_symbol_with_no_prices_is_counted_not_scored() -> None:
     closes = _closes()
     rows = [_row("ZZZ", date(2026, 3, 2))]
@@ -263,7 +300,8 @@ def test_the_default_bars_are_the_users_decisions() -> None:
 def _signal(symbol: str, at: datetime) -> ThesisSignal:
     return ThesisSignal(signal_id=f"x{symbol}{at.isoformat()}", thesis="T", origin="rule", symbol=symbol,
                         action="confirm", direction="constructive", strength=0.5, as_of=at.isoformat(),
-                        expires_at=(at + timedelta(days=H)).isoformat(), horizon_days=H, symbol_source="theme")
+                        expires_at=(at + timedelta(days=H)).isoformat(), horizon_days=H, symbol_source="theme",
+                        direction_table=DIRECTION_TABLE_VERSION)
 
 
 def test_a_backfill_written_today_for_past_moments_counts_as_late(tmp_path: Path) -> None:
