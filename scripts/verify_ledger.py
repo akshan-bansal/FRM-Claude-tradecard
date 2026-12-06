@@ -27,6 +27,7 @@ if sys.platform == "win32":
         pass
 
 from trading_live_claude.audit import read_stream, verify_chain
+from trading_live_claude.audit.paths import ledger_dir_for
 from trading_live_claude.config import get_settings
 
 
@@ -49,7 +50,7 @@ def main() -> int:
     ap.add_argument("--intent", default="", help="Print the full history of one intent id.")
     args = ap.parse_args()
 
-    ledger_dir = args.ledger_dir or (Path(get_settings().state_dir) / "ledger")
+    ledger_dir = args.ledger_dir or ledger_dir_for(get_settings().state_dir)
     if not ledger_dir.exists():
         print(f"[verify] no ledger at {ledger_dir} — nothing has been recorded yet.")
         return 0

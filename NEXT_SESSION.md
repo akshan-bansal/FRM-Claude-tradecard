@@ -145,6 +145,34 @@ trades fractional units, per the port), Q16 (`test_crypto_sleeve` passes), Q17 (
 the current ones), Q22 and Q24 (answered 2026-11-03). **Still open:** Q19, whether a market-data subscription is in the budget
 (exchange hopping level 2 needs one).
 
+### Phase 8 decided and built (2026-12-06)
+
+- **Decision 1, the anchoring key: a GPG-signed git tag, key only on your desk.** The anchor (`audit/anchor.py`, already built) is
+  a signed tag of each closed day's Merkle root, pushed to the remote. You run `trading audit anchor --signing-key <id>` yourself, so
+  the trading process never holds the key, and GitHub's push time is the copy and the timestamp. The TradeCard does not sign roots.
+  Your Q20 answer was "the key that signs my git commits": there is none in this container, so **the first anchor waits on you**.
+- **Decision 2a, retention: keep forever, nothing is ever deleted** by a command. The archive (`trading audit archive <dest>`)
+  is a copy, not a purge. CRA's six years is a floor, not a limit.
+- **Decision 2b, read-only: closed day files are sealed.** `trading audit anchor` and the new `trading audit seal` clear the write bit
+  on every ledger file dated before today. It stops an accident, not an attacker (the owner can clear it), and it never unseals. A
+  later write into a sealed day, such as a clock set back, raises, and a strict live ledger turns that into a stopped order. Root
+  ignores the bit, so a root-run test of it is skipped.
+- **Decision 2c, the ledger leaves `state/`: onto the NAS beside the retention archive.** New setting `ledger_dir` (empty = `state/ledger`;
+  one resolver, `audit/paths.py:ledger_dir_for`, used by every runner, the kill switch, anchors, retention, the dashboards and the
+  scripts). `trading audit move-ledger <dir>` copies the files, re-verifies each stream at the destination and **deletes nothing**;
+  it refuses a destination that already holds ledger files. **Nothing moved**: you have no path yet, so the default is unchanged.
+  When the NAS is mounted: run `move-ledger`, set `ledger_dir` in `config/trading.yaml`, then delete the old files yourself.
+  ⚠️ **A live or autonomous session writes its ledger strictly, so an unmounted or slow NAS stops the order rather than trading
+  unrecorded.** That is the safe failure, but it makes the NAS a dependency of every money session. Paper sessions are not strict.
+- **Decision 3, trusted time: the monotonic clock beside `ts`, and nothing external.** Each row carries
+  `clock: {mono_ns, run, at_supplied}`; `ledger.clock_jumps` compares the wall-clock and monotonic deltas between rows of one writer run
+  and `trading audit verify` prints a warning (not a failure) for a mismatch over 5 s. It catches a clock step or a rewritten `ts`
+  inside a run, **not a careful forgery, and not a clock set back between runs**. No RFC 3161 token and no external timestamp beyond
+  the pushed tag's push time. So the anchor still means "we say this existed by then", plus GitHub's own push time on the tag:
+  **do not describe the ledger as immutable or its times as evidenced.** Older rows have no `clock` and are skipped.
+
+Still open from phase 8: `INTENT_DISPLAYED` (a small `approval.db` migration), the firmware fingerprint line, and the 8" display question.
+
 ### Triage of section 13: closed by earlier sessions, found on reading the code
 
 - **Item 1, `QUESTRADE_ENV`: obsolete.** Questrade was removed 2026-11-16 (`faabeb4`). A money session now checks the login
@@ -167,7 +195,7 @@ the current ones), Q22 and Q24 (answered 2026-11-03). **Still open:** Q19, wheth
 - **Unchanged:**
   * the questions in section 16;
   * the order-type scope in section 14;
-  * the audit decisions in phase 8.
+  * the phase 8 leftovers named above.
 
 ## Session 2026-09-30 — QuantPort.io basket gate (code-complete, unit-tested; not run live)
 
@@ -3252,7 +3280,7 @@ Original spec kept below for the parts not yet done.
 * **Watch:** the projection must never be on the trading path — build it in a separate process, not
   inside the poll loop.
 
-### Phase 8 — daily anchor + retention + trusted time (BLOCKED on three decisions)
+### Phase 8 — daily anchor + retention + trusted time  🟢 DECIDED AND BUILT 2026-12-06 (see "Phase 8 decisions" in the 2026-12-06 block)
 
 Mechanics are easy; both open questions are about trust, so they are yours.
 

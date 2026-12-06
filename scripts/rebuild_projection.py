@@ -26,6 +26,7 @@ if sys.platform == "win32":
     except Exception:                                                  # pragma: no cover
         pass
 
+from trading_live_claude.audit.paths import ledger_dir_for
 from trading_live_claude.audit.projection import (
     approval_latency_seconds,
     dangling_submissions,
@@ -47,7 +48,7 @@ def main() -> int:
     args = ap.parse_args()
 
     state = Path(get_settings().state_dir)
-    ledger_dir = args.ledger_dir or (state / "ledger")
+    ledger_dir = args.ledger_dir or ledger_dir_for(state)
     db_path = args.db or (state / "audit_projection.db")
 
     if not ledger_dir.exists():

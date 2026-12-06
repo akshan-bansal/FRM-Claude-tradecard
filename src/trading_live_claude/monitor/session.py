@@ -33,6 +33,7 @@ from ..analysis.params import PARAMS_MODES, build_strategy, running_params
 from ..analysis.symbol_validation import preflight
 from ..analysis.universe import CRYPTO_SLEEVE, validated_for
 from ..audit.ledger import Ledger
+from ..audit.paths import ledger_dir_for
 from ..audit.versioning import session_provenance
 from ..brokers.base import Broker, BrokerError
 from ..brokers.fresh import guard_feed
@@ -799,7 +800,7 @@ class Session:
 def _open_ledger(settings: Any, plan: SessionPlan, session_id: str | None) -> Ledger | None:
     if not plan.audit_ledger:
         return None
-    led = Ledger(Path(settings.state_dir) / "ledger", stream=plan.stream, mode=plan.mode, session_id=session_id,
+    led = Ledger(ledger_dir_for(settings.state_dir), stream=plan.stream, mode=plan.mode, session_id=session_id,
                  strict=plan.strict_ledger)
     led.append("SESSION_STARTED", session_provenance(argv=sys.argv))
     led.append("SESSION_PLAN", {"fingerprint": plan.fingerprint(), "plan": plan.to_dict()})

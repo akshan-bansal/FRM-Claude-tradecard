@@ -255,6 +255,10 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
     state_dir: Path = Path("state")
+    # Where the audit ledger is written. Empty means state_dir/ledger. The user chose to move it out of state/
+    # (2026-12-06), onto the same external drive or NAS as the retention archive; set it once that path exists.
+    # A strict (live) session cannot write if the drive is not mounted, and stops rather than trade unrecorded.
+    ledger_dir: str = ""
     log_dir: Path = Path("logs")
     data_cache_dir: Path = Path("data/cache")
 
@@ -376,6 +380,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "autonomous_auto_start_on_session",
     "log_level",
     "state_dir",
+    "ledger_dir",
     "log_dir",
     "data_cache_dir",
 )

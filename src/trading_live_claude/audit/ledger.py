@@ -39,6 +39,7 @@ import os
 import socket
 import threading
 import time
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -120,6 +121,33 @@ def row_hash(row: dict[str, Any]) -> str:
     return _hash(canonical_json({k: v for k, v in row.items() if k not in _HASH_EXCLUDED}))
 
 
+def clock_jumps(rows: list[dict[str, Any]], *, tolerance_s: float = 5.0) -> list[dict[str, Any]]:
+    """Places where the wall clock and the monotonic clock disagree between two rows of one writer run.
+
+    Rows written with an explicit ``at`` (a backfill or replay) and rows without a ``clock`` field (written before
+    2026-12-06) are skipped. A finding is evidence of a clock step or a rewritten ``ts``, not proof of either.
+    """
+    out: list[dict[str, Any]] = []
+    last: dict[str, tuple[Any, float, datetime]] = {}
+    for row in rows:
+        clock = row.get("clock")
+        if not isinstance(clock, dict) or clock.get("at_supplied") or "mono_ns" not in clock:
+            continue
+        try:
+            ts = datetime.fromisoformat(str(row.get("ts")))
+        except ValueError:
+            continue
+        run, mono = str(clock.get("run")), float(clock["mono_ns"]) / 1e9
+        if run in last:
+            prev_seq, prev_mono, prev_ts = last[run]
+            wall, mon = (ts - prev_ts).total_seconds(), mono - prev_mono
+            if abs(wall - mon) > tolerance_s:
+                out.append({"run": run, "from_seq": prev_seq, "to_seq": row.get("seq"),
+                            "wall_s": round(wall, 3), "monotonic_s": round(mon, 3)})
+        last[run] = (row.get("seq"), mono, ts)
+    return out
+
+
 def read_stream(path: Path) -> list[dict[str, Any]]:
     """Parse one ledger file. A torn final line (crash mid-write) is dropped, not fatal."""
     rows: list[dict[str, Any]] = []
@@ -189,6 +217,7 @@ class Ledger:
         self.shared = shared
         self._fsync = fsync
         self._lock = threading.Lock()
+        self._run_id = uuid.uuid4().hex[:12]      # one per writer, so monotonic readings compare only within a run
         self._seq, self._prev_hash = self._resume()
 
     # -- placement ---------------------------------------------------------- #
@@ -252,6 +281,10 @@ class Ledger:
                 "execution": execution,
                 "signature": signature,                   # phase 5 wires the card's signature here
                 "signing_key_id": signing_key_id,
+                # The monotonic clock beside `ts` (user's call, 2026-12-06, scope 2.6 option a). The wall clock can be
+                # set back and the chain still verifies; the monotonic clock cannot, so `clock_jumps` reads the two
+                # against each other within a run. It catches an accident or a clock step, not a careful forgery.
+                "clock": {"mono_ns": time.monotonic_ns(), "run": self._run_id, "at_supplied": at is not None},
                 "payload": body,
                 "payload_hash": _hash(canonical_json(body)),
                 "prev_hash": self._prev_hash,

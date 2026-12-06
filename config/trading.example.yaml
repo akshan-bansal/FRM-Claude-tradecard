@@ -147,3 +147,8 @@ data_cache_dir: data/cache
 last_tune:
   ran_at: ""
   scoreboard: []
+
+# Where the audit ledger is written. Empty = state/ledger. Move it off state/ (user's call, 2026-12-06): run
+# `trading audit move-ledger <dir>` (copies, verifies, deletes nothing), then set the directory here. A live
+# or autonomous session needs it writable and stops if it is not (a NAS that is not mounted).
+ledger_dir: ""

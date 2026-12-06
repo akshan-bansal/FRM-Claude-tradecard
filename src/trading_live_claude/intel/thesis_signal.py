@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from trading_live_claude.audit.ledger import Ledger
+from trading_live_claude.audit.paths import ledger_dir_for
 from trading_live_claude.config.settings import get_settings
 from trading_live_claude.intel.confluence import confluence
 from trading_live_claude.intel.graph_store import GraphStore, stamp_to_us
@@ -163,7 +164,7 @@ class ThesisBook:
     """The shadow record: rows in the ledger's ``thesis`` stream, one per signal. It only writes and reads that stream."""
 
     def __init__(self, ledger_dir: str | Path | None = None) -> None:
-        root = Path(ledger_dir) if ledger_dir is not None else Path(get_settings().state_dir) / "ledger"
+        root = Path(ledger_dir) if ledger_dir is not None else ledger_dir_for(get_settings().state_dir)
         self._ledger = Ledger(root, stream=LEDGER_STREAM, mode=SHADOW, shared=True)
 
     def _payloads(self) -> list[dict[str, Any]]:

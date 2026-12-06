@@ -144,7 +144,8 @@ def record_anchor(state_dir: Path, anchor: dict[str, Any], tag: dict[str, Any]) 
     row = {"at": datetime.now(UTC).isoformat(), **anchor, **tag}
     with (Path(state_dir) / ANCHORS_FILE).open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, sort_keys=True) + "\n")
-    Ledger(Path(state_dir) / "ledger", stream="control", shared=True).append(
+    from .paths import ledger_dir_for
+    Ledger(ledger_dir_for(state_dir), stream="control", shared=True).append(
         "ANCHORED", {"day": anchor["day"], "root": anchor["root"], "leaves": anchor["leaves"],
                      "tag": tag["tag"], "signed": tag["signed"], "commit": tag["commit"]})
 
@@ -160,3 +161,26 @@ def anchored_days(state_dir: Path) -> set[str]:
 def ledger_days(ledger_dir: Path) -> list[date]:
     days = {p.name.split(".", 1)[0] for p in Path(ledger_dir).glob("*.jsonl")}
     return sorted(date.fromisoformat(d) for d in days if len(d) == 10)
+
+
+def seal_closed_days(ledger_dir: Path, today: date | None = None) -> list[Path]:
+    """Mark every ledger day file before ``today`` read-only; returns the files newly sealed.
+
+    The user's call, 2026-12-06 (phase 8, decision 2). This defeats an accident, not an attacker: the owner can
+    clear the attribute. A later write into a sealed day (a clock set back, a stray backfill) raises, which a strict
+    ledger turns into a stopped order. Nothing is ever unsealed here, and today's files are left writable.
+    """
+    import os
+    import stat
+    today = today or datetime.now(UTC).date()
+    sealed: list[Path] = []
+    for path in sorted(Path(ledger_dir).glob("*.jsonl")):
+        try:
+            day = date.fromisoformat(path.name.split(".", 1)[0])
+        except ValueError:
+            continue
+        mode = path.stat().st_mode
+        if day < today and mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH):
+            os.chmod(path, mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+            sealed.append(path)
+    return sealed

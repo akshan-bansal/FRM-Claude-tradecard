@@ -26,7 +26,8 @@ def _state() -> Path:
 
 
 def _ledger_dir() -> Path:
-    return _state() / "ledger"
+    from .paths import ledger_dir_for
+    return ledger_dir_for(_state())
 
 
 def _print_json(obj: Any) -> None:
@@ -40,7 +41,7 @@ def verify(stream: str = typer.Option("", help="Verify one stream instead of all
     """Recompute every hash chain, re-verify every card signature in the ledger, check anchors."""
     from ..execution.approval import verify_audit_record
     from .anchor import anchored_days, verify_day
-    from .ledger import read_stream, verify_chain
+    from .ledger import clock_jumps, read_stream, verify_chain
     from .projection import streams
 
     found = streams(_ledger_dir())
@@ -66,6 +67,9 @@ def verify(stream: str = typer.Option("", help="Verify one stream instead of all
             sig_ok += good
             sig_bad += not good
         failed += (not ok) + (sig_bad > 0)
+        for j in clock_jumps(rows):      # a warning, not a failure: a clock step is not proof of tampering
+            console.print(f"[yellow]clock: {name} seq {j['from_seq']}->{j['to_seq']}: wall clock moved "
+                          f"{j['wall_s']}s, monotonic {j['monotonic_s']}s.[/yellow]")
         t.add_row(name, str(len(rows)), str(len(paths)), "ok" if ok else f"[red]{reason}[/red]",
                   f"{sig_ok} ok" + (f", [red]{sig_bad} FAIL[/red]" if sig_bad else ""))
     console.print(t)
@@ -233,7 +237,15 @@ def anchor_cmd(day: str = typer.Option("", help="UTC day to anchor (default: eve
                push: bool = typer.Option(True, "--push/--no-push", help="Push the tag."),
                remote: str = typer.Option("origin")) -> None:
     """Write each closed day's Merkle root into a signed git tag and push it off this machine."""
-    from .anchor import anchored_days, day_anchor, ledger_days, push_tag, record_anchor, write_tag
+    from .anchor import (
+        anchored_days,
+        day_anchor,
+        ledger_days,
+        push_tag,
+        record_anchor,
+        seal_closed_days,
+        write_tag,
+    )
     today = datetime.now(UTC).date()
     done = anchored_days(_state())
     days = [date.fromisoformat(day)] if day else [
@@ -252,6 +264,9 @@ def anchor_cmd(day: str = typer.Option("", help="UTC day to anchor (default: eve
         console.print(f"{tag['tag']}  root {anchor['root'][:16]}…  {anchor['leaves']} rows  "
                       f"{'signed' if sign else '[yellow]UNSIGNED[/yellow]'}"
                       f"{'  pushed to ' + remote if push else ''}")
+    sealed = seal_closed_days(_ledger_dir())
+    if sealed:
+        console.print(f"sealed {len(sealed)} closed day file(s) read-only.")
 
 
 @audit_app.command("archive")
@@ -262,6 +277,30 @@ def archive_cmd(dest: Path = typer.Argument(..., help="Retention destination, ou
     _print_json(res)
     if res["copy_mismatches"]:
         raise typer.Exit(code=1)
+
+
+@audit_app.command("move-ledger")
+def move_ledger_cmd(dest: Path = typer.Argument(..., help="The new ledger directory (outside state/).")) -> None:
+    """Copy the ledger to DEST and re-verify every stream there. Deletes nothing; then set `ledger_dir` to DEST."""
+    from .paths import copy_ledger
+    try:
+        res = copy_ledger(_ledger_dir(), dest)
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(code=1) from e
+    _print_json(res)
+    if not res["verified"]:
+        console.print("[red]a stream did not verify at the destination; do not switch ledger_dir.[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"copied. Now set `ledger_dir: {dest}` in config/trading.yaml; the old files stay where they were.")
+
+
+@audit_app.command("seal")
+def seal_cmd() -> None:
+    """Mark closed ledger day files read-only. Stops an accident, not an attacker; never unseals."""
+    from .anchor import seal_closed_days
+    sealed = seal_closed_days(_ledger_dir())
+    console.print(f"sealed {len(sealed)} closed day file(s)" if sealed else "nothing to seal")
 
 
 @audit_app.command("reference")

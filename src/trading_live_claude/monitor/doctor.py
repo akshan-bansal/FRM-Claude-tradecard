@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..audit.paths import ledger_dir_for
+
 
 @dataclass(frozen=True)
 class Row:
@@ -76,7 +78,8 @@ def wiring_rows(settings: Any) -> list[Row]:
         Row("alerts", "TELEGRAM_BOT_TOKEN", _secret(settings, "telegram_bot_token"), "phone alerts"),
         Row("alerts", "TELEGRAM_CHAT_ID", _secret(settings, "telegram_chat_id"), "phone alerts"),
         Row("alerts", "SMTP_HOST", _secret(settings, "smtp_host"), "email alerts (optional)"),
-        Row("audit", "ledger", "present" if (state_dir / "ledger").is_dir() else "none yet", "written by every session"),
+        Row("audit", "ledger", f"{ledger_dir_for(state_dir)}: " + ("present" if ledger_dir_for(state_dir).is_dir() else "none yet"),
+            "written by every session; set ledger_dir to move it out of state/"),
     ]
     return rows
 

@@ -24,6 +24,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from trading_live_claude.audit.paths import ledger_dir_for
 from trading_live_claude.audit.queries import all_rows
 from trading_live_claude.brokers.models import OrderAction, Position
 from trading_live_claude.execution.daily_budget import DailyBudget
@@ -170,7 +171,7 @@ def analyse(state_dir: Path, *, src: Path | None = None) -> Report:
     fills = _jsonl(state_dir / "paper_fills.jsonl")
     paper_orders = _jsonl(state_dir / "paper_orders.jsonl")
     equity = _equity(state_dir / "paper_equity.csv")
-    rows = all_rows(state_dir / "ledger") if (state_dir / "ledger").is_dir() else []
+    rows = all_rows(ledger_dir_for(state_dir)) if ledger_dir_for(state_dir).is_dir() else []
 
     rep = Report(state_dir=str(state_dir), intents=len(orders), fills=len(fills), ledger_rows=len(rows))
     stamps = [str(r.get("ts", ""))[:10] for r in [*orders, *rejected, *paper_orders, *equity, *rows]]

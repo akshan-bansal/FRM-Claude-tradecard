@@ -88,7 +88,8 @@ def _session_ledger(settings: object, stream: str, *, mode: str, session_id: str
     import atexit
 
     from .audit.versioning import session_provenance
-    led = Ledger(Path(settings.state_dir) / "ledger", stream=stream, mode=mode,  # type: ignore[attr-defined]
+    from .audit.paths import ledger_dir_for
+    led = Ledger(ledger_dir_for(settings.state_dir), stream=stream, mode=mode,  # type: ignore[attr-defined]
                  session_id=session_id, strict=strict, shared=shared)
     led.append("SESSION_STARTED", session_provenance(argv=sys.argv))
     atexit.register(lambda: led.append("SESSION_STOPPED", {"argv0": sys.argv[0]}))

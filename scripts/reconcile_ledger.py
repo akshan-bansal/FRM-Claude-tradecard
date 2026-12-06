@@ -34,6 +34,7 @@ if sys.platform == "win32":
     except Exception:                                                  # pragma: no cover
         pass
 
+from trading_live_claude.audit.paths import ledger_dir_for
 from trading_live_claude.audit.projection import open_db, rebuild
 from trading_live_claude.config import get_settings
 
@@ -129,11 +130,12 @@ def main() -> int:
 
     state = args.state_dir or Path(get_settings().state_dir)
     db = args.db or (state / "audit_projection.db")
-    if not (state / "ledger").exists():
-        print(f"[reconcile] no ledger at {state / 'ledger'} — nothing to reconcile.")
+    ledger = ledger_dir_for(state)
+    if not ledger.exists():
+        print(f"[reconcile] no ledger at {ledger} — nothing to reconcile.")
         return 0
     if not args.no_rebuild:
-        rebuild(state / "ledger", db)
+        rebuild(ledger, db)
 
     findings = reconcile(state, db, since=args.since)
     failed = 0
