@@ -147,7 +147,7 @@ def test_paper_pnl_for_one_contract_uses_full_notional(tmp_path: Path) -> None:
     assert paper.equity("PAPER-001") - 100_000.0 == pytest.approx((71.0 - 70.01) * 1000)
 
 
-def _roll_setup(tmp_path: Path, equity: float):
+def _roll_setup(tmp_path: Path, equity: float, ledger=None):
     now = [datetime(2026, 9, 14, 12, tzinfo=UTC)]
     book = FuturesBook(roll_bdays=5, clock=lambda: now[0])
     book.add(spec_from_ib_details(BRENT, symbol="/COIL"))
@@ -160,7 +160,8 @@ def _roll_setup(tmp_path: Path, equity: float):
                            paper, account_number="PAPER-001", clock=lambda: now[0])
     paper.place_order(Order(symbol="/COIL", symbolId=1, action=OrderAction.BUY,
                             orderType=OrderType.MARKET, totalQuantity=1))
-    roller = make_roller(book, paper, router, account_number="PAPER-001", is_tradeable=lambda s: True)
+    roller = make_roller(book, paper, router, account_number="PAPER-001", is_tradeable=lambda s: True,
+                         ledger=ledger)
     now[0] = datetime(2026, 9, 24, 12, tzinfo=UTC)
     return book, paper, roller
 
@@ -220,3 +221,31 @@ def test_missing_active_contract_reads_as_unresolvable() -> None:
 
 def test_stale_quote_is_still_a_stale_quote() -> None:
     assert issubclass(StaleQuote, Exception)
+
+
+def test_a_roll_is_a_futures_rolled_row_with_both_legs(tmp_path: Path) -> None:
+    from trading_live_claude.audit.ledger import Ledger
+    ledger = Ledger(tmp_path / "ledger", stream="global", session_id="s1")
+    book, paper, roller = _roll_setup(tmp_path, equity=1_000_000.0, ledger=ledger)
+    roller(equity=paper.equity("PAPER-001"), existing_risk=0.0, open_positions=1)
+    (row,) = [r for r in ledger.rows() if r["event"] == "FUTURES_ROLLED"]
+    p = row["payload"]
+    assert (p["symbol"], p["from"], p["to"], p["quantity"], p["reentered"]) == ("/COIL", "COILX6", "COILZ6", 1, True)
+    assert p["exit_price"] is not None and p["entry_price"] is not None
+    assert ledger.verify()[0]
+
+
+def test_a_flat_switch_is_recorded_with_no_legs(tmp_path: Path) -> None:
+    from trading_live_claude.audit.ledger import Ledger
+    ledger = Ledger(tmp_path / "ledger", stream="global", session_id="s1")
+    now = [datetime(2026, 9, 24, 12, tzinfo=UTC)]
+    book = FuturesBook(roll_bdays=5, clock=lambda: datetime(2026, 9, 14, tzinfo=UTC))
+    book.add(spec_from_ib_details(BRENT))
+    book.clock = lambda: now[0]
+    paper = PaperBroker(feed=CurrencyNormalizingBroker(_Feed(book), FxRates(lambda p: None, "USD"),
+                                                       multiplier_for=book.multiplier_for),
+                        slippage_bps=0.0, journal_dir=tmp_path)
+    make_roller(book, paper, SimpleNamespace(submit=lambda *a, **k: None), account_number="PAPER-001",
+                is_tradeable=lambda s: False, ledger=ledger)(equity=1.0, existing_risk=0.0, open_positions=0)
+    (row,) = [r for r in ledger.rows() if r["event"] == "FUTURES_ROLLED"]
+    assert (row["payload"]["quantity"], row["payload"]["reentered"], row["payload"]["exit_price"]) == (0.0, False, None)

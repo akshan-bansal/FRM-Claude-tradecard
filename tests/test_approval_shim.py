@@ -609,3 +609,41 @@ def test_broker_literal_covers_every_declared_broker_venue() -> None:
     for cls in (IBBroker, IBWebBroker, KrakenBroker, PaperBroker,
                 VenueRoutedFeed):
         assert cls.venue in accepted, f"{cls.__name__}.venue={cls.venue!r} not in Broker literal"
+
+
+def _card_pem() -> str:
+    key = Ed25519PrivateKey.generate()
+    return key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+
+
+def test_pairing_and_revoking_a_card_are_ledgered_on_the_control_stream(tmp_path):
+    from starlette.testclient import TestClient
+
+    from trading_live_claude.audit.ledger import read_stream
+    from trading_live_claude.audit.paths import ledger_dir_for
+    from trading_live_claude.execution.approval_asgi import create_app
+    registry = CardRegistry()
+    app = create_app(InMemoryApprovalStore(registry), registry, state_dir=tmp_path, auth_token=None)
+    c = TestClient(app)
+    pem = _card_pem()
+    assert c.post("/v1/card/register", json={"card_id": "card-1", "pubkey_pem": pem}).status_code == 201
+    assert c.delete("/v1/card/card-1").status_code == 200
+    assert c.delete("/v1/card/card-1").status_code == 404                # second revoke: nothing happened
+    assert c.post("/v1/card/register", json={"card_id": "bad", "pubkey_pem": "nope"}).status_code == 400
+    rows = [r for f in sorted(ledger_dir_for(tmp_path).glob("*.control.jsonl")) for r in read_stream(f)]
+    events = [(r["event"], r["payload"]["card_id"]) for r in rows]
+    assert events == [("CARD_REGISTERED", "card-1"), ("CARD_REVOKED", "card-1")]
+    import hashlib
+    assert rows[0]["payload"]["pubkey_sha256"] == hashlib.sha256(pem.encode()).hexdigest()
+
+
+def test_a_shim_with_no_state_dir_still_pairs_a_card():
+    from starlette.testclient import TestClient
+
+    from trading_live_claude.execution.approval_asgi import create_app
+    registry = CardRegistry()
+    c = TestClient(create_app(InMemoryApprovalStore(registry), registry, auth_token=None))
+    assert c.post("/v1/card/register", json={"card_id": "c", "pubkey_pem": _card_pem()}).status_code == 201
+    assert registry.card_ids() == ["c"]

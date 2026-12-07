@@ -218,3 +218,19 @@ def test_close_symbols_is_a_no_op_for_a_name_not_held() -> None:
     router = _SlotRouter()
     assert _trim_monitor(_HeldBroker(), router, []).close_symbols(["ZZZ"]) == []
     assert router.calls == []
+
+
+def test_parallel_sizing_writes_a_sized_row_for_every_entry_it_allocates(tmp_path) -> None:
+    from trading_live_claude.audit.ledger import Ledger
+    ledger = Ledger(tmp_path / "ledger", stream="test", session_id="s1")
+    router, events = _CappedRouter(), []
+    mon = _monitor(router, events, parallel_sizing=True)
+    mon.ledger = ledger
+    mon.step()
+    sized = [r["payload"] for r in ledger.rows() if r["event"] == "SIZED"]
+    assert sorted(p["symbol"] for p in sized) == ["AAA", "BBB", "CCC"]
+    assert sum(p["routed"] for p in sized) == 2
+    cut = [p for p in sized if not p["routed"]]
+    assert len(cut) == 1 and cut[0]["allocated_shares"] == 0 and cut[0]["dropped"]
+    assert all(p["proposed_shares"] >= p["allocated_shares"] for p in sized)
+    assert ledger.verify()[0]

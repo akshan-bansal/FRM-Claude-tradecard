@@ -1115,6 +1115,7 @@ class LiveMonitor:
             detail["sized"] = a.shares
             detail["allocation"] = {"proposed": a.proposed_shares, "scale": round(a.scale, 4),
                                     **({"dropped": a.dropped} if a.dropped else {})}
+            self._ledger_sized(a, pe, slots=slots, budget=budget)
             if a.routed:
                 _mit = cast("dict[str, object] | None", detail.get("mitigation"))
                 self._route_entry(
@@ -1186,6 +1187,25 @@ class LiveMonitor:
                                strategy_version=self._strategy_version_of(strat))
         except Exception as e:                    # never let the audit path break a poll
             log.warning("monitor.ledger_signal_failed", symbol=symbol, error=str(e))
+
+    def _ledger_sized(self, a: Any, pe: Mapping[str, object], *, slots: int | None, budget: float) -> None:
+        """SIZED: what the parallel allocator did to one entry's size. The sizer's proposal and the allocated
+        shares differ when the poll's entries compete for slots, budget or a per-name cap; without this row the
+        ledger shows only the final size and nothing says it was cut."""
+        if self.ledger is None:
+            return
+        sig = cast("Mapping[str, Any] | None", pe.get("signal"))
+        strat = sig["strat"] if sig is not None else None
+        try:
+            self.ledger.append("SIZED", {
+                "symbol": a.symbol, "proposed_shares": float(a.proposed_shares), "allocated_shares": float(a.shares),
+                "scale": round(float(a.scale), 4), "routed": bool(a.routed), "dropped": a.dropped or None,
+                "slots": slots, "budget": round(budget, 2) if math.isfinite(budget) else None,
+                "conviction": round(float(cast(float, pe["conviction"])), 4), "v4_entry": bool(pe["v4"])},
+                strategy_id=str(getattr(strat, "name", "") or pe.get("strategy", "")),
+                strategy_version=self._strategy_version_of(strat) if strat is not None else None)
+        except Exception as e:                    # never let the audit path break a poll
+            log.warning("monitor.ledger_sized_failed", symbol=a.symbol, error=str(e))
 
     def _strategy_version_of(self, strat: object) -> str | None:
         from ..audit.versioning import strategy_version

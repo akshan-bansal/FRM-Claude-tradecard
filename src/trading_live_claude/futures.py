@@ -10,7 +10,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from zoneinfo import ZoneInfo
 
 from .brokers.base import Broker, StaleQuote
@@ -18,6 +18,9 @@ from .brokers.models import OrderAction
 from .execution.router import OrderIntent
 from .logging_setup import get_logger
 from .venues import DatedVenue, register_futures_venue
+
+if TYPE_CHECKING:
+    from .audit.ledger import Ledger
 
 log = get_logger(__name__)
 
@@ -226,9 +229,25 @@ def make_roller(
     *,
     account_number: str,
     is_tradeable: Callable[[str], bool],
+    ledger: Ledger | None = None,
 ) -> Callable[..., None]:
     """Monitor hook: roll held futures through the router — exit on the old contract, switch, re-enter
-    on the new one, so the calendar spread is never booked as P&L. Waits while the venue is closed."""
+    on the new one, so the calendar spread is never booked as P&L. Waits while the venue is closed.
+
+    With a ``ledger``, every contract switch is a ``FUTURES_ROLLED`` row: the old and new contract, the quantity
+    carried, and the prices of the two legs (``None`` where a leg did not go out)."""
+    def record(sym: str, old: FuturesContract | None, target: FuturesContract, qty: float, *,
+               exit_px: float | None, entry_px: float | None, reentered: bool) -> None:
+        if ledger is None:
+            return
+        try:
+            ledger.append("FUTURES_ROLLED", {
+                "symbol": sym, "from": old.local_symbol if old else None, "to": target.local_symbol,
+                "from_con_id": old.con_id if old else None, "to_con_id": target.con_id,
+                "quantity": qty, "exit_price": exit_px, "entry_price": entry_px, "reentered": reentered})
+        except Exception as e:                        # never let the audit path break a roll
+            log.warning("futures.roll.ledger_failed", symbol=sym, error=str(e))
+
     def roll(*, equity: float, existing_risk: float, open_positions: int) -> None:
         pending = book.pending_rolls()
         if not pending:
@@ -241,6 +260,7 @@ def make_roller(
             if not qty:
                 book.current[sym] = target
                 log.info("futures.roll.switch", symbol=sym, to=target.local_symbol)
+                record(sym, old, target, 0.0, exit_px=None, entry_px=None, reentered=False)
                 continue
             if not is_tradeable(sym):
                 continue
@@ -269,6 +289,7 @@ def make_roller(
                 entry_px = None
             if entry_px is None:
                 log.warning("futures.roll.reentry_skipped", symbol=sym, reason="no quote")
+                record(sym, old, target, qty, exit_px=exit_px, entry_px=None, reentered=False)
                 continue
             reopen = OrderAction.BUY if qty > 0 else OrderAction.SELL
             stop = entry_px * (0.98 if reopen == OrderAction.BUY else 1.02)
@@ -277,4 +298,5 @@ def make_roller(
                 strategy="futures_roll", risk_dollars=size * abs(entry_px - stop),
                 account_number=account_number, symbolId=target.con_id),
                 equity=equity, existing_risk=existing_risk, open_positions=max(open_positions - 1, 0))
+            record(sym, old, target, qty, exit_px=exit_px, entry_px=entry_px, reentered=True)
     return roll

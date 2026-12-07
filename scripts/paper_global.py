@@ -353,7 +353,8 @@ def main() -> None:
         book, exec_broker, router, account_number=exec_account,
         is_tradeable=lambda s: venue_for(s)[0].tradeable(
             open_buffer_min=settings.scheduler_open_buffer_min,
-            close_buffer_min=settings.scheduler_close_buffer_min))
+            close_buffer_min=settings.scheduler_close_buffer_min),
+        ledger=ledger)
     last_refresh = [time.monotonic()]
 
     def roll(**gates: float) -> None:

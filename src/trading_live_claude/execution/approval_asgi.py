@@ -55,7 +55,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..brokers.models import OrderAction
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
+from ..logging_setup import get_logger
 from .router import OrderIntent
+
+log = get_logger(__name__)
 
 SPEC_VERSION = "1.1.0"   # 1.1.0: an optional tenth canonical field, the limit of a marketable_limit entry
 DEFAULT_DESK_PAGE = Path(__file__).resolve().parents[3] / "pwa" / "desk.html"
@@ -320,6 +323,22 @@ class BasketAsk(BaseModel):
 # app factory                                                                 #
 # --------------------------------------------------------------------------- #
 
+def _card_ledger(state_dir: Path | None, event: str, payload: dict[str, str]) -> None:
+    """A card pairing or revocation, on the shared ``control`` stream (the shim has no session of its own).
+
+    Skipped, with a log line, when the shim was started without a ``state_dir``: the pairing still happens,
+    so a missing row means "no ledger configured", not "nothing happened". Never fails the request."""
+    if state_dir is None:
+        log.info("approval.card_event_not_ledgered", ledger_event=event, card_id=payload.get("card_id"))
+        return
+    try:
+        from ..audit.ledger import Ledger
+        from ..audit.paths import ledger_dir_for
+        Ledger(ledger_dir_for(Path(state_dir)), stream="control", shared=True).append(event, payload)
+    except Exception as e:                       # the audit path must not undo a pairing
+        log.warning("approval.card_ledger_failed", ledger_event=event, error=str(e))
+
+
 def create_app(
     store,                       # InMemoryApprovalStore | SqliteApprovalStore
     registry,                    # CardRegistry | SqliteCardRegistry
@@ -441,6 +460,9 @@ def create_app(
             registry.register(body.card_id, body.pubkey_pem.encode("utf-8"))
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+        _card_ledger(state_dir, "CARD_REGISTERED", {
+            "card_id": body.card_id,
+            "pubkey_sha256": hashlib.sha256(body.pubkey_pem.encode("utf-8")).hexdigest()})
         return CardRegisterResult(card_id=body.card_id)
 
     @app.delete("/v1/card/{card_id}", response_model=CardRevokeResult,
@@ -451,6 +473,8 @@ def create_app(
         if not card_id:
             raise HTTPException(400, "missing card_id")
         revoked = registry.revoke(card_id)
+        if revoked:
+            _card_ledger(state_dir, "CARD_REVOKED", {"card_id": card_id})
         return JSONResponse(
             status_code=200 if revoked else 404,
             content={"card_id": card_id, "revoked": revoked},
