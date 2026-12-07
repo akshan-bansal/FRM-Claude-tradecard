@@ -5,7 +5,7 @@ description = "Claude Code-driven algorithmic trading framework for Interactive 
 readme = "README.md"
 requires-python = ">=3.13"
 license = { text = "MIT" }
-authors = [{ name = "Akshan Bansal" }]
+authors = [{ name = "Akshan Bansal" }, { name = "moriarty" }]
 dependencies = [
     "httpx>=0.27",
     "hishel>=0.0.30",
