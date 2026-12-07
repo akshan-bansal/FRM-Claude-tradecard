@@ -200,7 +200,8 @@ def test_the_overlay_can_be_turned_off_in_the_yaml_for_any_mode() -> None:
 
 
 def test_either_setting_turns_the_market_hours_guard_off() -> None:
-    risk = {"entry_triggers": {}, "forced_exits": False, "risk_model": "atr", "heat_aggregation": "sum"}
+    risk = {"entry_triggers": {}, "forced_exits": False, "risk_model": "atr", "heat_aggregation": "sum",
+            "entry_diversification": 0.0}
     for hours, venues in ((True, False), (False, True)):
         policy = monitor_policy(SimpleNamespace(respect_market_hours=hours, skip_closed_venues=venues, **risk))
         assert policy["market_open_for"] is None

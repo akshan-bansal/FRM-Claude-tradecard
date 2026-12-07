@@ -150,3 +150,15 @@ def test_denoise_for_heat_never_erases_correlation_when_nothing_clears_the_signa
     risks = {s: 100.0 for s in frame}
     rets = {s: frame[s] for s in frame}
     assert portfolio_risk(risks, rets, method="corr_mp") == portfolio_risk(risks, rets, method="corr")
+
+
+def test_corr_mp_keeps_a_near_clone_pair_at_its_full_correlation() -> None:
+    # An ETF and its underlying: correlation 0.99. Treating the near-collinear eigenvalue as noise reads
+    # the pair as ~0.65 and understates the book's risk by ~11%, so the lower end must be kept as structure.
+    rng = np.random.default_rng(5)
+    f = rng.normal(0.0, 0.01, 90)
+    rets = {"H": pd.Series(f), "A": pd.Series(f + rng.normal(0.0, 0.001, 90)),
+            "B": pd.Series(rng.normal(0.0, 0.01, 90)), "C": pd.Series(rng.normal(0.0, 0.01, 90))}
+    risks = {s: 100.0 for s in rets}
+    raw = portfolio_risk(risks, rets, method="corr")
+    assert portfolio_risk(risks, rets, method="corr_mp") >= 0.98 * raw

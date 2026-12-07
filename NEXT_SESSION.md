@@ -3680,22 +3680,54 @@ Mechanics are easy; both open questions are about trust, so they are yours.
   on crypto). Pin the estimator and the lower cut, record them, and treat a denoised matrix as a
   change to position sizing that needs a before/after — not a drop-in improvement.
 
-  **Status 2026-12-07 — entry point 1 built, opt-in, not adopted.** `heat_aggregation: corr_mp`
-  (default stays `corr`) runs the same Dimson / sample rho through `risk_model.denoise_for_heat`:
-  `denoise_correlation` pinned at `tw_sigmas=2`, `lower_cut=0`, constant noise level, one-pass
-  sigma2 (not iterated). It falls back to the raw matrix when `N >= T`, on a non-finite result, and
-  when no eigenvalue clears the signal threshold. That last guard is from the measurement: three
-  names on 30 bars were collapsed to the identity in 24% of books, erasing real correlation
-  (0.41-0.66 in the test case), which understates heat. Measured with `scripts/rmt_heat_measure.py`
-  on 20 Kraken daily series (719 bars, 2024-12 to 2026-12), 9,600 random books of 3/5/8/12 names at
-  T = 30/60/120/250, lognormal per-name risks, scored against the forward 30-bar realised combined
-  risk: median `corr_mp / corr` is 0.998-1.000; verdict flips at caps on the 25th/50th/75th
-  percentile of `corr` risk are 0.2-1.7% of book-caps; the forecast error is 43.0 for `corr` against
-  43.3 for `corr_mp`, with `corr_mp` closer in 47% of books. **No evidence it predicts book risk
-  better, so no reason to adopt it**; at the example `max_open_positions: 3` there is almost
-  nothing to filter (two noise eigenvalues averaged). The case for it rests on a wider book, which
-  has not been approved. Cost when selected: about +0.2 ms per `portfolio_risk` call (0.76 ms to 0.95 ms
-  at N = 3), nothing when not. Entry points 2 and 3 are not started.
+  **Status 2026-12-07 — entry points 1 and 2 built, both opt-in, neither adopted; 3 not started.**
+
+  *Entry point 1: `heat_aggregation: corr_mp` (default stays `corr`).* The same Dimson / sample
+  rho goes through `risk_model.denoise_for_heat`: `denoise_correlation` pinned at `tw_sigmas=2`,
+  constant noise level, one-pass sigma2 (not iterated), and `lower_cut` set to the MP lower edge
+  from the same fit. It returns the raw matrix when `N >= T`, on a non-finite result, and when no
+  eigenvalue clears the signal threshold. Two failure modes found while building it, both of which
+  understate heat, the unsafe direction, and both now guarded and pinned by a test: (a) three names
+  on 30 bars collapsed to the identity in 24% of books; (b) with the default `lower_cut=0` a 0.994
+  clone pair (an ETF and its underlying) was read as 0.66, cutting the book's combined risk by ~11%,
+  because the near-collinear eigenvalue was treated as noise. Measured with
+  `scripts/rmt_heat_measure.py` on 20 Kraken daily series (719 bars, 2024-12 to 2026-12), 9,600
+  random books of 3/5/8/12 names at T = 30/60/120/250, lognormal per-name risks, scored against the
+  forward 30-bar realised combined risk: median `corr_mp / corr` is 0.998-1.000; verdict flips at
+  caps on the 25th/50th/75th percentile of `corr` risk are 0.06-1.6% of book-caps; forecast error
+  43.0 for `corr` against 43.2 for `corr_mp`, `corr_mp` closer in 46% of books. **No evidence it
+  predicts book risk better, so no reason to adopt it**; at the example `max_open_positions: 3`
+  there is almost nothing to filter. Cost when selected: about +0.2 ms per `portfolio_risk` call
+  (0.76 ms to 0.95 ms at N = 3; two eigendecompositions now, so slightly more), nothing otherwise.
+
+  *Entry point 2: `entry_diversification: 0..1` (default 0, off).* In the parallel allocator
+  (`risk/entry_allocation.py`), when new entries outnumber the free slots, picks are made greedily
+  with each candidate's conviction discounted by `1 - w * rho`, `rho` the denoised correlation to
+  the names already held or picked (floored at 0, so no bonus for a hedge). I used correlation to
+  the book rather than raw loading on the top eigenvector: in a crypto or equity book every name
+  loads on the market mode, so that loading barely separates candidates, while "adds a new
+  direction" is what the correlation discount measures. A no-op unless the slots bind; adds keep
+  their place and take no slot; names without history get no discount. The discounted conviction
+  is on the SIZED ledger row (`rank_conviction`) and in the entry event's `allocation` detail.
+  Reaches every runner through `monitor_policy` and `SessionPlan` (fingerprinted, banner line,
+  `trading doctor` row); it is inert with `parallel_sizing: false`. `scripts/rmt_entry_measure.py`
+  on the same Kraken panel, 2,000 random books (1-2 held, 4-6 candidates with random convictions,
+  1-2 free slots, trailing 89 bars): at weight 1.0 it changes who gets the slots in 50% of books,
+  and in those books the forward 30-bar pairwise correlation falls 0.709 -> 0.587 (all books
+  0.673 -> 0.612); at 0.5 it changes 19% and 0.705 -> 0.582. Combined risk of an equal-risk book
+  falls about 2.5% overall. **That is the diversification half only.** Convictions there are random,
+  so the return given up when a higher-conviction name loses its slot is unmeasured; judging it
+  needs the desk's real signals and realised `sortino_over_dd`, which this container does not have.
+  Cost: nothing when off; when on and the slots bind, one `market.recent` daily fetch per held and
+  candidate name plus one MP filter (about 0.3 ms), only on those polls.
+
+  *Entry point 3 (top-eigenvalue share as a thesis input): not started*, and it still waits on
+  the thesis layer earning its keep.
+
+  *Found on the way, not changed:* `corr_lead_lag` (Dimson lags, default 1 in `Settings`) is passed
+  only by `scripts/paper_global.py`. `start_session` and `SessionPlan` do not carry it, so the
+  Kraken and IB runners, paper and money alike, run the heat gate with `lead_lag=0`. Wiring it
+  changes live heat and so sizing; measure before adopting.
 
 - **Intel thesis layer — fix the inputs and the gates before adding theses (user decision
   2026-09-22, not started).** Question raised: only 2 of the 8 theses fire consistently, so should

@@ -214,6 +214,7 @@ class SessionPlan:
     risk_per_trade: float
     risk_model: str
     heat_aggregation: str
+    entry_diversification: float
     respect_market_hours: bool
     forced_exits: bool
     entry_triggers: dict[str, str]
@@ -384,6 +385,7 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         stale_quote={"frozen_s": settings.stale_quote_frozen_s, "max_trade_age_s": settings.stale_quote_max_trade_age_s,
                      "on_stale": settings.on_stale_quote},
         risk_model=policy["risk_model"], heat_aggregation=policy["heat_aggregation"],
+        entry_diversification=float(policy["entry_diversification"]),
         respect_market_hours=settings.respect_market_hours,
         forced_exits=bool(settings.forced_exits_money if money else settings.forced_exits),
         entry_triggers=dict(policy["entry_triggers"]),
@@ -920,6 +922,10 @@ def _announce(plan: SessionPlan, session_id: str | None, state_dir: Path, emit: 
          "Canada's daily rate. A fill keeps its own currency.")
     emit(f"allocator weights: {'every ' + format(plan.allocator_refresh_seconds, 'g') + 's' if plan.allocator_refresh_seconds else 'once at startup'}.")
     emit(f"sizing: {'parallel (joint allocation per poll)' if plan.parallel_sizing else 'sequential'}.")
+    if plan.entry_diversification > 0:
+        emit(f"entry diversification {plan.entry_diversification:g}: when slots are scarce, conviction is discounted by "
+             "denoised correlation to the held and picked names"
+             + ("" if plan.parallel_sizing else " (inert: needs parallel sizing)") + ".")
     if plan.profit_lock:
         emit(f"profit lock ON: arms at +1 ATR, giveback 3 -> 1 ATR by +4 ATR. Exempt: {', '.join(plan.profit_lock_exempt) or 'none'}.")
     if plan.candle_exit:

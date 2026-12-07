@@ -34,7 +34,7 @@ from ..intel.overlay import OverlayDecision
 from ..logging_setup import get_logger
 from ..models.risk_mitigation import combine
 from ..models.strategy_risk import scalar_from_signals
-from ..risk.entry_allocation import EntryCandidate, allocate_entries
+from ..risk.entry_allocation import EntryCandidate, allocate_entries, crowding_matrix
 from ..risk.equity_watch import EquityWatch
 from ..risk.hedge import HedgePolicy, hedge_shares, hedge_weight, rebalance_delta
 from ..risk.quantity import WHOLE_UNITS, QuantityRule
@@ -88,7 +88,8 @@ def monitor_policy(settings: Any) -> dict[str, Any]:
             "entry_triggers": settings.entry_triggers,
             "forced_exits": settings.forced_exits,
             "risk_model": settings.risk_model,
-            "heat_aggregation": settings.heat_aggregation}
+            "heat_aggregation": settings.heat_aggregation,
+            "entry_diversification": settings.entry_diversification}
 
 
 @dataclass
@@ -149,6 +150,7 @@ class LiveMonitor:
         oversold_entry: OversoldEntry | None = None,
         oversold_entry_only: frozenset[str] | set[str] | None = None,
         parallel_sizing: bool = False,
+        entry_diversification: float = 0.0,
         mute_symbols: frozenset[str] | set[str] | None = None,
         disaster_watch: DisasterWatch | None = None,
         ledger: Ledger | None = None,
@@ -202,6 +204,9 @@ class LiveMonitor:
         # and leverage headroom jointly (risk.entry_allocation) before routing any of them, instead
         # of routing in watchlist order where the first names starve the rest.
         self.parallel_sizing = parallel_sizing
+        # Opt-in (risk.entry_allocation): discount the conviction of a new entry that is correlated with
+        # the book when slots are scarce. 0 = plain conviction ranking.
+        self.entry_diversification = float(entry_diversification)
         # Symbols whose alerts are muted. Signals, sizing, routing and journals are unchanged;
         # only the ``on_event`` notification is skipped (logged as monitor.alert_muted).
         self.mute_symbols = frozenset(s.upper() for s in (mute_symbols or ()))
@@ -1112,16 +1117,22 @@ class LiveMonitor:
                 new_position=not bool(pe["v4"]), qty_rule=cast(QuantityRule, pe["qty_rule"]),
             ))
         slots = (int(max_pos) - len(open_positions)) if isinstance(max_pos, int) else None
-        allocs = allocate_entries(cands, slots=slots, budget=budget)
+        corr: dict[tuple[str, str], float] = {}
+        if self.entry_diversification > 0 and slots is not None and sum(c.new_position for c in cands) > max(slots, 0):
+            corr = self._crowding_for(list(open_positions), [c.symbol for c in cands])
+        allocs = allocate_entries(cands, slots=slots, budget=budget, corr=corr, held=list(open_positions),
+                                  diversification=self.entry_diversification)
         log.info("monitor.allocation", candidates=len(cands), slots=slots, budget=round(budget, 2),
-                 routed=[a.symbol for a in allocs if a.routed])
+                 routed=[a.symbol for a in allocs if a.routed], diversified=bool(corr))
         by_sym = {str(pe["symbol"]): pe for pe in pending}
         for a in allocs:                           # rank order
             pe = by_sym[a.symbol]
             detail = cast(dict[str, object], pe["detail"])
             detail["sized"] = a.shares
             detail["allocation"] = {"proposed": a.proposed_shares, "scale": round(a.scale, 4),
-                                    **({"dropped": a.dropped} if a.dropped else {})}
+                                    **({"dropped": a.dropped} if a.dropped else {}),
+                                    **({"rank_conviction": round(a.rank_conviction, 4)}
+                                       if a.rank_conviction is not None else {})}
             self._ledger_sized(a, pe, slots=slots, budget=budget)
             if a.routed:
                 _mit = cast("dict[str, object] | None", detail.get("mitigation"))
@@ -1195,6 +1206,21 @@ class LiveMonitor:
         except Exception as e:                    # never let the audit path break a poll
             log.warning("monitor.ledger_signal_failed", symbol=symbol, error=str(e))
 
+    def _crowding_for(self, held: list[str], candidates: list[str]) -> dict[tuple[str, str], float]:
+        """Denoised pairwise correlation over daily returns for the held names and this poll's candidates.
+        Empty when it cannot be built, which leaves the ranking on conviction alone."""
+        rets: dict[str, pd.Series | None] = {}
+        for sym in dict.fromkeys([*held, *candidates]):
+            try:
+                rets[sym] = self._daily_returns(sym)
+            except Exception as e:                # a name without history gets no discount
+                log.warning("monitor.crowding.returns_unavailable", symbol=sym, error=str(e))
+        try:
+            return crowding_matrix(rets)
+        except Exception as e:
+            log.warning("monitor.crowding.failed", error=str(e))
+            return {}
+
     def _ledger_sized(self, a: Any, pe: Mapping[str, object], *, slots: int | None, budget: float) -> None:
         """SIZED: what the parallel allocator did to one entry's size. The sizer's proposal and the allocated
         shares differ when the poll's entries compete for slots, budget or a per-name cap; without this row the
@@ -1208,7 +1234,8 @@ class LiveMonitor:
                 "symbol": a.symbol, "proposed_shares": float(a.proposed_shares), "allocated_shares": float(a.shares),
                 "scale": round(float(a.scale), 4), "routed": bool(a.routed), "dropped": a.dropped or None,
                 "slots": slots, "budget": round(budget, 2) if math.isfinite(budget) else None,
-                "conviction": round(float(cast(float, pe["conviction"])), 4), "v4_entry": bool(pe["v4"])},
+                "conviction": round(float(cast(float, pe["conviction"])), 4), "v4_entry": bool(pe["v4"]),
+                "rank_conviction": round(float(a.rank_conviction), 4) if a.rank_conviction is not None else None},
                 strategy_id=str(getattr(strat, "name", "") or pe.get("strategy", "")),
                 strategy_version=self._strategy_version_of(strat) if strat is not None else None)
         except Exception as e:                    # never let the audit path break a poll

@@ -95,15 +95,20 @@ def denoise_for_heat(rho: np.ndarray, n_obs: int) -> np.ndarray:
     "inside the noise" (measured: three Kraken names on 30 bars, 24% of books), and replacing that
     with the identity would erase true correlation, which understates heat, the unsafe direction.
 
-    The settings are pinned to ``analysis.rmt``'s defaults (``tw_sigmas=2``, ``lower_cut=0``,
-    constant noise level, one-pass sigma2), so the number is reproducible.
+    Eigenvalues below the Marchenko-Pastur lower edge are kept, not flattened: they are
+    near-collinear directions (an ETF and its underlying, two share classes), and flattening them
+    reads a 0.99 pair as 0.65 and understates the book's open risk by about a tenth. The settings
+    are pinned (``tw_sigmas=2``, ``lower_cut`` = the MP lower edge from the same fit, constant noise
+    level, one-pass sigma2), so the number is reproducible.
     """
     n = int(rho.shape[0])
     if n < 2 or n_obs <= n:
         return rho
-    from ..analysis.rmt import denoise_correlation  # lazy: analysis/__init__ is heavy, opt-in only
+    from ..analysis.rmt import denoise_correlation, tracy_widom_scale_lower  # lazy: opt-in only
     try:
-        den = denoise_correlation(rho, n_obs)
+        first = denoise_correlation(rho, n_obs)           # fixes sigma2, hence the lower edge
+        edge = max(first.lambda_minus - 2.0 * tracy_widom_scale_lower(n, n_obs, first.sigma2), 0.0)
+        den = denoise_correlation(rho, n_obs, lower_cut=edge)
     except (ValueError, np.linalg.LinAlgError):
         return rho
     if not bool((den.eigenvalues > den.threshold).any()):
