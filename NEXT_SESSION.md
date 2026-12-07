@@ -2323,6 +2323,8 @@ is green, and `RECONSTRUCTION.md` records the chosen k and the held-out evidence
 
 ### 12.2 Remaining post-GBM dynamics queue  🟡 QUEUED
 
+**Status [done, partly] 2026-12-07:** items 1 to 3 are measured and scored in `BSM_Spectral/bsm_voldyn.py`; the evidence and the conclusions are in `BSM_Spectral/RECONSTRUCTION.md`, "Post-GBM dynamics". Nothing is wired into a journal or the gate: a reverting-v challenger is the user's call by dated amendment. Item 4 stays data-blocked.
+
 Scoped 2026-10-31 by testing each GBM assumption three ways: what GBM predicts, the current
 model's own simulated band (FHS-GJR), and the data, across all eight underlyings. Ranked:
 

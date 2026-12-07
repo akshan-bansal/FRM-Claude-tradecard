@@ -158,6 +158,30 @@ Multi-day, held-out (`path` is the gate's method above one day), 99% breach %:
 
 **Still open:** rerun the 1-day choice on FRED's SPX, DJIA, BTC and ETH with this script's split, which needs a closes parquet built from `data/`. If Hill under-covers crypto there again, revisit Kraken's Hill default.
 
+## Post-GBM dynamics: measured, and scored walk-forward (2026-12-07)
+
+`BSM_Spectral/bsm_voldyn.py`, from `BSM_Spectral/`: `python bsm_voldyn.py --data data --refresh --horizons 1,5,21`. FRED daily series (VIX, VXN, VXD, OVX, the eight prices), full history. It writes nothing to the journal and changes no frozen config; `tests/test_vol_dynamics.py` pins the estimators on synthetic data and that no forecast reads past its origin.
+
+**Measured (12.2 items 1 to 3).**
+
+| | VIX | VXN | VXD | OVX |
+|---|---:|---:|---:|---:|
+| half-life of log V, days | 34 | 52 | 27 | 51 |
+| variance ratio of dV at 21 days | 0.48 | 0.54 | 0.46 | 0.48 |
+| vol-of-vol exponent | 1.37 | 1.15 | 1.05 | 1.86 |
+| Hurst of log V | 0.36 | 0.38 | 0.33 | 0.42 |
+
+- **Clock.** Weekend variance over weekday variance is 0.45 for BTC (95% CI 0.34 to 0.59) and 0.66 for ETH (0.51 to 0.81). `operational_year_frac` counts a weekend day at that weight; it is not wired into `year_frac` or any journal.
+- **Long memory.** The |r| autocorrelation at lag 126 is above the fitted GJR's own median for 7 of 8 underlyings (all but WTI) and outside its 5 to 95% band for NDX, BTC and USDJPY.
+
+**Scored (walk-forward, expanding fits refreshed every 63 days, non-overlapping windows, pinball loss on V[t+h] at 5/25/50/75/95%).** `arith` is what `var_snapshot` does today. Differences from `arith`, negative is better; power is of a paired block-bootstrap test.
+
+- **h = 1: nothing to choose.** Every model is within 0.01 of `arith`, and on VXN `arith` is best (power 0.96 to 1.00).
+- **h = 5: small.** `har` is 0.010 to 0.022 better on VIX, VXN, VXD (power 0.14 to 0.72); `three_half` is 0.061 better on OVX (power 0.32). Mostly underpowered.
+- **h = 21: the arithmetic walk is worse than all four alternatives.** `har` is 0.110 (VIX), 0.127 (VXN), 0.134 (VXD) better, power 0.99 to 1.00; on OVX `logou` is 0.209 and `three_half` 0.187 better (power 0.77 to 0.80). The floor binds on 0 to 4% of windows.
+
+**What this does and does not say.** The journal's horizons are 1 and 5 days, where the gain is small, so the evidence supports reverting dynamics for v mainly beyond a week. A reverting v is a challenger to propose by dated amendment (as `-path` was), which is the user's call; none is entered. Daily data cannot separate roughness from quote noise, so `har` is a multi-timescale stand-in for long memory, not a claim about it. 12.2 item 4 (WTI, Schwartz-Smith) stays blocked on daily front-month futures.
+
 ## Choices made where the paper is silent
 
 - **Skew sign.** The smile is σ_K = v − β ln(F/K), exactly as the paper writes it, so equity skew needs β < 0. The default is −0.3.
