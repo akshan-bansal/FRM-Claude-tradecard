@@ -110,8 +110,9 @@ def _post(url: str, body: dict) -> tuple[int, dict]:
         return 0, {"error": _transport_error(e)}
 
 
-def _get(url: str) -> tuple[int, dict]:
-    req = urllib.request.Request(url, headers=_AUTH_HEADERS)
+def _get(url: str, card_id: str | None = None) -> tuple[int, dict]:
+    # A card names itself on its poll; the shim records the first fetch of each prompt as INTENT_DISPLAYED.
+    req = urllib.request.Request(url, headers={**_AUTH_HEADERS, **({"X-Card-Id": card_id} if card_id else {})})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, _decode(r.read())
@@ -224,7 +225,7 @@ def run(
     seen: set[str] = set()
     while True:
         try:
-            status, resp = _get(f"{shim_url}/v1/intents/pending")
+            status, resp = _get(f"{shim_url}/v1/intents/pending", card_id)
         except urllib.error.URLError as e:
             print(f"shim unreachable: {e}", file=sys.stderr)
             time.sleep(poll_interval)

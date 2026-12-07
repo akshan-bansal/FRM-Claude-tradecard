@@ -19,7 +19,7 @@ Still open in code, **[checked]**: five ledger events are defined and never emit
 `CARD_REGISTERED`, `CARD_REVOKED`, `FUTURES_ROLLED`); `import jwt` in `brokers/ib_web.py` is lazy and `PyJWT` is not in
 `pyproject.toml`; `venues.py` maps `.L` to `LSE` only (no `LSEETF`); `scripts/feed_diff.py` does not exist; an unlisted
 suffix such as `.DE` falls through to the US venue.
-**Closed 2026-12-07 (code, tests green: 2,826 passed):** the unrouted-suffix fall-through (`UnsupportedVenueError`), `LSEETF` routing (short ETF list, `register_lse_etf`; not run against live IB), `PyJWT` declared, `LICENSE` and author set, `FUTURES_ROLLED`, `SIZED`, `CARD_REGISTERED` and `CARD_REVOKED` emitted, `scripts/feed_diff.py` built (not run: it needs the desk's cached Questrade bars), and the `disaster` exit alert (`intel/disaster_watch.py`, `RISK_ALERT`, setting `disaster_watch`, on by default, orders nothing). **Left, by decision:** `INTENT_DISPLAYED` (the desk panel and the card share one pending route and one token, so a first fetch is not proof the card showed it).
+**Closed 2026-12-07 (code, tests green: 2,826 passed):** the unrouted-suffix fall-through (`UnsupportedVenueError`), `LSEETF` routing (short ETF list, `register_lse_etf`; not run against live IB), `PyJWT` declared, `LICENSE` and author set, `FUTURES_ROLLED`, `SIZED`, `CARD_REGISTERED` and `CARD_REVOKED` emitted, `scripts/feed_diff.py` built (not run: it needs the desk's cached Questrade bars), and the `disaster` exit alert (`intel/disaster_watch.py`, `RISK_ALERT`, setting `disaster_watch`, on by default, orders nothing). **Also closed later 2026-12-07 (user decision): `INTENT_DISPLAYED`.** A card names itself on its poll with `X-Card-Id` (`approval_card_sim.py` does); the shim records the first fetch of each pending prompt by a *registered, unrevoked* card in two new `approval.db` columns (`displayed_at`, `displayed_by`, additive migration), and `ApprovalRouter` writes `INTENT_DISPLAYED` before the verdict row, carrying the card id, the shim's own fetch time and the fingerprint. The desk panel sends no header, so it records nothing. **It is weaker evidence than `SIGNED`, and the row says so:** the header is a claim by whoever holds the bearer token, and a fetch is not proof the card drew the prompt. **The real firmware does not send `X-Card-Id` yet, so until it does a real card's fetches leave no row** (that is firmware work in `firmware/tradecard/`, not started). A signed display receipt (the card signs `DISPLAYED|intent_id|fingerprint`) is the stronger design and is not built.
 **Settled since written:** `uv.lock` now lists the `graph` extra (`provides-extras`), so the "`uv.lock` lacks the `graph` extra"
 lines in section 17 are stale; `mypy --strict` has run on the order path and the intel graph, retrieval and sentiment modules;
 `enrich_with_agents` and `debate()` no longer exist (`c848e75`).
@@ -190,7 +190,7 @@ the current ones), Q22 and Q24 (answered 2026-11-03). **Still open:** Q19, wheth
   the pushed tag's push time. So the anchor still means "we say this existed by then", plus GitHub's own push time on the tag:
   **do not describe the ledger as immutable or its times as evidenced.** Older rows have no `clock` and are skipped.
 
-Still open from phase 8: `INTENT_DISPLAYED` (a small `approval.db` migration), the firmware fingerprint line, and the 8" display question.
+Still open from phase 8: the firmware fingerprint line and the 8" display question (`INTENT_DISPLAYED` is done shim-side as of 2026-12-07, and needs the firmware to send `X-Card-Id`).
 
 ### Section 14: `marketable_limit` built, off by default (2026-12-06)
 
@@ -3223,8 +3223,7 @@ validation now catches that class of failure at launch.
   PARTIAL vs FILLED, BROKER_REJECTED, INTENT_QUEUED / RELEASED, INTENT_SENT, APPROVED / REJECTED /
   EXPIRED, SIGNED **with the signature in the row**, POSITION_FLATTENED. It found two real gaps
   (the card path's accepted gate emitted nothing; the Router compared fill quantity against a
-  broker-mutated order) — both fixed. **Still unemitted:** INTENT_DISPLAYED (needs the store to
-  record the card's first fetch), SIZED, KILL_SWITCH_TRIPPED, CARD_REGISTERED / CARD_REVOKED,
+  broker-mutated order) — both fixed. **Still unemitted:** INTENT_DISPLAYED (since emitted, 2026-12-07; see the top of this file), SIZED, KILL_SWITCH_TRIPPED, CARD_REGISTERED / CARD_REVOKED,
   FUTURES_ROLLED, CANCELLED.
   Phase 6 landed too, except firmware: the fingerprint is on `Prompt` and `PassbookEntry` (derived
   from the stored canonical bytes), in `PromptOut` / `PassbookEntryOut`, rendered by the PWA (pending

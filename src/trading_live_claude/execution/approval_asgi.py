@@ -14,7 +14,7 @@ Route surface (same as before this port):
     POST   /v1/card/register
     DELETE /v1/card/{card_id}
     POST   /v1/intents
-    GET    /v1/intents/pending
+    GET    /v1/intents/pending  (card: send X-Card-Id; the first fetch by a registered card is INTENT_DISPLAYED)
     GET    /v1/intents/{intent_id}
     POST   /v1/intents/{intent_id}/response
     GET    /v1/intel/{ref}
@@ -387,6 +387,24 @@ def create_app(
 
     Auth = Depends(require_auth)
 
+    def _note_displayed(prompts: list[Any], card_id: str | None) -> None:
+        """Record the first fetch of each prompt by a registered card that named itself.
+
+        The desk panel and the card share this route and one token, so a bare fetch proves nothing
+        about the card. A card says who it is with ``X-Card-Id``; only a registered, unrevoked id
+        counts. The header is a claim by whoever holds the token, so this is evidence the prompt was
+        served to a card, not that the card drew it: the Ed25519 signature remains the proof.
+        """
+        if not card_id or not prompts or card_id not in registry.card_ids():
+            return
+        try:
+            n = store.mark_displayed([p.intent_id for p in prompts], card_id)
+        except Exception as e:                    # recording a fetch must never fail the fetch
+            log.warning("approval.mark_displayed_failed", card_id=card_id, error=str(e))
+            return
+        if n:
+            log.info("approval.displayed", card_id=card_id, prompts=n)
+
     # ------------------------------------------------------------------ #
     # legacy-path rewrite (deprecation window)                           #
     # ------------------------------------------------------------------ #
@@ -506,15 +524,21 @@ def create_app(
     @app.get("/v1/intents/pending", response_model=PromptsList,
              responses={401: {"model": ErrorBody}}, dependencies=[Auth],
              tags=["intents"])
-    def list_pending() -> Any:
-        return {"prompts": [p.to_dict() for p in store.pending()]}
+    def list_pending(x_card_id: Annotated[str | None, Header(
+            description="A card names itself here when it polls. A fetch that names a registered card is "
+                        "recorded as INTENT_DISPLAYED; the desk panel sends none, so it records nothing.",
+    )] = None) -> Any:
+        prompts = store.pending()
+        _note_displayed(prompts, x_card_id)
+        return {"prompts": [p.to_dict() for p in prompts]}
 
     @app.get("/v1/intents/{intent_id}", response_model=PromptOut,
              responses={404: {"model": ErrorBody}, 401: {"model": ErrorBody}},
              dependencies=[Auth], tags=["intents"])
-    def get_intent(intent_id: str) -> Any:
+    def get_intent(intent_id: str, x_card_id: Annotated[str | None, Header()] = None) -> Any:
         for p in store.pending():
             if p.intent_id == intent_id:
+                _note_displayed([p], x_card_id)
                 return p.to_dict()
         raise HTTPException(404, "unknown or resolved intent")
 

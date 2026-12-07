@@ -30,6 +30,7 @@ import sqlite3
 import threading
 import time
 from base64 import b64encode
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, Self, cast
@@ -90,7 +91,11 @@ CREATE TABLE IF NOT EXISTS intents (
     -- an approval could not be re-verified later. NULL for an EXPIRED prompt (nothing signed it)
     -- and for every row written before this column existed: that evidence cannot be backfilled.
     signature       TEXT,
-    signature_alg   TEXT
+    signature_alg   TEXT,
+    -- When a registered card FIRST fetched this prompt (2026-12-07), and which one said it was
+    -- fetching. NULL = never fetched by a card that named itself, and for every earlier row.
+    displayed_at    TEXT,
+    displayed_by    TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_intents_resolved_at
@@ -126,7 +131,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     for an approval taken before signatures were stored.
     """
     have = {r[1] for r in conn.execute("PRAGMA table_info(intents)")}
-    for column, ddl in (("signature", "signature TEXT"), ("signature_alg", "signature_alg TEXT")):
+    for column, ddl in (("signature", "signature TEXT"), ("signature_alg", "signature_alg TEXT"),
+                        ("displayed_at", "displayed_at TEXT"), ("displayed_by", "displayed_by TEXT")):
         if column not in have:
             conn.execute(f"ALTER TABLE intents ADD COLUMN {ddl}")
             log.info("approval.db.migrated", added=column)
@@ -486,6 +492,18 @@ class SqliteApprovalStore:
             ).fetchall()
         return [_row_to_prompt(r) for r in rows]
 
+    def mark_displayed(self, intent_ids: Iterable[str], card_id: str) -> int:
+        """Record that a registered card has been served these still-pending prompts. Only the first
+        fetch of each is kept. Returns how many prompts were newly marked."""
+        now, n = datetime.now(UTC).isoformat(), 0
+        with self._lock:
+            for iid in intent_ids:
+                cur = self._conn.execute(
+                    "UPDATE intents SET displayed_at = ?, displayed_by = ? "
+                    "WHERE intent_id = ? AND verdict IS NULL AND displayed_at IS NULL", (now, card_id, iid))
+                n += cur.rowcount
+        return n
+
     def respond(
         self,
         intent_id: str,
@@ -552,13 +570,15 @@ class SqliteApprovalStore:
         with self._lock:
             row = self._conn.execute(
                 "SELECT i.intent_id, i.verdict, i.issued_at, i.resolved_at, i.canonical,"
-                "       i.signature, i.signature_alg, i.signer_card_id, c.pubkey_pem, c.revoked_at "
+                "       i.signature, i.signature_alg, i.signer_card_id, c.pubkey_pem, c.revoked_at,"
+                "       i.displayed_at, i.displayed_by "
                 "FROM intents i LEFT JOIN cards c ON c.card_id = i.signer_card_id "
                 "WHERE i.intent_id = ?", (intent_id,)).fetchone()
         if row is None:
             return None
         keys = ("intent_id", "verdict", "issued_at", "resolved_at", "canonical", "signature",
-                "signature_alg", "signer_card_id", "pubkey_pem", "revoked_at")
+                "signature_alg", "signer_card_id", "pubkey_pem", "revoked_at",
+                "first_displayed_at", "displayed_by")
         rec = dict(zip(keys, row, strict=True))
         rec["card_revoked_at"] = rec["revoked_at"]  # the name the other approval records use
         return rec
