@@ -226,7 +226,7 @@ def test_stale_quote_is_still_a_stale_quote() -> None:
 def test_a_roll_is_a_futures_rolled_row_with_both_legs(tmp_path: Path) -> None:
     from trading_live_claude.audit.ledger import Ledger
     ledger = Ledger(tmp_path / "ledger", stream="global", session_id="s1")
-    book, paper, roller = _roll_setup(tmp_path, equity=1_000_000.0, ledger=ledger)
+    _book, paper, roller = _roll_setup(tmp_path, equity=1_000_000.0, ledger=ledger)
     roller(equity=paper.equity("PAPER-001"), existing_risk=0.0, open_positions=1)
     (row,) = [r for r in ledger.rows() if r["event"] == "FUTURES_ROLLED"]
     p = row["payload"]

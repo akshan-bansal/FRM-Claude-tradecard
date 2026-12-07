@@ -163,3 +163,8 @@ order_style: {}
 # passive_rest_polls: 3                  # status checks before crossing
 # working_order_check_seconds: 5.0       # the manager's own timer
 
+
+# Disaster exit alert (shadow). When active natural disasters reach 5 and long positions are held in catastrophe-exposed
+# insurers, send a RISK_ALERT (ledger row, log, notification) asking a human to review them for exit. It places no order and
+# never suggests a purchase. Silent on a degraded intel feed. Same on paper and money.
+disaster_watch: true

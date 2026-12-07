@@ -167,6 +167,9 @@ class Settings(BaseSettings):
     oversold_entry_only: str = "ts_momentum"
     parallel_sizing: bool = True             # each poll's entries sized jointly
     mute_alerts: str = ""                    # comma-separated symbols: still traded and journaled
+    # Shadow layer (intel/disaster_watch.py): alerts, and writes a RISK_ALERT row, when disaster activity is elevated and
+    # long positions are held in catastrophe-exposed names, so a human can review them for exit. It orders nothing.
+    disaster_watch: bool = True
     max_round_trip_cost_ratio: float = Field(default=0.0, ge=0.0)  # 0 = off
     params: Literal["default", "wf", "calibrated"] = "default"     # where strategy parameters come from
     sizing_v2: bool = True                   # Kraken's own lot rules; refuses to start without them
@@ -349,6 +352,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "oversold_entry_only",
     "parallel_sizing",
     "mute_alerts",
+    "disaster_watch",
     "max_round_trip_cost_ratio",
     "params",
     "sizing_v2",

@@ -19,6 +19,7 @@ Still open in code, **[checked]**: five ledger events are defined and never emit
 `CARD_REGISTERED`, `CARD_REVOKED`, `FUTURES_ROLLED`); `import jwt` in `brokers/ib_web.py` is lazy and `PyJWT` is not in
 `pyproject.toml`; `venues.py` maps `.L` to `LSE` only (no `LSEETF`); `scripts/feed_diff.py` does not exist; an unlisted
 suffix such as `.DE` falls through to the US venue.
+**Closed 2026-12-07 (code, tests green: 2,826 passed):** the unrouted-suffix fall-through (`UnsupportedVenueError`), `LSEETF` routing (short ETF list, `register_lse_etf`; not run against live IB), `PyJWT` declared, `LICENSE` and author set, `FUTURES_ROLLED`, `SIZED`, `CARD_REGISTERED` and `CARD_REVOKED` emitted, `scripts/feed_diff.py` built (not run: it needs the desk's cached Questrade bars), and the `disaster` exit alert (`intel/disaster_watch.py`, `RISK_ALERT`, setting `disaster_watch`, on by default, orders nothing). **Left, by decision:** `INTENT_DISPLAYED` (the desk panel and the card share one pending route and one token, so a first fetch is not proof the card showed it).
 **Settled since written:** `uv.lock` now lists the `graph` extra (`provides-extras`), so the "`uv.lock` lacks the `graph` extra"
 lines in section 17 are stale; `mypy --strict` has run on the order path and the intel graph, retrieval and sentiment modules;
 `enrich_with_agents` and `debate()` no longer exist (`c848e75`).

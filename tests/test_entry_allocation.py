@@ -224,9 +224,7 @@ def test_parallel_sizing_writes_a_sized_row_for_every_entry_it_allocates(tmp_pat
     from trading_live_claude.audit.ledger import Ledger
     ledger = Ledger(tmp_path / "ledger", stream="test", session_id="s1")
     router, events = _CappedRouter(), []
-    mon = _monitor(router, events, parallel_sizing=True)
-    mon.ledger = ledger
-    mon.step()
+    _monitor(router, events, parallel_sizing=True, ledger=ledger).step()
     sized = [r["payload"] for r in ledger.rows() if r["event"] == "SIZED"]
     assert sorted(p["symbol"] for p in sized) == ["AAA", "BBB", "CCC"]
     assert sum(p["routed"] for p in sized) == 2

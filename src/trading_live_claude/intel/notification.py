@@ -48,6 +48,27 @@ def _bullet(items: list[str]) -> str:
     return "\n".join(f"  · {item}" for item in items)
 
 
+def format_risk_alert(*, kind: str, detail: dict[str, Any]) -> tuple[str, str]:
+    """A watch layer's risk alert. Today the one kind is ``disaster``: review these holdings for exit.
+
+    States what was read, what is held in exposed names, and that nothing was ordered. It never suggests a
+    purchase: the desk does not seek to profit on disasters."""
+    if kind != "disaster":
+        return f"RISK ALERT {kind}", "\n".join(f"{k}: {v}" for k, v in sorted(detail.items()))
+    active = int(detail.get("natural_disasters_active", 0) or 0)
+    accel = float(detail.get("disaster_accel", 1.0) or 1.0)
+    severity = str(detail.get("severity", "elevated"))
+    flagged = [f"{f['symbol']} ({float(f['quantity']):g} held)" for f in (detail.get("flagged") or [])]
+    head = f"{active} active natural disasters" + (f", event flow {accel:.1f}x its baseline" if accel > 1.0 else "")
+    if flagged:
+        body = (f"{head}.\n\nHeld in catastrophe-exposed names, for you to review for exit:\n{_bullet(flagged)}\n\n"
+                "No order has been placed and none will be: this alert is for exits only.")
+    else:
+        body = (f"{head}.\n\nNothing is held in catastrophe-exposed names, so there is nothing to review.\n\n"
+                "No order has been placed and none will be.")
+    return f"RISK ALERT: disaster activity {severity}", body
+
+
 # ---- trading events -----------------------------------------------------------------------------
 
 

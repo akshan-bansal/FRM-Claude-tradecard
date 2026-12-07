@@ -64,6 +64,7 @@ def wiring_rows(settings: Any) -> list[Row]:
             "paper only unless money is set"),
         Row("risk", "require_card / require_basket", f"{settings.require_card} / {settings.require_basket}", "every runner but autonomous"),
         Row("risk", "spectral_var_cap", str(settings.spectral_var_cap), "off unless set"),
+        Row("risk", "disaster_watch", str(settings.disaster_watch), "shadow alert to review held insurers for exit; orders nothing"),
         Row("risk", "order_style", str(settings.order_style or {"all": "market"}),
             "per venue; marketable_limit and passive_limit need max_round_trip_cost_ratio > 0"),
         Row("risk", "passive_rest_polls / working_order_check_seconds",

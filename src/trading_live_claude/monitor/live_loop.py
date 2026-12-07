@@ -23,17 +23,19 @@ from typing import Any, Literal, cast
 
 import pandas as pd
 
+from ..audit.ledger import Ledger
 from ..brokers.base import Broker, BrokerError, StaleQuote
 from ..brokers.models import OrderAction
 from ..data.market import MarketData
 from ..execution.router import OrderIntent, Router
+from ..intel.disaster_watch import DisasterWatch
 from ..intel.interpret import THEME_EXEMPLARS, Thesis
 from ..intel.overlay import OverlayDecision
 from ..logging_setup import get_logger
 from ..models.risk_mitigation import combine
 from ..models.strategy_risk import scalar_from_signals
-from ..risk.equity_watch import EquityWatch
 from ..risk.entry_allocation import EntryCandidate, allocate_entries
+from ..risk.equity_watch import EquityWatch
 from ..risk.hedge import HedgePolicy, hedge_shares, hedge_weight, rebalance_delta
 from ..risk.quantity import WHOLE_UNITS, QuantityRule
 from ..risk.risk_model import HeatAggregation, RiskModel, per_trade_risk, portfolio_risk
@@ -148,6 +150,8 @@ class LiveMonitor:
         oversold_entry_only: frozenset[str] | set[str] | None = None,
         parallel_sizing: bool = False,
         mute_symbols: frozenset[str] | set[str] | None = None,
+        disaster_watch: DisasterWatch | None = None,
+        ledger: Ledger | None = None,
         weight_bias_range: tuple[float, float] = (0.1, 3.0),
     ) -> None:
         self.weight_bias_range = weight_bias_range
@@ -201,6 +205,8 @@ class LiveMonitor:
         # Symbols whose alerts are muted. Signals, sizing, routing and journals are unchanged;
         # only the ``on_event`` notification is skipped (logged as monitor.alert_muted).
         self.mute_symbols = frozenset(s.upper() for s in (mute_symbols or ()))
+        # Shadow layer: asks a human to review held catastrophe-exposed names for exit. Never orders.
+        self.disaster_watch = disaster_watch
         self._pl_peak: dict[str, float] = {}
         self._pl_entry_atr: dict[str, float] = {}
         # Symbols sold by the lock whose entry signal has not yet switched off. A level-style entry
@@ -229,8 +235,8 @@ class LiveMonitor:
         # parameter set versions differently from the default. Installed only when the router has
         # no resolver yet: a caller's explicit one wins.
         self._install_strategy_version_resolver(router)
-        # The router's ledger, so one stream carries the chain from signal to fill.
-        self.ledger = getattr(getattr(router, "inner", router), "ledger", None)
+        # One stream carries the chain from signal to fill: the ledger the caller hands in, else the router's own.
+        self.ledger = ledger if ledger is not None else getattr(getattr(router, "inner", router), "ledger", None)
         self.account_number = account_number
         self.symbols = symbols
         # How the heat gate estimates risk: per-trade model (atr/var/cvar) and aggregation
@@ -1238,6 +1244,31 @@ class LiveMonitor:
 
         inner.strategy_version_for = resolve
 
+    def _note_disaster(self) -> None:
+        """Run the disaster watch once per poll: a ``RISK_ALERT`` ledger row, a log line and a notification.
+
+        Reads the overlay's last snapshot and the held longs, and does nothing else. No intent is built and the
+        Router is never called, so this cannot buy or sell; a failure here is logged and never stops a poll."""
+        watch = self.disaster_watch
+        if watch is None:
+            return
+        try:
+            snap = getattr(self.overlay_for, "last_snapshot", None)
+            if not watch.armed(snap):
+                watch.check(snap, {})              # resets a finished episode; no broker call
+                return
+            held = {p.symbol: float(p.openQuantity) for p in self.broker.positions(self.account_number)}
+            alert = watch.check(snap, held)
+            if alert is None:
+                return
+            payload = alert.to_payload()
+            log.warning("monitor.risk_alert", **{k: v for k, v in payload.items() if k != "kind"}, alert_kind="disaster")
+            if self.ledger is not None:
+                self.ledger.append("RISK_ALERT", payload)
+            self.on_event(MonitorEvent(datetime.now(UTC), "*", "risk_alert", 0.0, payload))
+        except Exception as e:                              # a watch must never take a poll down
+            log.warning("monitor.disaster_watch_failed", error=str(e))
+
     def _note_halt(self) -> None:
         """Alert once when this session's kill-switch trips, and again if it clears and trips again."""
         ks = getattr(getattr(self.router, "inner", self.router), "kill_switch", None)
@@ -1583,6 +1614,7 @@ class LiveMonitor:
             while not self._stop_requested:
                 try:
                     self._note_halt()
+                    self._note_disaster()
                     self.step()
                     # Between polls and on this thread: a refresh reads candles through the same broker.
                     refresh = getattr(self.weight_bias_for, "maybe_refresh", None)

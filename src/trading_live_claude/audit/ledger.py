@@ -66,6 +66,7 @@ LedgerEvent = Literal[
     "FORCED_EXIT",             # the monitor closing a position on Router.check_forced_exits
     "RISK_CHECK", "RISK_TRIMMED", "RISK_REJECTED",
     "KILL_SWITCH_TRIPPED", "KILL_SWITCH_CLEARED",
+    "RISK_ALERT",              # a watch layer asked a human to review something; it places and proposes no order
     # card approval
     "INTENT_CREATED", "INTENT_QUEUED", "INTENT_RELEASED", "INTENT_SENT", "INTENT_DISPLAYED",
     "APPROVED", "REJECTED", "EXPIRED", "SIGNED",

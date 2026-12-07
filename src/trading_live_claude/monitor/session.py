@@ -60,6 +60,7 @@ from ..execution.router import (
 from ..execution.venue_costs import VenueCostModel
 from ..execution.working_orders import WorkingOrders
 from ..intel.apply import OverlaidBias
+from ..intel.disaster_watch import DisasterWatch
 from ..intel.routing import OverlayProvider, PersistenceGate, futures_overrides
 from ..intel.vs_engine import MarketContext, VSInvestmentEngine
 from ..logging_setup import get_logger
@@ -226,6 +227,7 @@ class SessionPlan:
     parallel_sizing: bool
     sizing_v2: bool
     mute_alerts: tuple[str, ...]
+    disaster_watch: bool
     require_card: bool
     card_shim_port: int
     card_shim_host: str
@@ -395,6 +397,7 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         parallel_sizing=bool(pick(o.parallel_sizing, settings.parallel_sizing)),
         sizing_v2=bool(pick(o.sizing_v2, settings.sizing_v2)),
         mute_alerts=_names(pick(o.mute_alerts, settings.mute_alerts), upper=True),
+        disaster_watch=bool(settings.disaster_watch),
         require_card=require_card,
         card_shim_port=int(pick(o.card_shim_port, settings.card_shim_port)),
         card_shim_host=str(pick(o.card_shim_host, settings.card_shim_host)),
@@ -720,7 +723,7 @@ def build_alerter(settings: Any) -> Alerter:
 def alert_emitter(alerter: Alerter, book: StrategyBook, *, label: str = "", currency: str = "",
                   emit: Emit = _quiet) -> Callable[[MonitorEvent], None]:
     """The ``on_event`` for a monitor: echo each event, then format and send entries, exits and hedges."""
-    from ..intel.notification import format_entry, format_exit, format_hedge
+    from ..intel.notification import format_entry, format_exit, format_hedge, format_risk_alert
 
     def _on_event(ev: MonitorEvent) -> None:
         state = "NEW" if ev.is_transition else f"persisting ({ev.poll_count})"
@@ -733,6 +736,8 @@ def alert_emitter(alerter: Alerter, book: StrategyBook, *, label: str = "", curr
             message = ("KILL-SWITCH", f"{ev.detail.get('reason')}\n{next_step}")
         elif ev.kind == "hedge":
             message = format_hedge(symbol=ev.symbol, detail=ev.detail)
+        elif ev.kind == "risk_alert":
+            message = format_risk_alert(kind=str(ev.detail.get("kind", "")), detail=dict(ev.detail))
         elif ev.kind == "entry":
             # wf_record says whether this symbol cleared walk-forward; without it the alert says so.
             message = format_entry(strategy_name=book.name_for(ev.symbol), symbol=ev.symbol, price=ev.price,
@@ -746,7 +751,7 @@ def alert_emitter(alerter: Alerter, book: StrategyBook, *, label: str = "", curr
                                   detail=ev.detail if isinstance(ev.detail, dict) else None)
         if message is not None:
             # The label says which session this is: a phone alert must show whether real money moved.
-            prices = f"Prices in {currency}.\n" if currency and ev.kind != "halt" else ""
+            prices = f"Prices in {currency}.\n" if currency and ev.kind not in ("halt", "risk_alert") else ""
             alerter.send(f"{label} {message[0]}".strip(), prices + message[1])
     return _on_event
 
@@ -1072,6 +1077,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         oversold_entry=OversoldEntry() if plan.oversold_entry else None,
         oversold_entry_only=set(plan.oversold_entry_only),
         parallel_sizing=plan.parallel_sizing, mute_symbols=set(plan.mute_alerts),
+        disaster_watch=DisasterWatch() if plan.disaster_watch else None, ledger=ledger,
         **{**monitor_policy(settings), "forced_exits": plan.forced_exits},
     )
     monitor_ref.append(monitor)
