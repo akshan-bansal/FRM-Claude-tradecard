@@ -63,6 +63,7 @@ LedgerEvent = Literal[
     # signal -> gate
     "STRATEGY_SIGNAL", "SIGNAL_SUPPRESSED", "SIZED",
     "THESIS_SIGNAL",           # what a thesis would have said, in shadow: stream `thesis`, acts on nothing
+    "THESIS_ADVICE",           # what the thesis overlay WOULD have said about one entry or holding: stream `thesis`, acts on nothing
     "FORCED_EXIT",             # the monitor closing a position on Router.check_forced_exits
     "RISK_CHECK", "RISK_TRIMMED", "RISK_REJECTED",
     "KILL_SWITCH_TRIPPED", "KILL_SWITCH_CLEARED",

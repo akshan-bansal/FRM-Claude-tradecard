@@ -184,6 +184,10 @@ class ThesisBook:
             added += 1
         return added
 
+    def record_advice(self, payload: Mapping[str, Any]) -> None:
+        """Append one ``THESIS_ADVICE`` row (the overlay's shadow advice). Not a signal: ``signals()`` never returns it."""
+        self._ledger.append("THESIS_ADVICE", dict(payload))
+
     def signals(self, *, before: datetime | None = None, include_replay: bool = False) -> list[dict[str, Any]]:
         """Recorded signals as of ``before`` (strictly), oldest first. Replays only when asked for."""
         bound = stamp_to_us(before.isoformat()) if before is not None else None
