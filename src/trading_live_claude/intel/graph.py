@@ -166,7 +166,7 @@ class Edge:
         return row
 
     @classmethod
-    def from_row(cls, row: dict[str, Any]) -> "Edge":
+    def from_row(cls, row: dict[str, Any]) -> Edge:
         s = row["subject"]
         o = row["object"]
         assert isinstance(s, list) and isinstance(o, list)
@@ -323,7 +323,8 @@ def event_records_to_edges(
 # while the event is fresh).
 
 from dataclasses import replace as _dc_replace
-from datetime import UTC, datetime as _datetime, timedelta as _timedelta
+from datetime import UTC
+from datetime import datetime as _datetime
 
 
 @dataclass(frozen=True)

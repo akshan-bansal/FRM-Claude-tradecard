@@ -63,11 +63,28 @@ SCALAR_FIELDS: tuple[str, ...] = (
 MIN_HISTORY = 8
 
 
-def load_journal(path: str | Path | None = None, *, complete_only: bool = True) -> pd.DataFrame:
+def is_real_read(row: Mapping[str, Any]) -> bool:
+    """Is this overlay-journal row a genuine observation? The one test every replay should use.
+
+    A row is real when it is not flagged degraded AND it carries something to measure: a strategic-risk reading or
+    a VIX. Before 2026-09-24 the feed could publish ``degraded: false`` on a read with neither (89 of the first 336
+    rows), so the flag alone is not enough for old rows. Applied at READ time: ``state/`` is ground truth and the
+    journal is never rewritten. ``row`` is one journal record (``{"snapshot": {...}, "degraded": ...}``).
+    """
+    snap = row.get("snapshot") or {}
+    if snap.get("degraded") or row.get("degraded"):
+        return False
+    return bool(snap.get("strategic_risk")) or (snap.get("market") or {}).get("equity_vol") is not None
+
+
+def load_journal(path: str | Path | None = None, *, complete_only: bool = True,
+                 real_only: bool = False) -> pd.DataFrame:
     """Load the overlay journal into a time-indexed frame, one row per recorded read.
 
     Degraded records (partial fetches) are dropped by default: their missing inputs would read as
-    genuine drops in risk and corrupt every delta computed across them.
+    genuine drops in risk and corrupt every delta computed across them. ``real_only`` also drops the empty rows
+    that were never flagged (see :func:`is_real_read`); it is off by default so the live feed features, and the
+    reliability audit that counts an empty read as an unavailable one, are unchanged.
     """
     p = Path(path) if path is not None else default_overlay_journal()
     if not p.exists():
@@ -79,6 +96,8 @@ def load_journal(path: str | Path | None = None, *, complete_only: bool = True) 
         rec = json.loads(line)
         snap = rec.get("snapshot", {})
         if complete_only and snap.get("degraded"):
+            continue
+        if real_only and not is_real_read(rec):
             continue
         row: dict[str, object] = {"as_of": pd.to_datetime(rec.get("as_of"), utc=True)}
         for f in SCALAR_FIELDS:

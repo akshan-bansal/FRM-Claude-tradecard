@@ -23,7 +23,6 @@ from __future__ import annotations
 
 from typing import Any
 
-
 # ---- helpers ------------------------------------------------------------------------------------
 
 def _pct(x: float, digits: int = 2) -> str:
@@ -136,8 +135,8 @@ def format_entry(
     else:
         lines.append("")
         lines.append("Why this trade:")
-        lines.append(f"  Symbol is NOT in WALK_FORWARD_VALIDATED. This entry is a live-strategy "
-                     f"signal without walk-forward evidence — treat with corresponding caution.")
+        lines.append("  Symbol is NOT in WALK_FORWARD_VALIDATED. This entry is a live-strategy "
+                     "signal without walk-forward evidence — treat with corresponding caution.")
 
     # --- Sizing chain — the WHAT of the sized position.
     mitig = detail.get("mitigation") or {}

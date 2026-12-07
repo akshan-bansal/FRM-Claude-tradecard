@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from trading_live_claude.curves import log_ramp
+from trading_live_claude.intel.history import is_real_read
 from trading_live_claude.intel.interpret import interpret
 from trading_live_claude.intel.overlay import IntelSnapshot
 
@@ -189,10 +190,7 @@ def intensity(
 
 def _is_real(row: dict[str, Any]) -> bool:
     """Skip degraded rows and the empty rows that are not flagged degraded (no index, no VIX)."""
-    s = row.get("snapshot") or {}
-    if s.get("degraded") or row.get("degraded"):
-        return False
-    return bool(s.get("strategic_risk")) or (s.get("market") or {}).get("equity_vol") is not None
+    return is_real_read(row)
 
 
 def load_history(

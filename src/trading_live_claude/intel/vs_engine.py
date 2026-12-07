@@ -74,7 +74,7 @@ class MarketContext:
         *,
         universe_size: int | None = None,
         notes: tuple[str, ...] = (),
-    ) -> "MarketContext":
+    ) -> MarketContext:
         """Lift optional columns from a strategy signal row (pandas.Series or dict-like).
 
         Strategies MAY emit any of these columns from ``generate_signals``:
@@ -98,7 +98,7 @@ class MarketContext:
                 return None
             # NaN check without importing numpy
             try:
-                if v != v:  # noqa: PLR0124  (NaN != NaN)
+                if v != v:
                     return None
             except TypeError:
                 pass
@@ -179,12 +179,12 @@ class VSInvestmentEngine:
 
     def explain(
         self,
-        intent: "OrderIntent",
+        intent: OrderIntent,
         *,
         broker: str,
         market: MarketContext | None = None,
-        overlay_snapshot: "IntelSnapshot | None" = None,
-        overlay_decisions: "list[OverlayDecision] | None" = None,
+        overlay_snapshot: IntelSnapshot | None = None,
+        overlay_decisions: list[OverlayDecision] | None = None,
         sizing_chain: list[str] | None = None,
     ) -> tuple[str, str]:
         """Return ``(thesis, intel_ref)``. Persists a JSON writeup as a side effect."""
@@ -227,7 +227,7 @@ class VSInvestmentEngine:
 
     @staticmethod
     def _reason_clauses(
-        intent: "OrderIntent", broker: str, m: MarketContext
+        intent: OrderIntent, broker: str, m: MarketContext
     ) -> tuple[list[str], list[str]]:
         """Return ``(core_clauses, note_clauses)``. Notes are droppable.
 
@@ -282,8 +282,8 @@ class VSInvestmentEngine:
     def _overlay_clauses(
         broker: str,
         symbol: str,
-        snap: "IntelSnapshot | None",
-        decisions: "list[OverlayDecision] | None",
+        snap: IntelSnapshot | None,
+        decisions: list[OverlayDecision] | None,
     ) -> tuple[str, dict[str, float], list[str]]:
         warnings: list[str] = []
         overlay_map: dict[str, float] = {}
@@ -347,12 +347,12 @@ class VSInvestmentEngine:
         return joined
 
     @staticmethod
-    def _intel_ref(intent: "OrderIntent", broker: str) -> str:
+    def _intel_ref(intent: OrderIntent, broker: str) -> str:
         """Stable-ish id so a re-run of the same intent picks the same writeup file."""
         h = hashlib.sha256(
             f"{intent.strategy}|{broker}|{intent.symbol}|{intent.action.value}|"
             f"{intent.shares}|{intent.entry:.4f}|{intent.timestamp.isoformat()}"
-            .encode("utf-8")
+            .encode()
         ).hexdigest()[:16]
         return f"vs_{h}"
 
