@@ -64,3 +64,33 @@ def _utc(mo: int, d: int, h: int, mi: int = 0) -> datetime:
 ])
 def test_regular_trading_hours(symbol: str, ts: datetime, expected: bool) -> None:
     assert market_open(symbol, ts) is expected
+
+
+@pytest.mark.parametrize("symbol", ["SAP.DE", "AIR.PA", "ASML.AS", "NESN.SW", "D05.SI", "sap.de"])
+def test_an_unrouted_exchange_suffix_is_refused_not_sent_to_the_us_venue(symbol: str) -> None:
+    from trading_live_claude.venues import UnsupportedVenueError
+    with pytest.raises(UnsupportedVenueError, match="not routed"):
+        venue_for(symbol)
+    with pytest.raises(UnsupportedVenueError):
+        currency_of(symbol)
+
+
+@pytest.mark.parametrize("symbol", ["BRK.B", "BF.B", "SRU.UN.TO", "XIC.TO", "ABC.WS"])
+def test_class_and_unit_suffixes_still_route_as_before(symbol: str) -> None:
+    assert venue_for(symbol)[0].code in {"US", "TSX"}
+
+
+def test_london_etfs_route_to_the_etf_exchange_and_stocks_stay_on_lse() -> None:
+    etf, bare = venue_for("ISF.L")
+    assert (etf.code, etf.ib_exchange, bare, etf.currency) == ("LSEETF", "LSEETF", "ISF", "GBP")
+    assert venue_for("VOD.L")[0].ib_exchange == "LSE"
+    assert market_open("ISF.L", _utc(9, 14, 10, 0)) is True
+
+
+def test_register_lse_etf_adds_a_ticker() -> None:
+    from trading_live_claude.venues import _LSE_ETFS, register_lse_etf
+    try:
+        register_lse_etf("zzzz")
+        assert venue_for("ZZZZ.L")[0].code == "LSEETF"
+    finally:
+        _LSE_ETFS.discard("ZZZZ")

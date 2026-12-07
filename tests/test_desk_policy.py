@@ -64,3 +64,10 @@ def test_non_cad_usd_book_must_size_itself_explicitly() -> None:
     with pytest.raises(VenuePolicyError, match="--min-ticket"):
         require_explicit_book_sizing("GBP", 75_000.0, None)
     require_explicit_book_sizing("JPY", 15_000_000.0, 15_000.0)
+
+
+def test_ib_book_refuses_an_equity_on_an_unrouted_exchange() -> None:
+    from trading_live_claude.desk_policy import VenuePolicyError, assert_no_crypto_on_ib
+    assert_no_crypto_on_ib(["AAPL", "XIC.TO", "ISF.L", "BRK.B", "/ES"])
+    with pytest.raises(VenuePolicyError, match="SAP.DE"):
+        assert_no_crypto_on_ib(["AAPL", "SAP.DE"])

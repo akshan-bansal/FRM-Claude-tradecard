@@ -5,7 +5,7 @@ description = "Claude Code-driven algorithmic trading framework for Interactive 
 readme = "README.md"
 requires-python = ">=3.13"
 license = { text = "MIT" }
-authors = [{ name = "pouria" }]
+authors = [{ name = "Akshan Bansal" }]
 dependencies = [
     "httpx>=0.27",
     "hishel>=0.0.30",
@@ -23,6 +23,8 @@ dependencies = [
     "tabulate>=0.9",
     "structlog>=24.1",
     "pyarrow>=16.0",
+    # brokers/ib_web.py mints the Client Portal client assertion with it (imported lazily). RS256 uses cryptography.
+    "PyJWT>=2.8",
 ]
 
 [project.optional-dependencies]

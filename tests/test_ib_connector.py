@@ -94,6 +94,14 @@ def test_the_suffix_picks_the_listing_and_sse_replies_parse(tmp_path: Path) -> N
 
 
 @respx.mock
+def test_a_london_etf_is_found_on_its_own_exchange_code(tmp_path: Path) -> None:
+    isf = {"underlying_contract_id": 9001, "exchange": "LSEETF", "symbol": "ISF", "country_code": "GB",
+           "sections": [{"security_type": "STK"}]}
+    b, _ = _broker(tmp_path, {"search_contracts": {"results": [isf]}}, sse=True)
+    assert b.resolve("ISF.L").contract_id == 9001
+
+
+@respx.mock
 def test_an_ambiguous_ticker_is_refused(tmp_path: Path) -> None:
     b, _ = _broker(tmp_path, {"search_contracts": {"results": [SPY, SPY]}})
     with pytest.raises(BrokerError, match="need exactly one"):

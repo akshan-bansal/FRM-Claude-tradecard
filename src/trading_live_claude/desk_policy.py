@@ -13,7 +13,7 @@ rather than one commingled book normalized through spot FX.
 """
 from __future__ import annotations
 
-from .venues import currency_of
+from .venues import UnsupportedVenueError, currency_of, venue_for
 
 
 class VenuePolicyError(ValueError):
@@ -43,10 +43,19 @@ def assert_ib_futures_only(symbols: list[str]) -> None:
 
 
 def assert_no_crypto_on_ib(symbols: list[str]) -> None:
-    """Crypto trades on Kraken only; IB carries equities and derivatives."""
+    """Crypto trades on Kraken only; IB carries equities and derivatives. An equity on an unrouted exchange is refused too."""
     crypto = sorted(s for s in symbols if is_crypto(s))
     if crypto:
         raise VenuePolicyError(f"Crypto trades on Kraken, not IB (desk venue split): {', '.join(crypto)}.")
+    unrouted = []
+    for s in symbols:
+        if is_equity(s):
+            try:
+                venue_for(s)
+            except UnsupportedVenueError as exc:
+                unrouted.append(str(exc))
+    if unrouted:
+        raise VenuePolicyError("; ".join(unrouted))
 
 
 def assert_kraken_crypto_only(symbols: list[str]) -> None:
