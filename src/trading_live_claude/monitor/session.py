@@ -71,6 +71,7 @@ from ..risk.spectral_var import attach_spectral_gate
 from ..signals.candle_exit import CandleExit
 from ..signals.overbought_exit import OverboughtExit
 from ..signals.oversold_entry import OversoldEntry
+from ..signals.policy import SignalPolicy, resolve_policies
 from ..signals.profit_lock import ProfitLock
 from ..strategies import STRATEGIES
 from ..strategies.base import Strategy
@@ -903,6 +904,16 @@ def _sizing_policy(plan: SessionPlan, feed: Broker, router: Any, state_dir: Path
                         journal_path=state_dir / "sizing_decisions.jsonl", session_id=session_id)
 
 
+def policies_for_plan(plan: SessionPlan) -> dict[str, SignalPolicy]:
+    """The legs each strategy in this session runs, read from the plan's flags (see ``signals.policy``)."""
+    return resolve_policies(
+        [n for n in (plan.strategy, *plan.strategy_map.values()) if n],
+        profit_lock=plan.profit_lock, profit_lock_exempt=plan.profit_lock_exempt,
+        candle_exit=plan.candle_exit, candle_exit_exempt=plan.candle_exit_exempt,
+        overbought_exit=plan.overbought_exit, overbought_exit_exempt=plan.overbought_exit_exempt,
+        oversold_entry=plan.oversold_entry, oversold_entry_only=plan.oversold_entry_only)
+
+
 def _announce(plan: SessionPlan, session_id: str | None, state_dir: Path, emit: Emit) -> None:
     """Say which optional behaviour this session is running with."""
     emit(f"prices in {plan.account_currency}: every quote, position and gate figure is converted at the Bank of "
@@ -919,6 +930,9 @@ def _announce(plan: SessionPlan, session_id: str | None, state_dir: Path, emit: 
     if plan.oversold_entry:
         emit(f"oversold entry ON: adds a tranche to a held trend position. Applies to: "
              f"{', '.join(plan.oversold_entry_only) or 'none'}. Not walk-forward calibrated.")
+    if plan.profit_lock or plan.candle_exit or plan.overbought_exit or plan.oversold_entry:
+        for pol in policies_for_plan(plan).values():
+            emit(f"signal policy: {pol.describe()}")
     if plan.mute_alerts:
         emit(f"alerts muted for: {', '.join(plan.mute_alerts)} (still traded and journaled).")
     if plan.limits.get("max_round_trip_cost_ratio"):

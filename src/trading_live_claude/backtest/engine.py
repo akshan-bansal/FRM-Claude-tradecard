@@ -33,6 +33,7 @@ class Trade:
     exit_price: float
     pnl_pct: float
     bars_held: int
+    exit_reason: str = ""      # which leg closed it (signals.generator.EXIT_REASONS); "" if still open at the end
 
 
 @dataclass
@@ -47,6 +48,24 @@ class BacktestResult:
     trades: list[Trade]
     metrics: Metrics
     warnings: list[str] = field(default_factory=list)
+
+    def exit_attribution(self) -> dict[str, dict[str, float]]:
+        """Per exit leg: how many trades it closed, their mean return, and their summed return.
+
+        Measures each leg directly instead of inferring it from A/B deltas. A trade the data ran
+        out on has no reason and is left out. Summed return is the arithmetic sum of ``pnl_pct``,
+        a size-free tally for comparing legs, not the equity contribution.
+        """
+        out: dict[str, dict[str, float]] = {}
+        for t in self.trades:
+            if not t.exit_reason:
+                continue
+            row = out.setdefault(t.exit_reason, {"n": 0.0, "mean_pnl_pct": 0.0, "sum_pnl_pct": 0.0})
+            row["n"] += 1
+            row["sum_pnl_pct"] += t.pnl_pct
+        for row in out.values():
+            row["mean_pnl_pct"] = row["sum_pnl_pct"] / row["n"]
+        return out
 
     def summary_markdown(self) -> str:
         m = self.metrics
@@ -106,7 +125,7 @@ class BacktestEngine:
             raise ValueError(f"warmup_bars must leave a bar to score; got {warmup_bars} of {len(df)}")
         ctx = StrategyContext(symbol=symbol, timeframe=timeframe)
         signals = strategy.generate_signals(df, ctx)
-        position = SignalSet(signals).to_positions(
+        position, exit_reason = SignalSet(signals).to_positions_with_reasons(
             atr_stop_mult=strategy.stop_atr_mult,
             trail_atr_mult=strategy.trail_atr_mult,
             time_stop_bars=strategy.time_stop_bars,
@@ -123,7 +142,7 @@ class BacktestEngine:
         transition = position.diff().abs().fillna(0)
         cost = transition * per_side
         strat_ret = position.shift(1).fillna(0) * bar_ret - cost
-        ledger_signals, ledger_position = signals, position
+        ledger_signals, ledger_position, ledger_reason = signals, position, exit_reason
         if warmup_bars:
             # What is held into the first scored bar is bought there, at the prior close: the pick
             # scored here may not be what ran before it, and a position that paid nothing to arrive
@@ -132,12 +151,13 @@ class BacktestEngine:
             strat_ret.iloc[0] -= abs(float(position.iloc[warmup_bars - 1])) * per_side
             ledger_signals = signals.iloc[warmup_bars - 1:]
             ledger_position = position.iloc[warmup_bars - 1:]
+            ledger_reason = exit_reason.iloc[warmup_bars - 1:]
             signals = signals.iloc[warmup_bars:]
             position = position.iloc[warmup_bars:]
         equity = self.starting_equity * (1.0 + strat_ret).cumprod()
 
         # trade ledger
-        trades = self._build_trade_ledger(ledger_signals, ledger_position)
+        trades = self._build_trade_ledger(ledger_signals, ledger_position, ledger_reason)
         trade_pnls = [t.pnl_pct for t in trades]
 
         metrics = compute_metrics(equity, strat_ret, trade_pnls, position)
@@ -172,7 +192,8 @@ class BacktestEngine:
             warnings=warnings,
         )
 
-    def _build_trade_ledger(self, signals: pd.DataFrame, position: pd.Series) -> list[Trade]:
+    def _build_trade_ledger(self, signals: pd.DataFrame, position: pd.Series,
+                            exit_reason: pd.Series | None = None) -> list[Trade]:
         """Round-trips from the position track. Handles longs (+1) and shorts (-1),
         including a direct long↔short flip, which closes one trade and opens the next."""
         trades: list[Trade] = []
@@ -193,6 +214,7 @@ class BacktestEngine:
                     exit_price=exit_price,
                     pnl_pct=pnl_pct,
                     bars_held=i - entry_idx,
+                    exit_reason=str(exit_reason.iloc[i]) if exit_reason is not None else "",
                 )
             )
             side = 0

@@ -19,6 +19,11 @@ from .overbought_exit import OverboughtExit
 from .profit_lock import ProfitLock
 
 
+#: What ``exit_reason`` can say. ``strategy`` is the strategy's own exit; the rest are the legs layered on it.
+EXIT_REASONS: tuple[str, ...] = ("strategy", "atr_stop", "trail_stop", "profit_lock", "candle_exit",
+                                 "overbought_exit", "time_stop")
+
+
 @dataclass
 class SignalSet:
     """A strategy's output. ``entry`` and ``exit`` are bool-like (1/0)."""
@@ -36,7 +41,30 @@ class SignalSet:
         candle_exit: CandleExit | None = None,
         overbought_exit: OverboughtExit | None = None,
     ) -> pd.Series:
+        """The position track alone; see :meth:`to_positions_with_reasons` for the rules and the exit tags."""
+        return self.to_positions_with_reasons(
+            atr_stop_mult=atr_stop_mult, trail_atr_mult=trail_atr_mult, time_stop_bars=time_stop_bars,
+            profit_lock=profit_lock, round_trip_cost_frac=round_trip_cost_frac,
+            candle_exit=candle_exit, overbought_exit=overbought_exit)[0]
+
+    def to_positions_with_reasons(
+        self,
+        *,
+        atr_stop_mult: float | None = None,
+        trail_atr_mult: float | None = None,
+        time_stop_bars: int | None = None,
+        profit_lock: ProfitLock | None = None,
+        round_trip_cost_frac: float = 0.0,
+        candle_exit: CandleExit | None = None,
+        overbought_exit: OverboughtExit | None = None,
+    ) -> tuple[pd.Series, pd.Series]:
         """Materialize a position track in ``{-1, 0, +1}`` from entry/exit signals.
+
+        Returns ``(position, exit_reason)``. ``exit_reason`` is aligned to ``position`` and is ``""``
+        except on a bar that closes a position, where it names the leg that closed it
+        (:data:`EXIT_REASONS`). When the strategy's own exit and a stop fire on the same bar the
+        strategy is credited, because it would have closed the position without the stop, so each
+        leg's count is what it changed. Tagging is bookkeeping: it never alters the position track.
 
         * **Long** — BUY on ``entry`` while flat, CLOSE on ``exit`` while long.
         * **Short** (optional) — SELL on ``short_entry`` while flat, COVER on ``short_exit``
@@ -108,38 +136,41 @@ class SignalSet:
         # paying a round trip per poll live.
         lockout = 0
         out = [0] * n
+        reasons = [""] * n
         for i in range(n):
             if pos != 0:
                 bars_held += 1
                 extreme = max(extreme, close[i]) if pos == 1 else min(extreme, close[i])
                 stop_hit = False
+                why = ""                            # the first leg to fire, for the exit tag only
                 if pos == 1:
                     if atr_stop_mult is not None and entry_atr > 0.0 and close[i] <= entry_px - atr_stop_mult * entry_atr:
-                        stop_hit = True
+                        stop_hit, why = True, why or "atr_stop"
                     if trail_atr_mult is not None and atr_arr is not None and close[i] <= extreme - trail_atr_mult * atr_arr[i]:
-                        stop_hit = True
+                        stop_hit, why = True, why or "trail_stop"
                 else:
                     if atr_stop_mult is not None and entry_atr > 0.0 and close[i] >= entry_px + atr_stop_mult * entry_atr:
-                        stop_hit = True
+                        stop_hit, why = True, why or "atr_stop"
                     if trail_atr_mult is not None and atr_arr is not None and close[i] >= extreme + trail_atr_mult * atr_arr[i]:
-                        stop_hit = True
+                        stop_hit, why = True, why or "trail_stop"
                 if profit_lock is not None and profit_lock.hit(
                         side=pos, price=close[i], entry=entry_px, extreme=extreme, atr=entry_atr,
                         round_trip_cost_frac=round_trip_cost_frac):
-                    stop_hit = True
+                    stop_hit, why = True, why or "profit_lock"
                     lockout = pos
                 if pos == 1 and i > 0:
                     for sx, prev_fired in signal_exits:
                         if prev_fired[i] and sx.armed(entry=entry_px, ref_price=close[i - 1],
                                                       atr=entry_atr,
                                                       round_trip_cost_frac=round_trip_cost_frac):
-                            stop_hit = True
+                            stop_hit, why = True, why or ("candle_exit" if sx is candle_exit else "overbought_exit")
                             lockout = pos
                             break
                 if time_stop_bars is not None and bars_held >= time_stop_bars:
-                    stop_hit = True
+                    stop_hit, why = True, why or "time_stop"
                 base_exit = exit_[i] == 1 if pos == 1 else (s_exit is not None and s_exit[i] == 1)
                 if base_exit or stop_hit:
+                    reasons[i] = "strategy" if base_exit else why
                     pos = 0
             if pos == 0:
                 long_sig = entry[i] == 1
@@ -162,7 +193,8 @@ class SignalSet:
                     entry_atr = atr_arr[i] if atr_arr is not None else 0.0
                     bars_held = 0
             out[i] = pos
-        return pd.Series(out, index=df.index, name="position")
+        return (pd.Series(out, index=df.index, name="position"),
+                pd.Series(reasons, index=df.index, name="exit_reason"))
 
 
 def candidate_strength(df: pd.DataFrame) -> pd.Series:
