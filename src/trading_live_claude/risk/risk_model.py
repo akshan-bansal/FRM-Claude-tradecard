@@ -11,7 +11,10 @@ gate can budget on tail risk and credit diversification without any change to it
   * :func:`portfolio_risk` — how open positions aggregate. ``"sum"`` is the naive,
     correlation-blind total (the current behaviour); ``"corr"`` combines the per-position
     dollar risks through the correlation of their returns, ``sqrt(r' rho r)``, so two
-    correlated bank positions no longer count as fully independent risk.
+    correlated bank positions no longer count as fully independent risk. ``"corr_mp"`` is the
+    same, with the correlation first passed through the Marchenko-Pastur filter
+    (:func:`denoise_for_heat`): a sample correlation from ``T`` bars on ``N`` names carries
+    estimation noise that can make two unrelated positions look like they hedge each other.
 
 Both are pure functions of the numbers/return series handed in, so they run and test with no
 broker. Missing or too-short return history degrades safely to the ATR estimate / the sum.
@@ -27,7 +30,7 @@ import pandas as pd
 from .tail import expected_shortfall, value_at_risk
 
 RiskModel = Literal["atr", "var", "cvar"]
-HeatAggregation = Literal["sum", "corr"]
+HeatAggregation = Literal["sum", "corr", "corr_mp"]
 
 _MIN_OBS = 20  # returns shorter than this can't support a tail/correlation estimate
 
@@ -82,6 +85,33 @@ def lead_lag_corr(frame: pd.DataFrame, lags: int = 1) -> np.ndarray:
     return np.asarray(rho, dtype=float)
 
 
+def denoise_for_heat(rho: np.ndarray, n_obs: int) -> np.ndarray:
+    """Marchenko-Pastur-filtered ``rho``, or ``rho`` itself whenever the filter cannot be trusted.
+
+    The filter needs more bars than names (``N < T``) and a finite result; anything else returns
+    the raw matrix, so the opt-in ``"corr_mp"`` can only differ from ``"corr"`` when it has
+    something to say. It also returns the raw matrix when no eigenvalue clears the signal threshold:
+    with few names on a short window the Tracy-Widom margin can leave even a real market mode
+    "inside the noise" (measured: three Kraken names on 30 bars, 24% of books), and replacing that
+    with the identity would erase true correlation, which understates heat, the unsafe direction.
+
+    The settings are pinned to ``analysis.rmt``'s defaults (``tw_sigmas=2``, ``lower_cut=0``,
+    constant noise level, one-pass sigma2), so the number is reproducible.
+    """
+    n = int(rho.shape[0])
+    if n < 2 or n_obs <= n:
+        return rho
+    from ..analysis.rmt import denoise_correlation  # lazy: analysis/__init__ is heavy, opt-in only
+    try:
+        den = denoise_correlation(rho, n_obs)
+    except (ValueError, np.linalg.LinAlgError):
+        return rho
+    if not bool((den.eigenvalues > den.threshold).any()):
+        return rho
+    clean = den.clean_corr
+    return clean if bool(np.isfinite(clean).all()) else rho
+
+
 def portfolio_risk(
     risks: Mapping[str, float],
     returns: Mapping[str, pd.Series | None],
@@ -94,7 +124,8 @@ def portfolio_risk(
 
     ``"sum"`` totals them (assumes everything moves together). ``"corr"`` combines the risks
     of names with overlapping return history via ``sqrt(r' rho r)`` — crediting
-    diversification — and adds any name lacking history at its standalone risk.
+    diversification — and adds any name lacking history at its standalone risk. ``"corr_mp"``
+    does the same on a Marchenko-Pastur-denoised ``rho`` (see :func:`denoise_for_heat`).
     """
     positive = {s: float(r) for s, r in risks.items() if r and r > 0}
     total = sum(positive.values())
@@ -117,6 +148,8 @@ def portfolio_risk(
         return float(total)
 
     rho = lead_lag_corr(frame, lead_lag) if lead_lag > 0 else frame.corr().to_numpy()
+    if method == "corr_mp":
+        rho = denoise_for_heat(rho, len(frame))
     r = np.array([positive[s] for s in frame.columns], dtype=float)
     combined = float(np.sqrt(max(float(r @ rho @ r), 0.0)))
     # Names without usable history contribute their standalone risk additively.

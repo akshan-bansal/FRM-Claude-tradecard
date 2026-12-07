@@ -24,6 +24,8 @@ risk_model: cvar                    # how the heat gate estimates per-trade risk
                                     #   atr  = ATR-stop loss
 heat_aggregation: corr              # how open positions combine for the heat gate:
                                     #   corr = covariance-aware, credits diversification (default)
+                                    #   corr_mp = corr, with the correlation Marchenko-Pastur
+                                    #             denoised first (opt-in; needs more bars than names)
                                     #   sum  = naive total, correlation-blind
 daily_loss_limit_pct: 0.03          # -3% halts new entries today
 max_drawdown_kill_switch: 0.03      # -3% trips kill-switch automatically (tightened 2026-09-08)

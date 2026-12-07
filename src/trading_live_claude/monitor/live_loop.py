@@ -516,7 +516,7 @@ class LiveMonitor:
                     px = self._last_mark(sym)
             open_notional += abs(qty) * px
             rets: pd.Series | None = None
-            if self.risk_model != "atr" or self.heat_aggregation == "corr":
+            if self.risk_model != "atr" or self.heat_aggregation in ("corr", "corr_mp"):
                 try:
                     rets = self._daily_returns(sym)
                 except Exception:
@@ -1583,7 +1583,7 @@ class LiveMonitor:
         for sym, qty in open_positions.items():
             px = self._last_mark(sym) if not self._is_open(sym) else self._exit_price(sym)
             rets: pd.Series | None = None
-            if self.risk_model != "atr" or self.heat_aggregation == "corr":
+            if self.risk_model != "atr" or self.heat_aggregation in ("corr", "corr_mp"):
                 try:
                     rets = self._daily_returns(sym)
                 except Exception:

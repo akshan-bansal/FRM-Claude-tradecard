@@ -3680,6 +3680,23 @@ Mechanics are easy; both open questions are about trust, so they are yours.
   on crypto). Pin the estimator and the lower cut, record them, and treat a denoised matrix as a
   change to position sizing that needs a before/after — not a drop-in improvement.
 
+  **Status 2026-12-07 — entry point 1 built, opt-in, not adopted.** `heat_aggregation: corr_mp`
+  (default stays `corr`) runs the same Dimson / sample rho through `risk_model.denoise_for_heat`:
+  `denoise_correlation` pinned at `tw_sigmas=2`, `lower_cut=0`, constant noise level, one-pass
+  sigma2 (not iterated). It falls back to the raw matrix when `N >= T`, on a non-finite result, and
+  when no eigenvalue clears the signal threshold. That last guard is from the measurement: three
+  names on 30 bars were collapsed to the identity in 24% of books, erasing real correlation
+  (0.41-0.66 in the test case), which understates heat. Measured with `scripts/rmt_heat_measure.py`
+  on 20 Kraken daily series (719 bars, 2024-12 to 2026-12), 9,600 random books of 3/5/8/12 names at
+  T = 30/60/120/250, lognormal per-name risks, scored against the forward 30-bar realised combined
+  risk: median `corr_mp / corr` is 0.998-1.000; verdict flips at caps on the 25th/50th/75th
+  percentile of `corr` risk are 0.2-1.7% of book-caps; the forecast error is 43.0 for `corr` against
+  43.3 for `corr_mp`, with `corr_mp` closer in 47% of books. **No evidence it predicts book risk
+  better, so no reason to adopt it**; at the example `max_open_positions: 3` there is almost
+  nothing to filter (two noise eigenvalues averaged). The case for it rests on a wider book, which
+  has not been approved. Cost when selected: about +0.2 ms per `portfolio_risk` call (0.76 ms to 0.95 ms
+  at N = 3), nothing when not. Entry points 2 and 3 are not started.
+
 - **Intel thesis layer — fix the inputs and the gates before adding theses (user decision
   2026-09-22, not started).** Question raised: only 2 of the 8 theses fire consistently, so should
   we build more on top of them? Answer: not yet, and these four steps first. Evidence is in the

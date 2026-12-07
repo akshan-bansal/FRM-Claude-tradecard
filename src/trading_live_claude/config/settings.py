@@ -87,9 +87,10 @@ class Settings(BaseSettings):
     portfolio_heat_cap: float = Field(default=0.05, ge=0.001, le=1.0)
     # Risk estimate the heat gate budgets on. risk_model: "cvar" (Expected Shortfall tail,
     # default) | "var" | "atr" (ATR-stop loss). heat_aggregation: "corr" (covariance-aware,
-    # credits diversification, default) | "sum" (correlation-blind total).
+    # credits diversification, default) | "corr_mp" (the same on a Marchenko-Pastur-denoised
+    # correlation, opt-in) | "sum" (correlation-blind total).
     risk_model: str = Field(default="cvar", pattern="^(atr|var|cvar)$")
-    heat_aggregation: str = Field(default="corr", pattern="^(sum|corr)$")
+    heat_aggregation: str = Field(default="corr", pattern="^(sum|corr|corr_mp)$")
     daily_loss_limit_pct: float = Field(default=0.03, ge=0.001, le=0.2)
     # Kill-switch tightened 2026-09-08 from 0.10 → 0.03. Empirical rationale:
     # 8% halted only after $8k paper loss on $100k; 3% catches runaway concentration

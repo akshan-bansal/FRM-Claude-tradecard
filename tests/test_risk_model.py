@@ -72,3 +72,81 @@ def test_names_without_history_added_standalone() -> None:
     combined = portfolio_risk(risks, {"A": r, "B": r.copy(), "C": None}, method="corr")
     assert combined == pytest.approx(250.0, abs=1e-6)
 
+
+
+# ---- corr_mp: Marchenko-Pastur-denoised heat aggregation (opt-in) ------------------
+
+def _panel(n_names: int, n_obs: int, seed: int = 0, factor: float = 0.0) -> dict[str, pd.Series]:
+    rng = np.random.default_rng(seed)
+    common = rng.normal(0.0, 0.01, n_obs)
+    return {f"S{i}": pd.Series(factor * common + rng.normal(0.0, 0.01, n_obs)) for i in range(n_names)}
+
+
+def test_default_aggregation_is_unchanged_by_the_new_option() -> None:
+    assert Settings().heat_aggregation == "corr"
+    assert Settings(heat_aggregation="corr_mp").heat_aggregation == "corr_mp"
+    with pytest.raises(ValueError):
+        Settings(heat_aggregation="mp")
+
+
+def test_corr_mp_is_deterministic_and_does_not_touch_corr() -> None:
+    rets = _panel(6, 80, seed=3, factor=1.0)
+    risks = {s: 100.0 for s in rets}
+    before = portfolio_risk(risks, rets, method="corr")
+    a = portfolio_risk(risks, rets, method="corr_mp")
+    b = portfolio_risk(risks, rets, method="corr_mp")
+    assert a == b
+    assert portfolio_risk(risks, rets, method="corr") == before
+
+
+def test_corr_mp_stays_between_the_independent_and_fully_correlated_bounds() -> None:
+    rets = _panel(6, 80, seed=4, factor=1.0)
+    risks = {s: 100.0 for s in rets}
+    got = portfolio_risk(risks, rets, method="corr_mp")
+    assert 100.0 * np.sqrt(len(risks)) - 1e-6 <= got <= sum(risks.values()) + 1e-6
+
+
+def test_corr_mp_refuses_to_filter_when_names_outnumber_bars() -> None:
+    # 25 names on 22 bars: the filter has no basis (N >= T), so the answer is plain "corr".
+    rets = _panel(25, 22, seed=5, factor=0.5)
+    risks = {s: 50.0 for s in rets}
+    assert portfolio_risk(risks, rets, method="corr_mp") == portfolio_risk(risks, rets, method="corr")
+
+
+def test_corr_mp_falls_back_to_sum_without_history_like_corr() -> None:
+    risks = {"A": 100.0, "B": 50.0}
+    assert portfolio_risk(risks, {"A": None, "B": None}, method="corr_mp") == 150.0
+    assert portfolio_risk(risks, {"A": _rets(n=5), "B": _rets(n=5)}, method="corr_mp") == 150.0
+
+
+def test_corr_mp_with_lead_lag_runs_and_is_bounded() -> None:
+    rets = _panel(5, 90, seed=6, factor=1.0)
+    risks = {s: 100.0 for s in rets}
+    got = portfolio_risk(risks, rets, method="corr_mp", lead_lag=1)
+    assert 0.0 < got <= sum(risks.values()) + 1e-6
+
+
+def test_denoise_for_heat_returns_a_valid_unit_diagonal_psd_matrix() -> None:
+    from trading_live_claude.risk.risk_model import denoise_for_heat
+    frame = pd.DataFrame(_panel(8, 120, seed=7, factor=1.0))
+    out = denoise_for_heat(frame.corr().to_numpy(), len(frame))
+    assert np.allclose(np.diag(out), 1.0)
+    assert np.allclose(out, out.T)
+    assert np.linalg.eigvalsh(out).min() > -1e-9
+
+
+def test_denoise_for_heat_never_erases_correlation_when_nothing_clears_the_signal_threshold() -> None:
+    # Seed 13: three names on 30 bars, pairwise correlation 0.41-0.66, no eigenvalue above the MP edge
+    # plus its Tracy-Widom margin. The bare filter returns the identity (all correlation gone); the
+    # heat gate must keep the raw matrix, since erasing real correlation understates open risk.
+    from trading_live_claude.analysis.rmt import denoise_correlation
+    from trading_live_claude.risk.risk_model import denoise_for_heat
+    rng = np.random.default_rng(13)
+    common = rng.normal(0.0, 0.01, 30)
+    frame = pd.DataFrame({f"S{i}": 0.8 * common + rng.normal(0.0, 0.01, 30) for i in range(3)})
+    rho = frame.corr().to_numpy()
+    assert np.allclose(denoise_correlation(rho, 30).clean_corr, np.eye(3), atol=0.05)   # the failure mode
+    assert np.array_equal(denoise_for_heat(rho, 30), rho)
+    risks = {s: 100.0 for s in frame}
+    rets = {s: frame[s] for s in frame}
+    assert portfolio_risk(risks, rets, method="corr_mp") == portfolio_risk(risks, rets, method="corr")
