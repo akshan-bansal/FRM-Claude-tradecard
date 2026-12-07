@@ -25,7 +25,7 @@ from urllib.parse import quote, urlsplit
 
 import yaml
 
-from trading_live_claude.intel.graph import Edge, append_edges
+from trading_live_claude.intel.graph import Edge, NodeType, append_edges
 from trading_live_claude.logging_setup import get_logger
 from trading_live_claude.news.collector import Headline, content_hash, journal, parse_feed
 
@@ -94,13 +94,13 @@ def load_config(path: Path, local_path: Path | None = None) -> NewsConfig:
     for f in raw.get("feeds") or ():
         if not f.get("enabled", True):
             continue
-        spec = FeedSpec(name=str(f["name"]), url=str(f["url"]), every_min=float(f.get("every_min", 15)),
+        fspec = FeedSpec(name=str(f["name"]), url=str(f["url"]), every_min=float(f.get("every_min", 15)),
                         title_dedupe=bool(f.get("title_dedupe", True)),
                         sec=urlsplit(str(f["url"])).hostname in SEC_HOSTS)
-        if spec.sec and not sec_ua:
-            log.warning("news.feed_skipped", feed=spec.name, reason="sec_user_agent not set")
+        if fspec.sec and not sec_ua:
+            log.warning("news.feed_skipped", feed=fspec.name, reason="sec_user_agent not set")
             continue
-        feeds.append(spec)
+        feeds.append(fspec)
     for tpl in raw.get("per_symbol_feeds") or ():
         if not tpl.get("enabled", True):
             continue
@@ -297,7 +297,7 @@ class Collector:
 def mention_edges(headlines: Iterable[Headline]) -> Iterable[Edge]:
     """One ``event --mentions--> symbol`` edge per symbol. A title mention outranks a feed tag."""
     for h in headlines:
-        event = ("event", f"news:{h.source}:{content_hash(h)}")
+        event: tuple[NodeType, str] = ("event", f"news:{h.source}:{content_hash(h)}")
         for sym in h.symbols:
             yield Edge(subject=event, predicate="mentions", object=("symbol", sym), weight=1.0,
                        as_of=h.arrived_utc, meta={"source": h.source, "via": "title"})

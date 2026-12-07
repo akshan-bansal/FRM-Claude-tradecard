@@ -16,15 +16,20 @@ import sys
 import threading
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
 from .approval import CardRegistry, InMemoryApprovalStore
-from .approval_asgi import BookRef, create_app, mint_auth_token  # noqa: F401 (re-export)
+from .approval_asgi import BookRef, create_app
+from .approval_asgi import mint_auth_token as mint_auth_token  # re-export
+
+if TYPE_CHECKING:
+    from .approval_sqlite import SqliteApprovalStore, SqliteCardRegistry
 
 
 def run_shim(
-    store: InMemoryApprovalStore,
-    registry: CardRegistry,
+    store: InMemoryApprovalStore | SqliteApprovalStore,
+    registry: CardRegistry | SqliteCardRegistry,
     *,
     host: str = "127.0.0.1",
     port: int = 8787,
@@ -36,8 +41,8 @@ def run_shim(
     session_started_at: datetime | None = None,   # scopes the live strip's prompt counts
     account_currency: str = "USD",
     books: list[BookRef] | None = None,   # several books on one port
-    journal=None,                # Optional OrderJournal for metrics
-    router=None,                 # Optional Router for metrics
+    journal: Any = None,         # Optional OrderJournal for metrics
+    router: Any = None,          # Optional Router for metrics
 ) -> None:
     """Blocking uvicorn.run() — call from the main thread only."""
     import uvicorn
@@ -55,8 +60,8 @@ def run_shim(
 
 
 def start_shim_thread(
-    store,                       # InMemoryApprovalStore | SqliteApprovalStore
-    registry,                    # CardRegistry | SqliteCardRegistry
+    store: InMemoryApprovalStore | SqliteApprovalStore,
+    registry: CardRegistry | SqliteCardRegistry,
     host: str,
     port: int,
     writeup_dir: Path | None = None,
@@ -67,8 +72,8 @@ def start_shim_thread(
     session_started_at: datetime | None = None,   # scopes the live strip's prompt counts
     account_currency: str = "USD",
     books: list[BookRef] | None = None,
-    journal=None,                # Optional OrderJournal for metrics
-    router=None,                 # Optional Router for metrics
+    journal: Any = None,         # Optional OrderJournal for metrics
+    router: Any = None,          # Optional Router for metrics
 ) -> threading.Thread:
     """Daemon-thread wrapper. Runs uvicorn.Server on its own event loop so
     it doesn't compete with the main thread's signal handling.

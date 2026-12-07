@@ -122,7 +122,7 @@ def build_seed(state: Path, *, symbols: Sequence[str], aliases: Mapping[str, Seq
             "symbols": sorted(syms), "aliases": {s: list(aliases.get(s, ())) for s in sorted(syms)},
             "briefing": [asdict(b) for b in briefing]}
     h = hashlib.sha256(_canonical(body).encode()).hexdigest()
-    return SimSeed(run_id=f"{now.astimezone(UTC):%Y%m%dT%H%M%SZ}-{h[:8]}", issued_utc=body["issued_utc"],
+    return SimSeed(run_id=f"{now.astimezone(UTC):%Y%m%dT%H%M%SZ}-{h[:8]}", issued_utc=str(body["issued_utc"]),
                    platform=platform, model_platform=model_platform, model=model, budget=budget,
                    symbols=tuple(sorted(syms)), aliases={s: tuple(aliases.get(s, ())) for s in sorted(syms)},
                    briefing=briefing, seed_hash=h)

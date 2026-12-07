@@ -224,7 +224,8 @@ def export_year(ledger_dir: Path, state_dir: Path, year: int, out_dir: Path, *,
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
         for s in year_rows:
-            lot = s.get("lot_effect") if isinstance(s.get("lot_effect"), dict) else {}
+            raw_lot = s.get("lot_effect")
+            lot: dict[str, Any] = raw_lot if isinstance(raw_lot, dict) else {}
             sup = s.get("superficial") or {}
             w.writerow({
                 "time": s["time"], "exec_id": s["exec_id"], "intent_id": s.get("intent_id"),
@@ -245,7 +246,7 @@ def export_year(ledger_dir: Path, state_dir: Path, year: int, out_dir: Path, *,
                 "unknown_reasons": "; ".join(s.get("unknown_reasons") or []),
                 "stream": s.get("stream"), "seq": s.get("seq"),
             })
-    summary = {"generated_at": datetime.now(UTC).isoformat(), "year": year,
+    summary: dict[str, Any] = {"generated_at": datetime.now(UTC).isoformat(), "year": year,
                "chain_heads": chain_heads(ledger_dir), "vocab": 1,
                "totals": totals(sems, year), "conduct": conduct_flags(rows),
                "csv": csv_path.name,

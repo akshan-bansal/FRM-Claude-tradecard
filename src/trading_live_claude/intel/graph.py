@@ -34,12 +34,13 @@ not simulation.
 """
 from __future__ import annotations
 
+import builtins
 import json
 import time as _time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from trading_live_claude.intel.overlay import IntelSnapshot
 from trading_live_claude.logging_setup import get_logger
@@ -149,8 +150,8 @@ class Edge:
     # ``None`` means "carries no view", NOT a multiplier of zero. Nothing sums the two channels.
     influence: float | None = None
 
-    def to_row(self) -> dict[str, object]:
-        row: dict[str, object] = {
+    def to_row(self) -> dict[str, builtins.object]:
+        row: dict[str, builtins.object] = {
             "subject": [self.subject[0], self.subject[1]],
             "predicate": self.predicate,
             "object": [self.object[0], self.object[1]],
@@ -165,19 +166,19 @@ class Edge:
         return row
 
     @classmethod
-    def from_row(cls, row: dict[str, object]) -> "Edge":
+    def from_row(cls, row: dict[str, Any]) -> "Edge":
         s = row["subject"]
         o = row["object"]
         assert isinstance(s, list) and isinstance(o, list)
         return cls(
-            subject=(s[0], s[1]),           # type: ignore[arg-type]
-            predicate=row["predicate"],      # type: ignore[arg-type]
-            object=(o[0], o[1]),            # type: ignore[arg-type]
-            weight=float(row.get("weight", 1.0)),      # type: ignore[arg-type]
+            subject=(s[0], s[1]),
+            predicate=row["predicate"],
+            object=(o[0], o[1]),
+            weight=float(row.get("weight", 1.0)),
             as_of=str(row.get("as_of", "")),
-            meta=dict(row.get("meta") or {}),      # type: ignore[arg-type]
+            meta=dict(row.get("meta") or {}),
             influence=(None if row.get("influence") is None
-                       else float(row["influence"])),      # type: ignore[arg-type]
+                       else float(row["influence"])),
         )
 
 
@@ -500,7 +501,7 @@ def wash_journal_file(
     now: _datetime | None = None,
     backup: bool = True,
     max_prune_fraction: float | None = 0.05,
-) -> dict[str, int]:
+) -> dict[str, Any]:
     """Rewrite the journal in place with wash_edges applied. Returns a before/after summary.
 
     Atomically writes to a ``.washing`` sibling then swaps in, so a crash mid-write cannot
@@ -530,7 +531,7 @@ def wash_journal_file(
     # use id() — wash_edges emits new Edge instances when weights decay (dataclass replace),
     # so kept-but-decayed edges would falsely show as pruned. This 4-tuple is unique per row
     # because as_of is the poll timestamp and (subject, predicate, object) is the graph key.
-    def _key(e):
+    def _key(e: Edge) -> tuple[str, tuple[NodeType, str], tuple[NodeType, str], str]:
         return (e.predicate, e.subject, e.object, e.as_of)
     kept_keys = {_key(e) for e in after_policy}
     would_pruned = [e for e in before_edges if _key(e) not in kept_keys]
@@ -548,9 +549,10 @@ def wash_journal_file(
             # Reprieve the (would_prune_count - max_prune_count) newest of the would-be-pruned
             # edges. Preserves query continuity by keeping edges closer to the cap boundary.
             when = now or _datetime.now(UTC)
-            would_pruned.sort(
-                key=lambda e: _age_hours(e, when) if _age_hours(e, when) is not None else 1e12
-            )
+            def _age_key(e: Edge) -> float:
+                age = _age_hours(e, when)
+                return age if age is not None else 1e12
+            would_pruned.sort(key=_age_key)
             reprieve_n = would_prune_count - max_prune_count
             reprieved = would_pruned[:reprieve_n]                # newest of the would-be-pruned
             after_edges = after_policy + reprieved

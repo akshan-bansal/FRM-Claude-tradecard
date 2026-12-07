@@ -178,12 +178,12 @@ class KrakenBroker(Broker):
             log.warning("kraken.entry_unknown", symbol=symbol, error=str(e))
             return 0.0
         qty = avg = 0.0
-        for e in sorted((r for r in rows if r.symbol == symbol), key=lambda r: r.time):
-            if e.side == "Buy":
-                avg = (avg * qty + e.price * e.quantity) / (qty + e.quantity)
-                qty += e.quantity
+        for ex in sorted((r for r in rows if r.symbol == symbol), key=lambda r: r.time):
+            if ex.side == "Buy":
+                avg = (avg * qty + ex.price * ex.quantity) / (qty + ex.quantity)
+                qty += ex.quantity
             else:
-                qty = max(qty - e.quantity, 0.0)
+                qty = max(qty - ex.quantity, 0.0)
         self._entries[symbol] = (quantity, avg)
         return avg
 
@@ -305,7 +305,7 @@ class KrakenBroker(Broker):
         except KrakenAuthError as e:
             raise OrderRejected(f"Kraken AddOrder rejected: {e}") from e
 
-        txids = result.get("txid") or []
+        txids = cast("list[Any]", result.get("txid") or [])
         if txids:
             # Kraken order ids are strings; ``id`` is a stable integer fold for the journals and
             # ``broker_ref`` keeps the real txid, which cancels and execution lookups need.
@@ -428,7 +428,8 @@ class KrakenBroker(Broker):
                 data = r.json()
                 if data.get("error"):
                     raise BrokerError(f"Kraken {path} error: {data['error']}")
-                return data
+                out: dict[str, Any] = data
+                return out
             except (httpx.HTTPError, BrokerError) as e:
                 last_err = e
                 if attempt == 0:
@@ -490,11 +491,13 @@ def _find_ticker(result: dict[str, Any], wire_pair: str) -> dict[str, Any] | Non
     Match by suffix so ``XBTUSD`` (wire) finds ``XXBTZUSD`` (response) via the shared trailing form.
     """
     if wire_pair in result:
-        return result[wire_pair]
+        found: dict[str, Any] = result[wire_pair]
+        return found
     # Compare the trailing letters — the response key strips wrapper letters but keeps the pair.
     for key, val in result.items():
         if key.endswith(wire_pair) or wire_pair.endswith(key.replace("X", "").replace("Z", "")):
-            return val
+            found_val: dict[str, Any] = val
+            return found_val
     return None
 
 

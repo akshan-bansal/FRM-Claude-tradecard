@@ -71,7 +71,6 @@ class ZScoreOU(Strategy):
 
     name = "zscore_ou"
     # Emits ``entry_level`` for per-symbol opt-in; the monitor acts on ``entry`` alone by default.
-    supports_level_trigger: bool = True
     description = "Rolling z-score mean reversion"
     # entry fires on a fresh cross back UP through -entry_z (reversal-confirmed);
     # entry_level fires whenever z is currently below -entry_z (spread still stretched).

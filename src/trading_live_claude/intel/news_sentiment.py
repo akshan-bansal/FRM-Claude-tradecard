@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from trading_live_claude.config.settings import get_settings
 from trading_live_claude.intel.graph import Edge, append_edges
@@ -133,13 +133,14 @@ def parse_scores(reply: str | None, batch: Sequence[dict[str, Any]], *, rec: Cal
     dropped = 0
     for item in items:
         key = (item.get("id"), item.get("symbol")) if isinstance(item, dict) else None
-        headline = asked.get(key) if key is not None else None  # type: ignore[arg-type]
+        headline = asked.get(key) if key is not None else None
         score = _unit(item.get("score"), -1.0) if isinstance(item, dict) else None
         confidence = _unit(item.get("confidence"), 0.0) if isinstance(item, dict) else None
         if headline is None or score is None or confidence is None or key in out:
             dropped += 1
             continue
-        out[key] = SentimentScore(event_id=key[0], symbol=key[1], score=score, confidence=confidence,  # type: ignore[index]
+        event_id, symbol = cast("tuple[str, str]", key)
+        out[(event_id, symbol)] = SentimentScore(event_id=event_id, symbol=symbol, score=score, confidence=confidence,
                                   arrived_utc=headline["arrived_utc"], scored_utc=scored_utc, model=rec.model,
                                   prompt_version=version, prompt_sha=rec.prompt_sha)
     return list(out.values()), dropped

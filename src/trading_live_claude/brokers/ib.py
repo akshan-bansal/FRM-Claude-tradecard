@@ -797,7 +797,7 @@ def _to_ib_contract(spec: IBContract) -> Any:
                        spec.right or "C", spec.exchange or "SMART",
                        currency=spec.currency, multiplier=spec.multiplier or "100")
     if spec.sec_type == "bond":
-        return Bond(symbol=spec.symbol, exchange=spec.exchange or "SMART",
+        return Bond(symbol=spec.symbol, exchange=spec.exchange or "SMART",  # type: ignore[no-untyped-call]
                      currency=spec.currency)
     if spec.sec_type == "forex":
         return Forex(pair=spec.symbol)               # e.g. "EURUSD"
@@ -805,7 +805,8 @@ def _to_ib_contract(spec: IBContract) -> Any:
         return Index(spec.symbol, spec.exchange or "CBOE", spec.currency)
     if spec.sec_type == "fund":
         # MutualFund takes keywords only; the positional form raised TypeError.
-        return MutualFund(symbol=spec.symbol, exchange=spec.exchange or "FUNDSERV", currency=spec.currency)
+        return MutualFund(  # type: ignore[no-untyped-call]
+            symbol=spec.symbol, exchange=spec.exchange or "FUNDSERV", currency=spec.currency)
     if spec.sec_type == "crypto":
         return Crypto(spec.symbol, spec.exchange or "PAXOS", spec.currency)
     # Escape hatch: raw Contract for any type not enumerated above.

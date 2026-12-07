@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..audit.meters import JournalMismatch, read_equity
+from ..audit.meters import EquitySnapshot, JournalMismatch, read_equity
 
 if TYPE_CHECKING:
     from .journal import OrderJournal
@@ -27,7 +27,7 @@ class ApprovalMetrics:
 
     def __init__(
         self,
-        store,  # InMemoryApprovalStore | SqliteApprovalStore
+        store: Any,  # InMemoryApprovalStore | SqliteApprovalStore
         journal: OrderJournal,
         router: Router | None = None,
         *,
@@ -225,7 +225,7 @@ class ApprovalMetrics:
                         # Check for 'reason' field (gate rejection reason)
                         reason = last.get("reason", "")
                         if reason:
-                            return reason
+                            return str(reason)
                         # Fallback to any string representation
                         return str(last.get("gate", "reason not recorded"))
                     except json.JSONDecodeError:
@@ -235,7 +235,7 @@ class ApprovalMetrics:
 
         return ""
 
-    def equity_snapshot(self):
+    def equity_snapshot(self) -> EquitySnapshot | None:
         """The session's latest marked row from ``state/paper_equity.csv``, or None.
 
         ``state/`` is ground truth for equity (CLAUDE.md), so this reads it. What it replaced

@@ -117,27 +117,27 @@ def reconcile(writer: Ledger, broker: Any, account: str, *, since: datetime | No
         if row is None:
             log.error("recon.break_not_written", kind=kind, key=key)
 
-    for e in execs:
-        if wanted is not None and str(e.get("order_id")) not in wanted:
+    for ex in execs:
+        if wanted is not None and str(ex.get("order_id")) not in wanted:
             continue
-        if str(e["exec_id"]) in known_execs:
+        if str(ex["exec_id"]) in known_execs:
             continue
-        key = _exec_key(e, broker_name, session_id)
+        key = _exec_key(ex, broker_name, session_id)
         order = orders.get(key)
         intent_id = order.get("intent_id") if order else None
-        payload = {**e, "_scope": key[0], "matched": order is not None}
+        payload = {**ex, "_scope": key[0], "matched": order is not None}
         writer.append("EXECUTION_REPORTED", payload, intent_id=intent_id,
-                      broker_order_id=e.get("order_id"),
+                      broker_order_id=ex.get("order_id"),
                       strategy_id=order.get("strategy_id") if order else None,
                       execution={"source": "broker execution report", "broker": broker_name})
-        known_execs.add(str(e["exec_id"]))
-        executed[key] += float(e.get("quantity") or 0)
+        known_execs.add(str(ex["exec_id"]))
+        executed[key] += float(ex.get("quantity") or 0)
         summary.reported += 1
         if order is None:
-            brk("execution_without_intent", str(e["exec_id"]),
-                {"symbol": e.get("symbol"), "order_id": e.get("order_id"),
-                 "quantity": e.get("quantity"), "price": e.get("price")},
-                broker_order_id=e.get("order_id"))
+            brk("execution_without_intent", str(ex["exec_id"]),
+                {"symbol": ex.get("symbol"), "order_id": ex.get("order_id"),
+                 "quantity": ex.get("quantity"), "price": ex.get("price")},
+                broker_order_id=ex.get("order_id"))
 
     if wanted is None:                                   # a full pass also looks for silence
         for key, order in orders.items():

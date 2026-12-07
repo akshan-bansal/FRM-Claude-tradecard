@@ -187,7 +187,7 @@ class OAuth2JWTAuth(IBWebAuth):
         headers = {"alg": "RS256", "typ": "JWT"}
         if self.key_id:
             headers["kid"] = self.key_id
-        return jwt.encode(payload, self.private_key_pem, algorithm="RS256", headers=headers)
+        return str(jwt.encode(payload, self.private_key_pem, algorithm="RS256", headers=headers))
 
     def _refresh(self, client: httpx.Client | None = None) -> None:
         """Exchange the JWT for a bearer token. Called lazily on ``apply``."""
@@ -380,7 +380,7 @@ class IBWebBroker(Broker):
             raise BrokerError(f"IB Web API: no futures listed for root {symbol!r}. "
                               f"Check the root symbol matches IB's convention (ES, NQ, CL, GC, ZN).")
         today_yyyymmdd = int(datetime.now(UTC).strftime("%Y%m%d"))
-        def _exp(e: dict) -> int:
+        def _exp(e: dict[str, Any]) -> int:
             try:
                 return int(str(e.get("expirationDate") or "99999999"))
             except (TypeError, ValueError):
@@ -461,7 +461,7 @@ class IBWebBroker(Broker):
         import time as _time
         _RETRIES = 3
         _WAIT_S = 0.75
-        body: dict | None = None
+        body: dict[str, Any] | None = None
         for attempt in range(_RETRIES):
             try:
                 body = self._get("/iserver/marketdata/history",

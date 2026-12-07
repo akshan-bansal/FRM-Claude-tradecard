@@ -253,14 +253,14 @@ def graph_features(src: GraphSources, cutoff: datetime,
         if any(sh > 0 and z[d] is None for d, sh in shares.items()):
             stress[s] = None  # the symbol sits in a domain whose abnormality cannot be scaled today
             continue
-        stress[s] = sum(sh * z[d] for d, sh in shares.items() if sh > 0)  # type: ignore[operator]
+        stress[s] = sum(sh * z[d] for d, sh in shares.items() if sh > 0)  # type: ignore[operator, misc]
 
     nbrs = backbone(src.articles.window(cutoff - NET_WINDOW, cutoff), syms)
     net: dict[str, float | None] = {}
     for s in syms:
         known = [(w, stress[j]) for j, w in nbrs.get(s, {}).items() if stress.get(j) is not None]
         wsum = sum(w for w, _ in known)
-        net[s] = sum(w * v for w, v in known) / wsum if wsum else None  # type: ignore[operator]
+        net[s] = sum(w * v for w, v in known) / wsum if wsum else None  # type: ignore[operator, misc]
 
     raw: dict[str, dict[str, float | None]] = {
         "gx_att_share": {s: (named[s] / total_named) if total_named else None for s in syms},

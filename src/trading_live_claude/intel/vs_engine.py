@@ -32,7 +32,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..logging_setup import get_logger
 
@@ -82,7 +82,7 @@ class MarketContext:
         ``rsi_14``, ``days_since_signal``. Missing / NaN / None values are
         skipped — the engine simply won't render a clause for them.
         """
-        def _pick(key: str) -> object | None:
+        def _pick(key: str) -> Any:
             # Prefer .get() (pandas Series, dicts) so missing keys never fall
             # through to getattr — which on a Series would return a method
             # object like Series.rank.
@@ -148,7 +148,7 @@ class Writeup:
     strategy: str
     symbol: str
     action: str
-    shares: int
+    shares: float
     broker: str
     reason_clauses: list[str]
     overlay_snapshot: dict[str, float]

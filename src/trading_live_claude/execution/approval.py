@@ -741,8 +741,8 @@ class CardWiring:
     """The pieces the paper scripts need to hold onto when --require-card is on."""
 
     router: ApprovalRouter
-    store: InMemoryApprovalStore
-    registry: CardRegistry
+    store: InMemoryApprovalStore | SqliteApprovalStore
+    registry: CardRegistry | SqliteCardRegistry
     shim_thread: threading.Thread | None
     shim_url: str
     auth_token: str | None = None

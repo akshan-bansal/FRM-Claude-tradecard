@@ -12,10 +12,14 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
 from .approval import CardRegistry, InMemoryApprovalStore
 from .approval_server import run_shim
+
+if TYPE_CHECKING:
+    from .approval_sqlite import SqliteApprovalStore, SqliteCardRegistry
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -44,6 +48,8 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     args = _build_parser().parse_args(argv)
 
+    registry: CardRegistry | SqliteCardRegistry
+    store: InMemoryApprovalStore | SqliteApprovalStore
     if args.db is not None:
         # Local import so the module stays importable without SQLite deps
         # in contexts that only care about the in-memory path.

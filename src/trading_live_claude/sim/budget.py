@@ -85,7 +85,7 @@ def committed(state: Path) -> dict[str, Any]:
 
 def remaining(state: Path, total_usd: float = DEFAULT_TOTAL_USD) -> float:
     c = committed(state)
-    return total_usd - c["spent"] - c["reserved"]
+    return float(total_usd - c["spent"] - c["reserved"])
 
 
 def _append(state: Path, row: dict[str, Any]) -> None:

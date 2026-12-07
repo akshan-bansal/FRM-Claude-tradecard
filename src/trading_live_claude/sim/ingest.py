@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from trading_live_claude.analysis.pit import read_jsonl
-from trading_live_claude.intel.graph import Edge, append_edges
+from trading_live_claude.intel.graph import Edge, NodeType, append_edges
 from trading_live_claude.sim.budget import settle
 from trading_live_claude.sim.result import SimResult
 from trading_live_claude.sim.seed import SimSeed
@@ -46,21 +46,21 @@ def aggregate(result: SimResult) -> dict[str, dict[str, float | int | None]]:
 
 
 def edges_for(result: SimResult, seed: SimSeed, by_symbol: dict[str, dict[str, Any]], as_of: str) -> list[Edge]:
-    soc = ("society", result.run_id)
+    soc: tuple[NodeType, str] = ("society", result.run_id)
     agents = {a for a in result.stances} | {x for p in result.follows for x in p} | \
              {a for a, _, _ in result.engaged} | {b for _, b, _ in result.engaged} | {a for a, _, _ in result.attends}
 
-    def ag(a: str) -> tuple[str, str]:
+    def ag(a: str) -> tuple[NodeType, str]:
         return ("agent", f"{result.run_id}:{a}")
 
     out = [Edge(subject=soc, predicate="holds_stance", object=("symbol", s), weight=float(v["stance"]),
                 as_of=as_of, meta={"dispersion": "" if v["dispersion"] is None else v["dispersion"],
                                    "n": v["n"], "run_id": result.run_id})
            for s, v in by_symbol.items()]
-    out += [Edge(ag(a), "member_of", soc, 1.0, as_of) for a in sorted(agents)]  # type: ignore[arg-type]
-    out += [Edge(ag(a), "follows", ag(b), 1.0, as_of) for a, b in result.follows]  # type: ignore[arg-type]
-    out += [Edge(ag(a), "engaged", ag(b), float(n), as_of) for a, b, n in result.engaged]  # type: ignore[arg-type]
-    out += [Edge(ag(a), "attends", ("symbol", s), float(n), as_of) for a, s, n in result.attends]  # type: ignore[arg-type]
+    out += [Edge(ag(a), "member_of", soc, 1.0, as_of) for a in sorted(agents)]
+    out += [Edge(ag(a), "follows", ag(b), 1.0, as_of) for a, b in result.follows]
+    out += [Edge(ag(a), "engaged", ag(b), float(n), as_of) for a, b, n in result.engaged]
+    out += [Edge(ag(a), "attends", ("symbol", s), float(n), as_of) for a, s, n in result.attends]
     out += [Edge(("event", b.item_id), "seeded", soc, 1.0, as_of) for b in seed.briefing]
     return out
 

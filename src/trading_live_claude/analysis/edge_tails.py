@@ -219,7 +219,8 @@ def edge_values(edges: Sequence[Edge], predicate: str, *, field_name: Literal["w
     """The finite ``weight`` (or ``influence``, skipping edges that carry none) of one predicate."""
     vals = [(e.weight if field_name == "weight" else e.influence) for e in edges if e.predicate == predicate]
     arr = np.array([v for v in vals if v is not None], dtype=float)
-    return arr[np.isfinite(arr)]
+    finite: FloatArray = arr[np.isfinite(arr)]
+    return finite
 
 
 def tail_report(edges: Sequence[Edge], predicate: str, *, seed: int,
@@ -229,7 +230,8 @@ def tail_report(edges: Sequence[Edge], predicate: str, *, seed: int,
     x = edge_values(edges, predicate, field_name=field_name)
     lower = fit_tail(x, "lower", seed=seed, q=q, min_exceedances=min_exceedances, n_boot=n_boot)
     upper = fit_tail(x, "upper", seed=seed, q=q, min_exceedances=min_exceedances, n_boot=n_boot)
-    stab = {s: xi_stability(x, s, seed=seed, min_exceedances=min_exceedances) for s in ("lower", "upper")}
+    sides: tuple[Side, Side] = ("lower", "upper")
+    stab: dict[str, list[tuple[float, int, float]]] = {s: xi_stability(x, s, seed=seed, min_exceedances=min_exceedances) for s in sides}
     return EdgeTailReport(predicate=predicate, measure=field_name, n=int(x.size), skew=skewness(x),
                           lower=lower, upper=upper, xi_stability=stab)
 

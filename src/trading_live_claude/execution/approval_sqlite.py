@@ -32,7 +32,7 @@ import time
 from base64 import b64encode
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, Self, cast
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -156,12 +156,13 @@ class SqliteCardRegistry:
 
     def close(self) -> None:
         """Close the underlying connection. Safe to call twice."""
-        conn, self._conn = getattr(self, "_conn", None), None
+        conn = getattr(self, "_conn", None)
+        self._conn = None  # type: ignore[assignment]
         if conn is not None:
             with contextlib.suppress(Exception):       # best-effort teardown
                 conn.close()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -257,7 +258,7 @@ _INTENT_COLS = (
 )
 
 
-def _row_to_prompt(row: tuple) -> Prompt:
+def _row_to_prompt(row: tuple[Any, ...]) -> Prompt:
     return Prompt(
         intent_id=row[0],
         issued_at=datetime.fromisoformat(row[1]),
@@ -311,12 +312,13 @@ class SqliteApprovalStore:
 
     def close(self) -> None:
         """Close the underlying connection. Safe to call twice."""
-        conn, self._conn = getattr(self, "_conn", None), None
+        conn = getattr(self, "_conn", None)
+        self._conn = None  # type: ignore[assignment]
         if conn is not None:
             with contextlib.suppress(Exception):       # best-effort teardown
                 conn.close()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -446,7 +448,7 @@ class SqliteApprovalStore:
                 raise KeyError(intent_id)
             verdict, expires_at_iso = row
             if verdict is not None:
-                return verdict  # type: ignore[return-value]
+                return cast(Verdict, verdict)
             ev = self._events.get(intent_id)
             if ev is None:
                 ev = threading.Event()
@@ -473,7 +475,7 @@ class SqliteApprovalStore:
                 )
                 self._events.pop(intent_id, None)
                 return "EXPIRED"
-            return row[0]  # type: ignore[return-value]
+            return cast(Verdict, row[0])
 
     def pending(self) -> list[Prompt]:
         with self._lock:

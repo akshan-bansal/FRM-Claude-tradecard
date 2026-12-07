@@ -446,7 +446,8 @@ def venue_feed(settings: Any, venue: str, *, money: bool, transport: str = "auto
             plan = IBAccessPlan.from_mapping(settings.ib_access)
         except ValueError as e:
             raise SessionError(str(e)) from e
-        return ib_access_from_settings(settings, money=money, futures=futures, plan=plan)
+        access, tickle = ib_access_from_settings(settings, money=money, futures=futures, plan=plan)
+        return cast(Broker, access), tickle
     if transport == "web":
         from ..brokers.ib_keepalive import TickleThread
         from ..brokers.ib_web import CPGatewayAuth, IBWebBroker

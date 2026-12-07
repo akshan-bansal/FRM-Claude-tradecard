@@ -39,7 +39,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from ..strategies.base import Strategy
 
 from trading_live_claude.analysis.asset_spec import (
     AssetSpec,
@@ -218,7 +221,7 @@ def _refine(base: CalibrationProfile, spec: AssetSpec) -> CalibrationProfile:
     return base
 
 
-def _replace(p: CalibrationProfile, **kw: object) -> CalibrationProfile:
+def _replace(p: CalibrationProfile, **kw: Any) -> CalibrationProfile:
     """dataclasses.replace without importing it — kw_only frozen dataclass friendly."""
     fields = {
         "typical_annual_vol": p.typical_annual_vol,
@@ -377,7 +380,7 @@ def calibrated_kwargs(strategy_name: str, symbol: str) -> dict[str, object]:
     return _apply_sweep_overrides(strategy_name, asset_class, kwargs)
 
 
-def calibrate_for(strategy_name: str, symbol: str):  # -> Strategy
+def calibrate_for(strategy_name: str, symbol: str) -> Strategy:
     """Instantiate ``strategy_name`` with parameters calibrated for ``symbol``.
 
     Imported lazily to avoid a circular import (strategies -> calibration -> strategies).

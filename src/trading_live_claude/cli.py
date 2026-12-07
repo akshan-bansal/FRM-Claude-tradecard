@@ -9,6 +9,7 @@ import os
 import sys
 from dataclasses import fields
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import typer
@@ -62,6 +63,7 @@ from .scoring.selection import (
     score_strategies,
 )
 from .strategies import STRATEGIES
+from .strategies.base import Strategy
 from .tune import (
     DEFAULT_LABEL_HORIZON,
     DEFAULT_TUNE_STRATEGIES,
@@ -209,7 +211,7 @@ def _emit(message: str) -> None:
     console.print(message, markup=False, highlight=False)
 
 
-def _run_session(settings, *, iterations: int = 0, **kwargs) -> None:
+def _run_session(settings: Any, *, iterations: int = 0, **kwargs: Any) -> None:
     """Every monitoring runner: build from monitor/session.py, then run. Paper and money share all of it."""
     try:
         session = start_session(settings, emit=_emit, **kwargs)
@@ -242,7 +244,7 @@ def _venue_of(symbols: list[str]) -> str:
     raise typer.Exit(code=2)
 
 
-def _make_broker(settings, venue: str, *, money: bool = False) -> Broker:
+def _make_broker(settings: Any, venue: str, *, money: bool = False) -> Broker:
     """The venue's adapter. It places orders only with ``money``; reads go wherever its plan says."""
     try:
         broker, _keepalive = venue_feed(settings, venue, money=money)
@@ -252,9 +254,9 @@ def _make_broker(settings, venue: str, *, money: bool = False) -> Broker:
     return broker
 
 
-def _account(settings, broker: Broker, venue: str) -> str:
+def _account(settings: Any, broker: Broker, venue: str) -> str:
     if venue == "ib" and settings.ib_account:
-        return settings.ib_account
+        return str(settings.ib_account)
     accounts = broker.accounts()
     if not accounts:
         console.print(f"[red]No accounts on the {venue} login.[/red]")
@@ -262,7 +264,7 @@ def _account(settings, broker: Broker, venue: str) -> str:
     return accounts[0].number
 
 
-def _make_qc(settings) -> QuantConnectClient:
+def _make_qc(settings: Any) -> QuantConnectClient:
     if not settings.quantconnect_user_id or not settings.quantconnect_api_token:
         console.print(
             "[red]QUANTCONNECT_USER_ID / QUANTCONNECT_API_TOKEN missing in .env. "
@@ -299,7 +301,7 @@ def _run_qc_flow(
     return project_id, backtest_id, result
 
 
-def _strategy_or_die(name: str):
+def _strategy_or_die(name: str) -> Strategy:
     if name not in STRATEGIES:
         console.print(f"[red]Unknown strategy '{name}'. Available: {sorted(STRATEGIES)}[/red]")
         raise typer.Exit(code=2)
@@ -1061,8 +1063,8 @@ def route(
     rte = Table(title=f"Routing — symbol → best strategy ({len(routing)} routed)")
     for col in ("symbol", "strategy", "family", "score"):
         rte.add_column(col)
-    for e in sorted(routing.values(), key=lambda e: e.score, reverse=True):
-        rte.add_row(e.symbol, e.strategy, e.family, f"{e.score:.3f}")
+    for r in sorted(routing.values(), key=lambda e: e.score, reverse=True):
+        rte.add_row(r.symbol, r.strategy, r.family, f"{r.score:.3f}")
     console.print(rte)
 
     map_str = to_strategy_map_string(routing)
@@ -1234,7 +1236,7 @@ def qc_ingest(
         console.print(f"[green]Combined pool written:[/green] {out}")
 
 
-def _make_quantpedia(settings):
+def _make_quantpedia(settings: Any) -> Any:
     from .integrations.quantpedia import QuantpediaClient, QuantpediaError
     try:
         return QuantpediaClient(settings.quantpedia_username, settings.quantpedia_api_key)
@@ -1256,7 +1258,7 @@ def quantpedia_search(
     with _make_quantpedia(get_settings()) as qp:
         try:
             listed = qp.list_strategies()
-            rows: list[dict] = []
+            rows: list[dict[str, Any]] = []
             for s in listed:
                 if not deep:
                     if all(w.lower() in str(s.get("name", "")).lower() for w in words):
@@ -1470,7 +1472,7 @@ from .audit.cli import audit_app  # noqa: E402  (registered beside the other sub
 app.add_typer(audit_app, name="audit")
 
 
-def _build_alerter(settings) -> Alerter:
+def _build_alerter(settings: Any) -> Alerter:
     return build_alerter(settings)
 
 

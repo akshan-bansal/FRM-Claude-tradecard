@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..logging_setup import get_logger
 from ..venues import currency_of
@@ -203,7 +203,7 @@ class CurrencyNormalizingBroker:
             })
         return self.inner.place_order(order)
 
-    def __getattr__(self, name: str) -> object:
+    def __getattr__(self, name: str) -> Any:
         # A broker's own extras (executions, lot_rules, verify_environment) pass straight through.
         # Executions keep their native price and currency: the audit layer converts them by trade date.
         return getattr(self.inner, name)

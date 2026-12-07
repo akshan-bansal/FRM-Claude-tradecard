@@ -172,7 +172,7 @@ class LiveMonitor:
         self.flatten_on_exit = flatten_on_exit
         # Called first when the loop leaves, before the flatten: the working-order manager cancels what rests
         # so a resting buy cannot fill after the book was flattened. Its failure never masks the exit.
-        self.before_exit: Callable[[], None] | None = None
+        self.before_exit: Callable[[], object] | None = None
         self._stop_requested = False
         # Profit lock (2026-09-18, opt-in): once a long is up ``arm_atr`` ATRs, exit when price
         # retraces from its best polled price by more than a giveback that shrinks as the gain grows
@@ -648,10 +648,11 @@ class LiveMonitor:
                     ask = getattr(quote, "askPrice", None)
                     hs_bps = ((ask - bid) / 2.0 / ((ask + bid) / 2.0) * 10_000.0
                               if bid and ask and ask >= bid else None)
+                    commission: Any = (getattr(self.broker, "commission_per_trade", None)
+                                       or getattr(self.broker, "_commission", 4.95))
                     rt_cost = round_trip_cost_frac(
                         price=entry_px, qty=abs(open_positions.get(symbol, 0.0)),
-                        commission_per_fill=float(getattr(self.broker, "commission_per_trade", None)
-                                                  or getattr(self.broker, "_commission", 4.95)),
+                        commission_per_fill=float(commission),
                         half_spread_bps=hs_bps)
                     if pl_on and self.profit_lock is not None:
                         peak = max(self._pl_peak.get(symbol, entry_px), price)
@@ -1223,7 +1224,7 @@ class LiveMonitor:
 
     def _install_strategy_version_resolver(self, router: object) -> None:
         """Wire ``Router.strategy_version_for`` from this monitor's strategy instances."""
-        inner = getattr(router, "inner", router)          # unwrap an ApprovalRouter
+        inner: Any = getattr(router, "inner", router)          # unwrap an ApprovalRouter
         if getattr(inner, "strategy_version_for", "missing") is not None:
             return
         from ..audit.versioning import strategy_version
@@ -1271,8 +1272,8 @@ class LiveMonitor:
 
     def _note_halt(self) -> None:
         """Alert once when this session's kill-switch trips, and again if it clears and trips again."""
-        ks = getattr(getattr(self.router, "inner", self.router), "kill_switch", None)
-        state = ks.state() if ks is not None else None
+        ks: Any = getattr(getattr(self.router, "inner", self.router), "kill_switch", None)
+        state: Any = ks.state() if ks is not None else None
         halted = bool(state is not None and state.halted)
         if halted and not self._halt_noted:
             paper_only = bool(getattr(ks, "paper", False)) and ks.paper_only_halt()

@@ -25,11 +25,14 @@ import json
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterator, Literal
+from typing import TYPE_CHECKING, Iterator, Literal
 
 from ..execution.venue_costs import VenueCostModel
 from ..logging_setup import get_logger
 from .base import Broker, OrderRejected, StaleQuote
+
+if TYPE_CHECKING:
+    from ..risk.kill_switch import KillSwitch
 from .models import (
     Account,
     Candle,
@@ -86,7 +89,7 @@ class PaperBroker(Broker):
         # inherit from the feed broker's declared ``.venue`` (QuestradeBroker→"questrade",
         # KrakenBroker→"kraken", IBBroker→"ib", IBWebBroker→"ib_web"); fall back to feed's ``name``
         # for any future broker that doesn't declare one.
-        self._venue = venue or getattr(feed, "venue", None) or getattr(feed, "name", "unknown")
+        self._venue: str = str(venue or getattr(feed, "venue", None) or getattr(feed, "name", "unknown"))
         self.venue = self._venue  # the override the class attribute promises; card prompts read it
         self._starting_equity = starting_equity
         self._equity = starting_equity
@@ -120,7 +123,7 @@ class PaperBroker(Broker):
         # override via ``kill_switch_thresholds=(max_dd, daily_loss)`` if the paper session
         # needs different limits than the Router. Day-open equity is tracked per UTC date
         # so the daily-loss branch of KillSwitch.evaluate has a stable baseline.
-        self._kill_switch = None                              # populated on first _journal_equity
+        self._kill_switch: KillSwitch | None = None          # populated on first _journal_equity
         self._was_halted = False
         self._day_open_equity: float = starting_equity
         self._day_open_utc_date: str | None = None
@@ -246,7 +249,7 @@ class PaperBroker(Broker):
             # which disagreed with the journal row for every non-Questrade feed. Note this is
             # ``self._venue`` (resolved per instance), NOT the ``venue`` class attribute, which
             # stays "paper".
-            venue=self._venue,    # type: ignore[arg-type]  # validated against models.Venue
+            venue=self._venue,  # validated against models.Venue
         )
         self._fills.append(fill)
         log.info(
@@ -453,7 +456,7 @@ class PaperBroker(Broker):
         self._apply_fill(order.symbol, qty if buying else -qty, price, commission, symbol_id=order.symbolId or 0)
         fill = Fill(order_id=oid, symbol=order.symbol, side=OrderAction(order.action).value,  # type: ignore[arg-type]
                     quantity=qty, price=price, commission=commission, fill_time=datetime.now(UTC),
-                    venue=self._venue)  # type: ignore[arg-type]
+                    venue=self._venue)
         self._fills.append(fill)
         self._journal_fill(fill)
         self._journal_equity()
