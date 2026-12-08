@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from trading_live_claude.daemon import AutonomousDaemon, _proc_state
+from trading_live_claude.AQO import AutonomousDaemon, _proc_state
 
 
 def test_status_with_no_pidfile(tmp_path: Path) -> None:

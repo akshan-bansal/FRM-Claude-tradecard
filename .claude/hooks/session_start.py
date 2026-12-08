@@ -21,8 +21,8 @@ from pathlib import Path
 
 def main() -> int:
     try:
+        from trading_live_claude.AQO import AutonomousDaemon
         from trading_live_claude.config import get_settings
-        from trading_live_claude.daemon import AutonomousDaemon
         from trading_live_claude.execution import AUTONOMOUS_ENV_VAR
         from trading_live_claude.risk import KillSwitch
     except Exception as e:  # pragma: no cover

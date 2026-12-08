@@ -16,12 +16,12 @@ from rich.console import Console
 from rich.table import Table
 
 from .analysis import build_signal_matrix, render_matrix_markdown
+from .AQO import AutonomousDaemon
 from .audit.ledger import Ledger
 from .backtest import BacktestEngine
 from .brokers import Broker, PaperBroker
 from .brokers.fresh import guard_feed
 from .config import get_settings
-from .daemon import AutonomousDaemon
 from .data import CandleCache, MarketData
 from .execution import AUTONOMOUS_ENV_VAR, Router
 from .execution.asset_router import ASSET_CLASSES, AssetRouter
