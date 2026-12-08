@@ -1,7 +1,7 @@
 """Record or score the shadow VaR for a runner's book. Acts on nothing: see analysis/shadow_var.py.
 
 Run by hand from the repo root, once a day after the runner has refreshed its cache:
-    python scripts/var_shadow.py record --stream qt --stream kraken
+    python scripts/var_shadow.py record --stream ib --stream kraken
     python scripts/var_shadow.py score
 Add ``--ledger-dir <folder>`` to write somewhere other than the shared ledger, for a dry run.
 """

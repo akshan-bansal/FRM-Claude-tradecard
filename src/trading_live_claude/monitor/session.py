@@ -28,9 +28,12 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
+import pandas as pd
+
 from ..analysis.params import PARAMS_MODES, build_strategy, running_params
 from ..analysis.symbol_validation import preflight
 from ..analysis.universe import CRYPTO_SLEEVE, validated_for
+from ..analysis.venue_calendar import venue_of
 from ..audit.ledger import Ledger
 from ..audit.versioning import session_provenance
 from ..brokers.base import Broker, BrokerError
@@ -39,7 +42,12 @@ from ..brokers.fx import BankOfCanadaRates, CurrencyNormalizingBroker
 from ..brokers.paper import PaperBroker
 from ..data.cache import CandleCache
 from ..data.market import MarketData
-from ..desk_policy import VenuePolicyError, assert_ib_futures_only, assert_ib_no_questrade_equities
+from ..desk_policy import (
+    VenuePolicyError,
+    assert_ib_futures_only,
+    assert_kraken_crypto_only,
+    assert_no_crypto_on_ib,
+)
 from ..execution.approval import wire_card_approval
 from ..execution.approval_asgi import BookRef
 from ..execution.basket import attach_basket_gate
@@ -55,6 +63,7 @@ from ..intel.apply import OverlaidBias
 from ..intel.routing import OverlayProvider, PersistenceGate, futures_overrides
 from ..intel.vs_engine import MarketContext, VSInvestmentEngine
 from ..logging_setup import get_logger
+from ..risk.gap_risk import attach_gap_gate
 from ..risk.position_cap import position_cap_for
 from ..risk.sizing import PositionSizer
 from ..risk.sizing_policy import SizingPolicy, calendar_days
@@ -71,8 +80,8 @@ from .live_loop import LiveMonitor, MonitorEvent, monitor_policy
 
 log = get_logger(__name__)
 
-Venue = Literal["questrade", "kraken", "ib"]
-VENUES: tuple[Venue, ...] = ("questrade", "kraken", "ib")
+Venue = Literal["kraken", "ib"]
+VENUES: tuple[Venue, ...] = ("kraken", "ib")
 Emit = Callable[[str], object]
 
 # What may differ between a paper plan and its money counterpart, and why: the mode and the fact of real
@@ -86,12 +95,11 @@ NECESSARY_DIFFERENCES = frozenset({"mode", "money", "stream", "strict_ledger", "
 # crossing the spread is still an assumption, to be replaced by what `trading audit query fill-quality`
 # measures. Override any field with `paper_costs` in trading.yaml.
 DEFAULT_PAPER_COSTS: dict[str, dict[str, Any]] = {v: asdict(VenueCostModel.for_venue(v)) for v in VENUES}
-_BASKET_VENUES = {"questrade": "qt", "kraken": "kraken", "ib": "ib"}
-_ASSET_CLASSES = {"questrade": "equity", "kraken": "crypto", "ib": "multi"}
+_BASKET_VENUES = {"kraken": "kraken", "ib": "ib"}
+_ASSET_CLASSES = {"kraken": "crypto", "ib": "multi"}
 # The currency a venue's own equity figure is in, where it cannot be asked for the home currency.
 _NATIVE_EQUITY = {"kraken": "USD", "ib": "USD"}
 _STREAMS: dict[tuple[str, bool], str] = {
-    ("questrade", False): "qt-paper", ("questrade", True): "qt-live",
     ("kraken", False): "kraken", ("kraken", True): "kraken-live",
     ("ib", False): "ib", ("ib", True): "ib-live",
 }
@@ -147,6 +155,7 @@ class SessionOptions:
     spectral_var_cap: float | None = None
     spectral_var_level: float | None = None
     spectral_var_horizon: int | None = None
+    gap_risk_level: float | None = None
     paper_equity: float | None = None
     audit_ledger: bool = True
     allow_screened: bool = False
@@ -224,6 +233,8 @@ class SessionPlan:
     spectral_var_cap: float | None
     spectral_var_level: float
     spectral_var_horizon: int
+    gap_risk_level: float | None
+    gap_risk_min_gaps: int
     intel_overlay: bool
     intel_refresh_seconds: float
     hedge_symbol: str
@@ -316,7 +327,8 @@ def resolve_symbols(settings: Any, venue: str, symbols: str | Sequence[str] | No
     else:
         wanted = [s.strip().upper() for s in (symbols or ())]
     if not wanted and not futures:     # a futures run names its whole book
-        wanted = {"kraken": list(CRYPTO_SLEEVE), "ib": list(DEFAULT_IB_SYMBOLS)}.get(venue, settings.symbols_list)
+        # IB carries the equity book that Questrade used to, so the trading.yaml symbol list is its default.
+        wanted = list(CRYPTO_SLEEVE) if venue == "kraken" else (settings.symbols_list or list(DEFAULT_IB_SYMBOLS))
     return list(dict.fromkeys([*wanted, *book.per_symbol, *(s.upper() for s in futures)]))
 
 
@@ -387,6 +399,8 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         spectral_var_cap=pick(o.spectral_var_cap, settings.spectral_var_cap),
         spectral_var_level=float(pick(o.spectral_var_level, settings.spectral_var_level)),
         spectral_var_horizon=int(pick(o.spectral_var_horizon, settings.spectral_var_horizon)),
+        gap_risk_level=pick(o.gap_risk_level, settings.gap_risk_level),
+        gap_risk_min_gaps=int(settings.gap_risk_min_gaps),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
         intel_refresh_seconds=float(pick(o.intel_refresh, settings.intel_refresh_seconds)),
         hedge_symbol="UUP" if o.hedge else (settings.hedge_symbol if o.hedge is None else ""),
@@ -401,22 +415,28 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
 
 # ---------------------------------------------------------------- feed and data
 
-def venue_feed(settings: Any, venue: str, *, money: bool, transport: str = "web",
+def venue_feed(settings: Any, venue: str, *, money: bool, transport: str = "auto",
                futures: Sequence[str] = ()) -> tuple[Broker, Any]:
-    """The venue's real adapter, and any keep-alive it needs. It places orders only when ``money``."""
-    if venue == "questrade":
-        from ..brokers import QuestradeBroker
-        if not settings.questrade_refresh_token or not settings.token_encryption_key:
-            raise SessionError("QUESTRADE_REFRESH_TOKEN and TOKEN_ENCRYPTION_KEY must be set in .env.")
-        return QuestradeBroker.from_settings(refresh_token=settings.questrade_refresh_token,
-                                             encryption_key=settings.token_encryption_key,
-                                             state_dir=settings.state_dir), None
+    """The venue's real adapter, and any keep-alive it needs. It places orders only when ``money``.
+
+    IB's ``auto`` is ``brokers/ib_access.py``: each region on the transports ``ib_access`` in trading.yaml
+    names. ``web``, ``socket`` and ``connector`` pin one transport for the whole book.
+    """
+    if venue not in VENUES:
+        raise SessionError(f"Unknown venue {venue!r}. One of {VENUES}.")
     if venue == "kraken":
         from ..brokers.kraken import KrakenBroker
         if money and not (settings.kraken_api_key and settings.kraken_api_secret):
             raise SessionError("A money session on Kraken needs KRAKEN_API_KEY and KRAKEN_API_SECRET in .env.")
         return KrakenBroker(api_key=settings.kraken_api_key or "", api_secret=settings.kraken_api_secret or "",
                             enable_live_orders=money), None
+    if transport == "auto":
+        from ..brokers.ib_access import IBAccessPlan, ib_access_from_settings
+        try:
+            plan = IBAccessPlan.from_mapping(settings.ib_access)
+        except ValueError as e:
+            raise SessionError(str(e)) from e
+        return ib_access_from_settings(settings, money=money, futures=futures, plan=plan)
     if transport == "web":
         from ..brokers.ib_keepalive import TickleThread
         from ..brokers.ib_web import CPGatewayAuth, IBWebBroker
@@ -461,12 +481,8 @@ def check_money_ready(settings: Any, plan: SessionPlan, feed: Broker, *, expecte
             raise SessionError("Set EXECUTION_MODE=live in .env before a live session.")
         if (live_confirmation or "").strip() != LIVE_CONFIRM_PHRASE:
             raise SessionError(f'Live mode requires the confirmation phrase exactly: "{LIVE_CONFIRM_PHRASE}"')
-    if plan.venue == "questrade":
-        # The refresh token alone decides which account is traded, so the setting is checked against it.
-        try:
-            feed.verify_environment(expected_env or settings.questrade_env)  # type: ignore[attr-defined]
-        except BrokerError as e:
-            raise SessionError(str(e)) from e
+    if expected_env:
+        check_account_environment(plan.venue, feed, expected_env)
     if plan.venue == "kraken" and not allow_screened:
         screened = [s for s in plan.symbols if s in CRYPTO_SLEEVE and CRYPTO_SLEEVE[s].tier == "screened"]
         if screened:
@@ -475,6 +491,30 @@ def check_money_ready(settings: Any, plan: SessionPlan, feed: Broker, *, expecte
                                "to trade them with real money anyway.")
     if plan.venue == "ib" and settings.ib_use_paper:
         emit("IB_USE_PAPER is on: a socket session goes to IB's own paper account.")
+
+
+def check_account_environment(venue: str, feed: Broker, expected: str) -> None:
+    """The login must be the account the run asked for. ``practice`` is IB's paper account, ``live`` real money.
+
+    IB's paper logins are the DU accounts. Kraken has no practice account: rehearse it on a simulated broker.
+    """
+    if expected not in ("practice", "live"):
+        raise SessionError(f"Account environment must be practice or live, not {expected!r}.")
+    if venue == "kraken":
+        if expected == "practice":
+            raise SessionError("Kraken has no practice account. Rehearse it with AUTONOMOUS_ACCOUNT=paper instead.")
+        return
+    try:
+        numbers = [a.number for a in feed.accounts()]
+    except BrokerError as e:
+        raise SessionError(f"Could not read the IB login's accounts: {e}") from e
+    if not numbers:
+        raise SessionError("The IB login exposes no accounts; cannot tell paper from live.")
+    paper = all(n.startswith("DU") for n in numbers)
+    if expected == "practice" and not paper:
+        raise SessionError("Asked for IB practice, but the login is a live account. Log in to paper.")
+    if expected == "live" and paper:
+        raise SessionError("Asked for IB live, but the login is IB's paper account.")
 
 
 # ---------------------------------------------------------------- intel
@@ -528,6 +568,60 @@ def _print_bias(bias: Mapping[str, float], emit: Emit) -> None:
         emit(f"    {sym:>12}  x{bias[sym]:.2f}  ({label})")
 
 
+# Fewer shared trading days than this cannot carry a correlation. The IB bias already skips a name with
+# fewer bars than this.
+MIN_SHARED_DAYS = 60
+
+
+def _dated_returns(bars: pd.DataFrame, symbol: str) -> pd.Series:
+    """Daily returns keyed by the date each session traded, so the allocator compares the same day.
+
+    The allocator joins names on their index. Keyed by row number, it compared bars that only shared a
+    position, days apart once two calendars' holidays differ. A raw timestamp is no key either: feeds
+    stamp a daily bar at the session's open in UTC (14:30Z or 13:30Z either side of DST, and the prior
+    UTC evening for Sydney), at local midnight, or as a bare date read as midnight UTC. The venue's own
+    clock gives the trading date for all of them except the bare date, which already is one: read in
+    New York, midnight UTC is the evening before.
+    """
+    stamps = pd.DatetimeIndex(pd.to_datetime(bars["time"], utc=True))
+    utc = stamps.tz_localize(None)
+    local = stamps.tz_convert(venue_of(symbol).tz).tz_localize(None).normalize()
+    days = local.where(utc != utc.normalize(), utc)
+    closes = pd.Series(bars["close"].to_numpy(dtype=float), index=days).sort_index(kind="stable")
+    closes = closes[~closes.index.duplicated(keep="last")]
+    return closes.pct_change().dropna()
+
+
+def _paired_by_date(returns: Mapping[str, pd.Series], scores: Mapping[str, float], *,
+                    emit: Emit = _quiet) -> dict[str, pd.Series]:
+    """The returns to allocate over, once the scored names share at least ``MIN_SHARED_DAYS`` dates.
+
+    The allocator compares names only on the dates they all traded, so one short or disjoint history
+    cuts everyone's window to what it shares. While that falls short, the name with the fewest days is
+    set aside, and a name set aside stays neutral. When fewer than two scored names are left there is
+    nothing to compare, and the result is empty: the bias is off, not floored.
+    """
+    kept = dict(returns)
+    scored = [s for s in kept if scores.get(s, 0.0) > 0.0]
+    if len(scored) < 2:
+        return kept
+    while True:
+        shared = kept[scored[0]].index
+        for s in scored[1:]:
+            shared = shared.intersection(kept[s].index)
+        if len(shared) >= MIN_SHARED_DAYS:
+            return kept
+        short = min(scored, key=lambda s: (len(kept[s]), s))
+        log.warning("session.allocator.set_aside", symbol=short, shared_days=len(shared), needed=MIN_SHARED_DAYS)
+        emit(f"allocator: {short} leaves {len(shared)} shared trading days, fewer than {MIN_SHARED_DAYS}; "
+             f"it stays neutral")
+        del kept[short]
+        scored.remove(short)
+        if len(scored) < 2:
+            emit("allocator: no two names share enough trading days; bias OFF")
+            return {}
+
+
 def allocator_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any = None, *,
                           emit: Emit = _quiet) -> Any:
     """Correlation-aware per-symbol size bias for the equity pool, or ``None`` when it cannot be computed.
@@ -547,9 +641,10 @@ def allocator_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any 
             try:
                 df = market.recent(s, bars=252, interval="1d")
                 if not df.empty and "close" in df.columns:
-                    returns[s] = df["close"].pct_change().dropna()
+                    returns[s] = _dated_returns(df, s)
             except Exception as e:
                 log.warning("session.allocator.fetch_failed", symbol=s, error=str(e))
+        returns = _paired_by_date(returns, scores, emit=emit)
         if not returns:
             return None
         res = PortfolioAllocator(max_weight=0.20, max_sleeve_weight=1.0, min_score=0.0).allocate(
@@ -559,7 +654,10 @@ def allocator_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any 
         _print_bias(bias, emit)
         if overlay_for is not None:
             emit("live overlay applied to the allocation through apply_overlay.")
-            return OverlaidBias(res, eqw, symbols, overlay_for)
+            # A scored name with no returns here (fetch failed, or set aside) stays neutral, as it does
+            # without the overlay, instead of reading as a zero weight.
+            unpaired = set(scores) - set(returns)
+            return OverlaidBias(res, eqw, [s for s in symbols if s not in unpaired], overlay_for)
         return lambda sym, _m=bias: _m.get(sym, 1.0)
     except Exception as e:
         emit(f"allocator bias OFF: {e}")
@@ -578,18 +676,20 @@ def _ib_weight_bias(market: Any, symbols: Sequence[str], overlay_for: Any, *, em
             df = market.history(sym, years=2.0, interval="1d")
             if df is None or len(df) < 60:
                 continue
-            rets = df["close"].pct_change().dropna()
+            rets = _dated_returns(df, sym)
             returns[sym] = rets
             vol = float(rets.std(ddof=0) * np.sqrt(252.0)) or 1e-9
             scores[sym] = max(0.0, float(rets.mean() * 252.0) / vol)
         except Exception as e:
             emit(f"allocator: {sym} fetch failed ({e}); bias defaults to 1.0")
+    returns = _paired_by_date(returns, scores, emit=emit)
     bias = {s: 1.0 for s in symbols}
     if returns:
         result = PortfolioAllocator(max_weight=0.30, max_sleeve_weight=1.0, min_score=0.0).allocate(
             returns, scores, regime_scalar=1.0)
         if result.weights:
-            bias.update({s: result.weights.get(s, 0.0) * len(returns) for s in symbols})
+            # Only the names allocated over: one that failed, was too short or was set aside keeps 1.0.
+            bias.update({s: result.weights.get(s, 0.0) * len(returns) for s in returns})
     _print_bias(bias, emit)
 
     def _for(symbol: str) -> float:
@@ -942,6 +1042,10 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
                                     horizon_days=plan.spectral_var_horizon)
     if spectral is not None:
         emit(f"spectral VaR gate ON: {spectral.thresholds()}")
+    gap = attach_gap_gate(router, feed, level=plan.gap_risk_level, risk_pct=settings.risk_pct_per_trade,
+                          min_gaps=plan.gap_risk_min_gaps)
+    if gap is not None:
+        emit(f"gap-risk gate ON: {gap.thresholds()}")
     router.price_currency = plan.account_currency
     sizing_policy = _sizing_policy(plan, feed, router, state_dir, session_id, rates, emit)
     monitor_ref: list[LiveMonitor] = []
@@ -971,7 +1075,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
     if plan.paper_equity is not None:
         account = exec_broker.accounts()[0].number
     else:
-        account = account_number or (settings.questrade_account_number if plan.venue == "questrade" else "")
+        account = account_number or (settings.ib_account if plan.venue == "ib" else "")
         if not account:
             accounts = feed.accounts()
             if not accounts:
@@ -1014,7 +1118,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
 
 
 def start_session(settings: Any, *, venue: str, mode: RouterMode, symbols: str | Sequence[str] | None = None,
-                  strategy: str = "", strategy_map: str = "", futures: Sequence[str] = (), transport: str = "web",
+                  strategy: str = "", strategy_map: str = "", futures: Sequence[str] = (), transport: str = "auto",
                   options: SessionOptions | None = None, account_number: str | None = None,
                   live_confirmation: str | None = None, expected_env: str | None = None,
                   rehearsal: bool = False, label: str = "", emit: Emit = _quiet) -> Session:
@@ -1028,6 +1132,11 @@ def start_session(settings: Any, *, venue: str, mode: RouterMode, symbols: str |
         raise SessionError("--resume-session, --close-symbols and --trim-to-slots act on a simulated book only.")
     if venue == "ib":
         _check_ib_policy(wanted, futures, futures_only=settings.ib_futures_only)
+    elif venue == "kraken":
+        try:
+            assert_kraken_crypto_only(wanted)
+        except VenuePolicyError as e:
+            raise SessionError(str(e)) from e
     feed, keepalive = venue_feed(settings, venue, money=plan.money, transport=transport, futures=futures)
     return build_session(settings, plan, feed=feed, book=book, account_number=account_number,
                          live_confirmation=live_confirmation, expected_env=expected_env,
@@ -1038,12 +1147,14 @@ def start_session(settings: Any, *, venue: str, mode: RouterMode, symbols: str |
 
 
 def _check_ib_policy(symbols: Sequence[str], futures: Sequence[str], *, futures_only: bool = False) -> None:
-    """The desk's split (desk_policy.py): IB carries derivatives and overseas listings; North American
-    equities trade on Questrade. ``ib_futures_only`` narrows it to futures."""
+    """The desk's split (desk_policy.py): IB carries equities and derivatives, Kraken carries crypto.
+    ``ib_futures_only`` narrows an IB book to futures."""
     roots = {r.upper().lstrip("/") for r in futures}
     named = [f"/{s.lstrip('/')}" if s.lstrip("/") in roots else s for s in symbols]
     try:
-        (assert_ib_futures_only if futures_only else assert_ib_no_questrade_equities)(named)
+        assert_no_crypto_on_ib(named)
+        if futures_only:
+            assert_ib_futures_only(named)
     except VenuePolicyError as e:
         raise SessionError(str(e)) from e
 
@@ -1075,6 +1186,8 @@ def add_session_args(ap: argparse.ArgumentParser) -> None:
                     help="Spectral VaR gate: an ENTRY whose VaR exceeds this fraction of equity is trimmed "
                          "or rejected, e.g. 0.005 = 0.5%%. Exits are never gated.")
     ap.add_argument("--spectral-var-level", dest="spectral_var_level", type=float, default=None)
+    ap.add_argument("--gap-risk-level", dest="gap_risk_level", type=float, default=None,
+                    help="Quantile of adverse close-to-open gaps entries are sized for. Default from trading.yaml.")
     ap.add_argument("--spectral-var-horizon", dest="spectral_var_horizon", type=int, default=None,
                     help="VaR horizon in trading days.")
     ap.add_argument("--flatten-on-exit", dest="flatten_on_exit", action=bool_flag, default=None,
@@ -1111,6 +1224,7 @@ def options_from_args(args: argparse.Namespace, *, level: bool | None = None) ->
                           card_shim_host=args.card_shim_host, card_attach=args.card_attach, card_ttl=args.card_ttl,
                           require_basket=args.require_basket, spectral_var_cap=args.spectral_var_cap,
                           spectral_var_level=args.spectral_var_level, spectral_var_horizon=args.spectral_var_horizon,
+                          gap_risk_level=args.gap_risk_level,
                           paper_equity=args.paper_equity, audit_ledger=args.audit_ledger,
                           flatten_on_exit=args.flatten_on_exit, warmup_interval=args.warmup_interval,
                           warmup_minutes=args.warmup_minutes, parallel_sizing=args.parallel_sizing,

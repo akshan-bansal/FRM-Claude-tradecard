@@ -4,9 +4,9 @@
     python scripts/tensor_collect.py --bars reports/ibkr_connector_2026-11-04/bars --no-fetch
     python scripts/tensor_collect.py --status
 
-Each venue's own feed, read-only: Questrade for US equities (spends a refresh token), IBKR's connector for
-international listings (log in once with scripts/ib_connector_login.py), Kraken's public feed for crypto.
-A venue that fails is reported and its symbols are left out of that run's row, never filled in.
+Each venue's own feed, read-only: IBKR's connector for US and international listings (log in once with
+scripts/ib_connector_login.py), Kraken's public feed for crypto. The US and Sydney groups are fetched apart,
+so a group that fails is reported and its symbols are left out of that run's row, never filled in.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from trading_live_claude.config import get_settings
 
 # Up to eight names: the eigen-vs-tensor test's five, plus two Kraken pairs. The eighth slot waits for a
 # roll-adjusted futures series; a front-month contract's roll would read as a return.
-UNIVERSE = {"questrade": ("SPY", "GLD", "TLT"), "ib": ("STW.AX", "BHP.AX"), "kraken": ("BTC/USD", "ETH/USD")}
+UNIVERSE = {"ib-us": ("SPY", "GLD", "TLT"), "ib": ("STW.AX", "BHP.AX"), "kraken": ("BTC/USD", "ETH/USD")}
 
 
 def _frame(candles: list) -> pd.DataFrame:
@@ -38,18 +38,14 @@ def fetch(venue: str, symbols: tuple[str, ...], days: int) -> dict[str, pd.DataF
         from trading_live_claude.brokers.kraken import to_kraken_pair
         from trading_live_claude.data.kraken_ohlc import kraken_ohlc
         return {s: kraken_ohlc(to_kraken_pair(s)) for s in symbols}
-    if venue == "ib":
-        from trading_live_claude.brokers.ib_connector import IBConnectorBroker
-        feed = IBConnectorBroker.from_state(Path(settings.state_dir), settings.token_encryption_key or "")
-        try:
-            return {s: _frame(feed.candles(s, start, end, "OneDay")) for s in symbols}
-        finally:
-            feed.close()
-    from trading_live_claude.brokers import QuestradeBroker
-    broker = QuestradeBroker.from_settings(refresh_token=settings.questrade_refresh_token or "",
-                                           encryption_key=settings.token_encryption_key or "",
-                                           state_dir=settings.state_dir)
-    return {s: _frame(broker.candles(s, start, end, "OneDay")) for s in symbols}
+    if venue not in ("ib", "ib-us"):
+        raise ValueError(f"no feed for venue {venue!r}")
+    from trading_live_claude.brokers.ib_connector import IBConnectorBroker
+    feed = IBConnectorBroker.from_state(Path(settings.state_dir), settings.token_encryption_key or "")
+    try:
+        return {s: _frame(feed.candles(s, start, end, "OneDay")) for s in symbols}
+    finally:
+        feed.close()
 
 
 def main() -> None:
