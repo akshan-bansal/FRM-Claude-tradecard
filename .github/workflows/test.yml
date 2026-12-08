@@ -88,6 +88,7 @@ jobs:
             tests/test_hook_settings.py \
             tests/test_money_paths.py \
             tests/test_money_paths_failures.py \
+            tests/test_AQO.py \
             tests/test_live_parity.py \
             tests/test_broker_parity.py \
             tests/test_monitor.py \

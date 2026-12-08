@@ -52,7 +52,8 @@ Default flow: `uv run trading backtest --strategy NAME --symbol TICKER --years N
 
 Three checks before you run anything:
 1. Confirm at least one full week of paper trading on the same venue first (IB paper login or a simulated book), and
-   that `trading audit query session-plans` shows the money session's fingerprint matching those paper sessions
+   that `trading audit query session-plans` shows the money session's fingerprint matching those paper sessions.
+   For the autonomous daemon (AQO) it is two weeks on `AUTONOMOUS_ACCOUNT=paper`, and the code enforces it.
 2. Confirm `state/HALTED` does not exist
 3. Confirm the user has typed the live-mode confirmation phrase
 
@@ -89,6 +90,12 @@ This repo supports a fully-autonomous Claude-driven trading loop. **Read these r
 - A daemon spawned in this repo can place real orders on `autonomous_venue` (`ib` or `kraken`, one broker per daemon) if `AUTONOMOUS_ACCOUNT=live`. Default and reset value is `practice`, which must be an IB paper (DU) login and refuses a live one; Kraken has no practice account. `AUTONOMOUS_ACCOUNT=paper` rehearses the daemon: its own gates and budget on a simulated broker.
 - Autonomous router mode requires the runtime env var `AUTONOMOUS_ENABLED=true` AND `autonomous_enabled=true` in `.env`. The CLI sets the env var when calling `autonomous start`; the daemon then re-checks on every Router construction.
 - The daemon respects ALL the standard gates (kill-switch, heat, per-trade risk, max positions, min ticket) PLUS a daily trade-count and daily notional cap.
+- **AQO starts on paper.** The daemon (`src/trading_live_claude/AQO.py`) refuses `AUTONOMOUS_ACCOUNT=live` until it has run
+  `PAPER_DAYS_BEFORE_LIVE` (14) days as `AUTONOMOUS_ACCOUNT=paper` with the settings fingerprint the live plan has, read
+  from the `autonomous` ledger stream (`paper_record`); a settings change starts the count again, and IB practice does not
+  count. `autonomous start` refuses before spawning and `check_money_ready` refuses again in the session; `autonomous
+  status` shows the count. It is a constant, not a trading.yaml knob: never shorten it, back-date a ledger row or
+  count practice toward it.
 
 ### What Claude is allowed to do
 - Run `/autonomous status`, `/autonomous tail`, `/autonomous start`, `/autonomous stop`.

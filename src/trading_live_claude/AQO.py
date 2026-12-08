@@ -1,8 +1,12 @@
-"""Pidfile-managed daemon runner for the autonomous trading loop.
+"""AQO, the autonomous trading loop: its pidfile-managed daemon runner and its promotion rule.
 
 Cross-platform start/stop/status. On Windows we use ``subprocess.Popen`` with
 ``DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`` so the spawned process survives
 the launcher exiting. On POSIX we use ``os.setsid`` via ``start_new_session``.
+
+Promotion: AQO starts on paper. A live AQO session refuses to start until AQO has run
+:data:`PAPER_DAYS_BEFORE_LIVE` days on paper (``AUTONOMOUS_ACCOUNT=paper``) with the settings
+the live session would run, read from the ``autonomous`` ledger stream (:func:`paper_record`).
 """
 from __future__ import annotations
 
@@ -12,11 +16,52 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+
+from .audit.ledger import read_stream, verify_chain
 
 PIDFILE_NAME = "autonomous.pid"
 STDOUT_LOG = "autonomous.out.log"
 STDERR_LOG = "autonomous.err.log"
+
+# Time on paper before AQO may trade real money. A constant, not a trading.yaml knob, so that editing
+# the per-machine config cannot shorten it. Only a paper rehearsal counts (IB's practice login is not
+# told apart from live in the ledger), and only with the settings fingerprint the live plan has: a
+# change to the practised settings starts the count again.
+PAPER_DAYS_BEFORE_LIVE = 14
+LEDGER_STREAM = "autonomous"
+
+
+@dataclass(frozen=True)
+class PaperRecord:
+    """How long AQO has run on paper with one set of settings, from the ``autonomous`` ledger stream."""
+
+    fingerprint: str
+    seconds: float = 0.0            # the union of the runs: overlapping runs count once
+    runs: int = 0
+    first: datetime | None = None
+    last: datetime | None = None
+    chain_ok: bool = True
+    chain_reason: str = "ok"
+
+    @property
+    def days(self) -> float:
+        return self.seconds / 86_400.0
+
+    @property
+    def enough(self) -> bool:
+        return self.chain_ok and self.seconds >= PAPER_DAYS_BEFORE_LIVE * 86_400.0
+
+    def refusal(self, venue: str) -> str:
+        """Why a live AQO session may not start yet, and what to do about it."""
+        if not self.chain_ok:
+            return (f"AQO's paper record cannot be read: the {LEDGER_STREAM} ledger stream fails verification "
+                    f"({self.chain_reason}). Live AQO stays off; the ledger is never repaired, see `trading audit`.")
+        return (f"AQO must run {PAPER_DAYS_BEFORE_LIVE} days on paper before it trades live. It has run "
+                f"{self.days:.1f} days on paper with these settings (fingerprint {self.fingerprint}, {self.runs} "
+                f"run{'s' if self.runs != 1 else ''}). Run `trading autonomous start --account paper --venue {venue}` "
+                "until it has; a change to the settings starts the count again.")
 
 
 @dataclass(frozen=True)
@@ -164,3 +209,68 @@ def _proc_state(pid: int, proc_root: Path = Path("/proc")) -> str | None:
     # The command name sits in parentheses and may itself contain ") ", so split on the last one.
     fields = stat.rpartition(")")[2].split()
     return fields[0] if fields else None
+
+
+@dataclass
+class _Run:
+    start: datetime
+    end: datetime
+    counts: bool = False        # a rehearsal with the fingerprint asked about
+
+
+def paper_record(ledger_dir: Path, fingerprint: str) -> PaperRecord:
+    """The time AQO has run on paper with the settings ``fingerprint`` names.
+
+    A run is bracketed in the ledger: it starts at its ``SESSION_STARTED`` row and ends at its last
+    row, ``SESSION_STOPPED`` when it stopped cleanly. A run that died hard is credited only up to its
+    last row. A run counts when its ``SESSION_PLAN`` is a rehearsal (``money`` false) with this
+    fingerprint. A stream that fails verification counts nothing.
+    """
+    rows = [r for p in sorted(Path(ledger_dir).glob(f"*.{LEDGER_STREAM}.jsonl")) for r in read_stream(p)]
+    ok, reason = verify_chain(rows)
+    if not ok:
+        return PaperRecord(fingerprint, chain_ok=False, chain_reason=reason)
+
+    spans: list[tuple[datetime, datetime]] = []
+    open_runs: dict[str, _Run] = {}
+
+    def close(run: _Run | None) -> None:
+        if run is not None and run.counts:
+            spans.append((run.start, run.end))
+
+    for row in rows:
+        sid = row.get("session_id")
+        if not sid or row.get("mode") != "autonomous":
+            continue                                    # money runs have no paper session id
+        try:
+            ts = datetime.fromisoformat(str(row["ts"]))
+        except (KeyError, ValueError):
+            continue
+        event = row.get("event")
+        if event == "SESSION_STARTED":
+            close(open_runs.pop(sid, None))             # a resumed session id is a new run
+            open_runs[sid] = _Run(start=ts, end=ts)
+            continue
+        run = open_runs.get(sid)
+        if run is None:
+            continue
+        run.end = max(run.end, ts)
+        if event == "SESSION_PLAN":
+            payload = row.get("payload") or {}
+            plan = payload.get("plan") or {}
+            run.counts = payload.get("fingerprint") == fingerprint and plan.get("money") is False
+        elif event == "SESSION_STOPPED":
+            close(open_runs.pop(sid))
+    for run in open_runs.values():
+        close(run)
+
+    seconds, cursor = 0.0, None
+    for start, end in sorted(spans):
+        if cursor is not None and start < cursor:
+            start = cursor                              # overlap with a run already counted
+        if end > start:
+            seconds += (end - start).total_seconds()
+        cursor = end if cursor is None else max(cursor, end)
+    return PaperRecord(fingerprint, seconds=seconds, runs=len(spans),
+                       first=min((s for s, _ in spans), default=None),
+                       last=max((e for _, e in spans), default=None))
