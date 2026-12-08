@@ -21,7 +21,7 @@ from .audit.ledger import Ledger
 from .backtest import BacktestEngine
 from .brokers import Broker, PaperBroker
 from .brokers.fresh import guard_feed
-from .config import get_settings
+from .config import Settings, get_settings
 from .data import CandleCache, MarketData
 from .execution import AUTONOMOUS_ENV_VAR, Router
 from .execution.asset_router import ASSET_CLASSES, AssetRouter
@@ -1504,7 +1504,7 @@ def autonomous_status() -> None:
     console.print(t)
 
 
-def _paper_progress(settings, venue: str) -> str:
+def _paper_progress(settings: Settings, venue: str) -> str:
     """AQO's paper time toward live, with the settings a live session on ``venue`` would run."""
     try:
         record = aqo_paper_record(settings, venue)
