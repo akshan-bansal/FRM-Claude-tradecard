@@ -32,7 +32,8 @@ Run `uv run trading autonomous tail --lines 50`. Pretty-print.
 
 ## Hard rules
 - Never run with `--account live` unless the user explicitly typed "live" in their request. Default to practice account.
-- AQO starts on paper: `--account live` refuses until AQO has run 14 days on `--account paper` with the same settings.
+- AQO starts on paper: `--account live` refuses until AQO has run 14 days on `--account paper` (or `--account practice`
+  on IB) with the same settings.
   Report `status`'s "paper before live" row; never work around a refusal.
 - If the kill-switch is tripped (`state/HALTED` exists), refuse start and explain why.
 - Never clear the kill-switch from this command.

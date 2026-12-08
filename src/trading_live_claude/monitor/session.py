@@ -23,6 +23,7 @@ import json
 import signal
 import sys
 import time
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -794,13 +795,19 @@ class Session:
                 self.feed.close()
 
 
-def _open_ledger(settings: Any, plan: SessionPlan, session_id: str | None) -> Ledger | None:
+def _open_ledger(settings: Any, plan: SessionPlan, session_id: str | None,
+                 account_environment: str | None = None) -> Ledger | None:
+    """``account_environment`` is the login check_money_ready verified (``practice`` or ``live``), else None."""
     if not plan.audit_ledger:
         return None
+    if session_id is None and plan.mode == "autonomous":
+        # A money AQO run has no simulated book to name it; AQO.paper_record needs an id to bracket the run.
+        session_id = uuid.uuid4().hex
     led = Ledger(Path(settings.state_dir) / "ledger", stream=plan.stream, mode=plan.mode, session_id=session_id,
                  strict=plan.strict_ledger)
     led.append("SESSION_STARTED", session_provenance(argv=sys.argv))
-    led.append("SESSION_PLAN", {"fingerprint": plan.fingerprint(), "plan": plan.to_dict()})
+    led.append("SESSION_PLAN", {"fingerprint": plan.fingerprint(), "plan": plan.to_dict(),
+                                "account_environment": account_environment})
     atexit.register(lambda: led.append("SESSION_STOPPED", {"argv0": sys.argv[0]}))
     return led
 
@@ -946,7 +953,8 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
     market = MarketData(exec_broker, cache=CandleCache(Path(settings.data_cache_dir) / f"numeraire_{plan.account_currency}"))
 
     # Audit, before anything can trade.
-    ledger = _open_ledger(settings, plan, getattr(exec_broker, "session_id", None))
+    ledger = _open_ledger(settings, plan, getattr(exec_broker, "session_id", None),
+                          account_environment=expected_env if plan.money else None)
     session_id = getattr(exec_broker, "session_id", None) or getattr(ledger, "session_id", None)
 
     # Intel.

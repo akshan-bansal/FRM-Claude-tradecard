@@ -5,8 +5,9 @@ Cross-platform start/stop/status. On Windows we use ``subprocess.Popen`` with
 the launcher exiting. On POSIX we use ``os.setsid`` via ``start_new_session``.
 
 Promotion: AQO starts on paper. A live AQO session refuses to start until AQO has run
-:data:`PAPER_DAYS_BEFORE_LIVE` days on paper (``AUTONOMOUS_ACCOUNT=paper``) with the settings
-the live session would run, read from the ``autonomous`` ledger stream (:func:`paper_record`).
+:data:`PAPER_DAYS_BEFORE_LIVE` days on paper (``AUTONOMOUS_ACCOUNT=paper``, or ``practice`` on IB's
+paper login) with the settings the live session would run, read from the ``autonomous`` ledger
+stream (:func:`paper_record`).
 """
 from __future__ import annotations
 
@@ -26,9 +27,9 @@ STDOUT_LOG = "autonomous.out.log"
 STDERR_LOG = "autonomous.err.log"
 
 # Time on paper before AQO may trade real money. A constant, not a trading.yaml knob, so that editing
-# the per-machine config cannot shorten it. Only a paper rehearsal counts (IB's practice login is not
-# told apart from live in the ledger), and only with the settings fingerprint the live plan has: a
-# change to the practised settings starts the count again.
+# the per-machine config cannot shorten it. A paper rehearsal counts, and so does IB practice: a run
+# whose SESSION_PLAN records the practice login check_money_ready verified (a DU account). Only runs
+# with the settings fingerprint the live plan has count: a change to them starts the count again.
 PAPER_DAYS_BEFORE_LIVE = 14
 LEDGER_STREAM = "autonomous"
 
@@ -58,9 +59,10 @@ class PaperRecord:
         if not self.chain_ok:
             return (f"AQO's paper record cannot be read: the {LEDGER_STREAM} ledger stream fails verification "
                     f"({self.chain_reason}). Live AQO stays off; the ledger is never repaired, see `trading audit`.")
+        how = "--account paper or --account practice" if venue == "ib" else "--account paper"
         return (f"AQO must run {PAPER_DAYS_BEFORE_LIVE} days on paper before it trades live. It has run "
                 f"{self.days:.1f} days on paper with these settings (fingerprint {self.fingerprint}, {self.runs} "
-                f"run{'s' if self.runs != 1 else ''}). Run `trading autonomous start --account paper --venue {venue}` "
+                f"run{'s' if self.runs != 1 else ''}). Run `trading autonomous start {how} --venue {venue}` "
                 "until it has; a change to the settings starts the count again.")
 
 
@@ -215,7 +217,7 @@ def _proc_state(pid: int, proc_root: Path = Path("/proc")) -> str | None:
 class _Run:
     start: datetime
     end: datetime
-    counts: bool = False        # a rehearsal with the fingerprint asked about
+    counts: bool = False        # paper (a rehearsal or IB practice) with the fingerprint asked about
 
 
 def paper_record(ledger_dir: Path, fingerprint: str) -> PaperRecord:
@@ -223,8 +225,9 @@ def paper_record(ledger_dir: Path, fingerprint: str) -> PaperRecord:
 
     A run is bracketed in the ledger: it starts at its ``SESSION_STARTED`` row and ends at its last
     row, ``SESSION_STOPPED`` when it stopped cleanly. A run that died hard is credited only up to its
-    last row. A run counts when its ``SESSION_PLAN`` is a rehearsal (``money`` false) with this
-    fingerprint. A stream that fails verification counts nothing.
+    last row. A run counts when its ``SESSION_PLAN`` has this fingerprint and is either a rehearsal
+    (``money`` false) or records the IB practice login it verified. A stream that fails verification
+    counts nothing.
     """
     rows = [r for p in sorted(Path(ledger_dir).glob(f"*.{LEDGER_STREAM}.jsonl")) for r in read_stream(p)]
     ok, reason = verify_chain(rows)
@@ -241,7 +244,7 @@ def paper_record(ledger_dir: Path, fingerprint: str) -> PaperRecord:
     for row in rows:
         sid = row.get("session_id")
         if not sid or row.get("mode") != "autonomous":
-            continue                                    # money runs have no paper session id
+            continue                                    # runs from before money AQO runs had an id
         try:
             ts = datetime.fromisoformat(str(row["ts"]))
         except (KeyError, ValueError):
@@ -258,7 +261,8 @@ def paper_record(ledger_dir: Path, fingerprint: str) -> PaperRecord:
         if event == "SESSION_PLAN":
             payload = row.get("payload") or {}
             plan = payload.get("plan") or {}
-            run.counts = payload.get("fingerprint") == fingerprint and plan.get("money") is False
+            paper = plan.get("money") is False or payload.get("account_environment") == "practice"
+            run.counts = payload.get("fingerprint") == fingerprint and paper
         elif event == "SESSION_STOPPED":
             close(open_runs.pop(sid))
     for run in open_runs.values():

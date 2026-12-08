@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+from tests.test_money_paths import _PaperStandIn
 from tests.test_session import _book, _Feed, _IBLogin, _plan, _settings
 from trading_live_claude import cli
 from trading_live_claude.AQO import (
@@ -26,6 +27,9 @@ from trading_live_claude.AQO import (
     paper_record,
 )
 from trading_live_claude.audit.ledger import Ledger
+from trading_live_claude.audit.queries import all_rows, session_plans
+from trading_live_claude.brokers.models import Account
+from trading_live_claude.monitor import session as sess
 from trading_live_claude.monitor.session import (
     SessionError,
     SessionPlan,
@@ -119,19 +123,22 @@ def _plans(venue: str = "kraken") -> tuple[SessionPlan, SessionPlan]:
     return (_plan(settings, venue, "autonomous", rehearsal=True), _plan(settings, venue, "autonomous"))
 
 
-Row = tuple[datetime, int, str, str, "SessionPlan | None"]
+Row = tuple[datetime, int, str, str, "SessionPlan | None", "str | None"]
 
 
-def _run(plan: SessionPlan, start: datetime, end: datetime, *, sid: str = "S1", stopped: bool = True) -> list[Row]:
-    """One AQO run as a session writes it: started, planned, then stopped (or, after a hard kill, its last row)."""
-    return [(start, 0, sid, "SESSION_STARTED", None), (start, 1, sid, "SESSION_PLAN", plan),
-            (end, 2, sid, "SESSION_STOPPED" if stopped else "STRATEGY_SIGNAL", None)]
+def _run(plan: SessionPlan, start: datetime, end: datetime, *, sid: str = "S1", stopped: bool = True,
+         account: str | None = None) -> list[Row]:
+    """One AQO run as a session writes it: started, planned (with the login it verified, for a money run), then
+    stopped (or, after a hard kill, its last row)."""
+    return [(start, 0, sid, "SESSION_STARTED", None, None), (start, 1, sid, "SESSION_PLAN", plan, account),
+            (end, 2, sid, "SESSION_STOPPED" if stopped else "STRATEGY_SIGNAL", None, None)]
 
 
 def _write(ledger_dir: Path, *runs: list[Row]) -> None:
     """Append the runs' rows in time order, as concurrent sessions sharing the stream would."""
-    for at, _, sid, event, plan in sorted((r for run in runs for r in run), key=lambda r: (r[0], r[1])):
-        payload = {"fingerprint": plan.fingerprint(), "plan": plan.to_dict()} if plan else {}
+    for at, _, sid, event, plan, account in sorted((r for run in runs for r in run), key=lambda r: (r[0], r[1])):
+        payload = ({"fingerprint": plan.fingerprint(), "plan": plan.to_dict(), "account_environment": account}
+                   if plan else {})
         Ledger(ledger_dir, stream="autonomous", mode="autonomous", session_id=sid, strict=True).append(
             event, payload, at=at)
 
@@ -158,11 +165,44 @@ def test_only_paper_runs_with_these_settings_count(tmp_path: Path) -> None:
     live = _plans()[1]
     other = _plan(_settings(max_open_positions=2), "kraken", "autonomous", rehearsal=True)
     _write(tmp_path,
-           _run(live, T0, T0 + 30 * DAY, sid="money"),            # practice or live: not paper
-           _run(other, T0, T0 + 30 * DAY, sid="retuned"),         # other settings: the count starts again
+           _run(live, T0, T0 + 30 * DAY, sid="money", account="live"),   # real money: not paper
+           _run(live, T0, T0 + 30 * DAY, sid="unverified"),              # a money run with no verified login
+           _run(other, T0, T0 + 30 * DAY, sid="retuned"),                # other settings: the count starts again
            _run(_plan(_settings(), "ib", "autonomous", rehearsal=True), T0, T0 + 30 * DAY, sid="ib"))
     rec = paper_record(tmp_path, live.fingerprint())
     assert rec.chain_ok and rec.runs == 0 and not rec.enough
+
+
+def test_ib_practice_counts_toward_the_two_weeks(tmp_path: Path) -> None:
+    paper, live = _plans("ib")
+    _write(tmp_path,
+           _run(paper, T0, T0 + 6 * DAY, sid="rehearsal"),
+           _run(live, T0 + 6 * DAY, T0 + PAPER_DAYS_BEFORE_LIVE * DAY, sid="practice", account="practice"))
+    rec = paper_record(tmp_path, live.fingerprint())
+    assert rec.chain_ok and rec.runs == 2 and rec.enough
+    assert "--account paper or --account practice --venue ib" in paper_record(tmp_path / "none", "x").refusal("ib")
+    assert "--account practice" not in rec.refusal("kraken")
+
+
+class _PracticeLogin(_Feed):
+    """The stub feed behind an IB paper login: DU accounts, so check_money_ready verifies practice."""
+
+    def accounts(self) -> list[Account]:
+        return [Account(type="Margin", number="DU1", status="Active", isPrimary=True)]
+
+
+def test_a_practice_session_writes_rows_the_record_reads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sess.Router, "build_default", _PaperStandIn())        # no live router in a test
+    monkeypatch.setattr(sess, "venue_weight_bias", lambda *_a, **_k: None)
+    settings = _settings(tmp_path)
+    practice = _plan(settings, mode="autonomous")
+    build_session(settings, practice, feed=_PracticeLogin(), book=_book(), expected_env="practice")  # type: ignore[arg-type]
+    rows = all_rows(tmp_path / "ledger")
+    plan_row = next(r for r in rows if r["event"] == "SESSION_PLAN")
+    assert plan_row["payload"]["account_environment"] == "practice" and plan_row["session_id"]
+    assert session_plans(rows)[0]["account"] == "practice"
+    rec = paper_record(tmp_path / "ledger", practice.fingerprint())
+    assert rec.chain_ok and rec.runs == 1
 
 
 def test_overlapping_runs_count_once(tmp_path: Path) -> None:
