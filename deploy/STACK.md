@@ -71,6 +71,9 @@ SQLite, when ledger and L2 volume outgrow scanning files even with DuckDB, or wh
 than one host. Even then the ledger stays JSONL, the audit record; a database would be a projection of it.
 
 AMDGPU (with Mesa) and ROCm do not apply to the current target: the GenMachine Ren 13-i4 has an Intel
-Core i3-4020Y with HD Graphics 4200 and no AMD GPU, and the one deep model (`models/lstm_transformer.py`)
-runs on CPU torch. Revisit when the desk moves to hardware with an AMD GPU and a validated GPU workload
-exists, and then pin the kernel, the GPU firmware and the ROCm release together, as this file pins the rest.
+Core i3-4020Y with HD Graphics 4200 and no AMD GPU. What runs on the device runs on CPU (the trading
+engine, `models/lstm_transformer.py` on CPU torch, the shipped Port.os classifiers). The GPU work that
+exists is training, and it is off the device: `OS-InvestmentIntelligenceDashboard/Port.os/training/`
+fine-tunes the LLM, the wake word and the detector on rented CUDA GPUs (Colab or Kaggle runbooks), none
+of it run yet. ROCm becomes relevant only if that training moves onto an owned AMD GPU; then pin the
+kernel, the GPU firmware and the ROCm release together, as this file pins the rest.
