@@ -5,6 +5,7 @@ only feeds are the stubs from tests/test_session.py, and `autonomous start` neve
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import sys
@@ -237,3 +238,27 @@ def test_the_rule_is_not_a_trading_yaml_knob() -> None:
     from trading_live_claude.config.settings import Settings
     assert not any("paper_days" in name for name in Settings.model_fields)
     assert PAPER_DAYS_BEFORE_LIVE == 14
+
+
+def _session_hook() -> Any:
+    path = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "session_start.py"
+    spec = importlib.util.spec_from_file_location("session_start_hook", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_session_hook_will_not_auto_start_live_aqo_before_paper(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    from trading_live_claude import config
+    spawned: list[Any] = []
+    monkeypatch.setattr(AutonomousDaemon, "start", lambda _self, argv, extra_env=None: spawned.append(extra_env) or 4242)
+    for account in ("live", "practice"):
+        settings = _settings(tmp_path, log_dir=tmp_path / "logs", autonomous_enabled=True,
+                             autonomous_auto_start_on_session=True, autonomous_account=account)
+        monkeypatch.setattr(config, "get_settings", lambda s=settings: s)
+        assert _session_hook().main() == 0
+    out = capsys.readouterr().out
+    assert "not auto-starting daemon: AQO must run" in out
+    assert [e["AUTONOMOUS_ACCOUNT_RUNTIME"] for e in spawned] == ["practice"]

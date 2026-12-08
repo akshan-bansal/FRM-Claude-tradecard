@@ -48,6 +48,20 @@ def main() -> int:
         print(f"[session_start] daemon already running (pid={st.pid}); no action.")
         return 0
 
+    if settings.autonomous_account == "live":
+        # AQO starts on paper. Refuse here too, rather than announce a daemon that then refuses to trade.
+        from trading_live_claude.monitor.session import SessionError, aqo_paper_record
+
+        venue = settings.autonomous_venue.lower()
+        try:
+            record = aqo_paper_record(settings, venue)
+        except SessionError as e:
+            print(f"[session_start] cannot read AQO's paper record ({e}); not auto-starting daemon.")
+            return 0
+        if not record.enough:
+            print(f"[session_start] not auto-starting daemon: {record.refusal(venue)}")
+            return 0
+
     argv = [sys.executable, "-m", "trading_live_claude.cli", "autonomous", "run"]
     extra_env = {
         AUTONOMOUS_ENV_VAR: "true",

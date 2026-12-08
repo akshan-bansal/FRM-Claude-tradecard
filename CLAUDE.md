@@ -93,9 +93,9 @@ This repo supports a fully-autonomous Claude-driven trading loop. **Read these r
 - **AQO starts on paper.** The daemon (`src/trading_live_claude/AQO.py`) refuses `AUTONOMOUS_ACCOUNT=live` until it has run
   `PAPER_DAYS_BEFORE_LIVE` (14) days as `AUTONOMOUS_ACCOUNT=paper` with the settings fingerprint the live plan has, read
   from the `autonomous` ledger stream (`paper_record`); a settings change starts the count again, and IB practice does not
-  count. `autonomous start` refuses before spawning and `check_money_ready` refuses again in the session; `autonomous
-  status` shows the count. It is a constant, not a trading.yaml knob: never shorten it, back-date a ledger row or
-  count practice toward it.
+  count. `autonomous start` and the session-start hook refuse before spawning, and `check_money_ready` refuses again in
+  the session; `autonomous status` shows the count. It is a constant, not a trading.yaml knob: never shorten it,
+  back-date a ledger row or count practice toward it.
 
 ### What Claude is allowed to do
 - Run `/autonomous status`, `/autonomous tail`, `/autonomous start`, `/autonomous stop`.
