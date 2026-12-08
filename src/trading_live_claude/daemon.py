@@ -14,7 +14,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-
 PIDFILE_NAME = "autonomous.pid"
 STDOUT_LOG = "autonomous.out.log"
 STDERR_LOG = "autonomous.err.log"
@@ -70,26 +69,29 @@ class AutonomousDaemon:
             env.update(extra_env)
         stdout = self.stdout_log.open("ab")
         stderr = self.stderr_log.open("ab")
-        kwargs: dict[str, object] = {
-            "stdout": stdout,
-            "stderr": stderr,
-            "stdin": subprocess.DEVNULL,
-            "env": env,
-            "cwd": str(Path.cwd()),
-            "close_fds": True,
-        }
-        if sys.platform == "win32":
-            DETACHED = 0x00000008
-            CREATE_NEW = 0x00000200
-            kwargs["creationflags"] = DETACHED | CREATE_NEW
-        else:
-            kwargs["start_new_session"] = True
-
-        proc = subprocess.Popen(argv, **kwargs)
+        windows = sys.platform == "win32"
+        DETACHED = 0x00000008
+        CREATE_NEW = 0x00000200
+        try:
+            proc = subprocess.Popen(
+                argv,
+                stdout=stdout,
+                stderr=stderr,
+                stdin=subprocess.DEVNULL,
+                env=env,
+                cwd=str(Path.cwd()),
+                close_fds=True,
+                creationflags=DETACHED | CREATE_NEW if windows else 0,   # must be 0 off Windows
+                start_new_session=not windows,                             # setsid on POSIX
+            )
+        finally:
+            # The child holds its own descriptors; the launcher's copies would only leak.
+            stdout.close()
+            stderr.close()
         self.pidfile.write_text(str(proc.pid), encoding="utf-8")
         # Give the process a moment to crash early so status() reports correctly.
         time.sleep(0.5)
-        if not _pid_alive(proc.pid):
+        if proc.poll() is not None:
             self.pidfile.unlink(missing_ok=True)
             raise RuntimeError(
                 f"Daemon failed to start. Check {self.stderr_log}."
@@ -135,8 +137,30 @@ def _pid_alive(pid: int) -> bool:
             return str(pid) in out.stdout
         except (subprocess.SubprocessError, OSError):
             return False
+    # A process that has exited but not been reaped (a zombie) still answers kill(pid, 0), so that
+    # signal alone calls a stopped daemon running. Reap it when it is our own child, which is the
+    # case when this process started it (stop() then waits on it); otherwise ask /proc.
+    try:
+        reaped, _ = os.waitpid(pid, os.WNOHANG)
+        if reaped == pid:
+            return False
+    except ChildProcessError:
+        pass                                    # not our child: its parent (or init) reaps it
+    except OSError:
+        return False
     try:
         os.kill(pid, 0)
-        return True
-    except (OSError, ProcessLookupError):
+    except OSError:
         return False
+    return _proc_state(pid) not in ("Z", "X")
+
+
+def _proc_state(pid: int, proc_root: Path = Path("/proc")) -> str | None:
+    """The one-letter state Linux reports for ``pid`` ("R", "S", "Z", ...), or None without /proc."""
+    try:
+        stat = (proc_root / str(pid) / "stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    # The command name sits in parentheses and may itself contain ") ", so split on the last one.
+    fields = stat.rpartition(")")[2].split()
+    return fields[0] if fields else None
