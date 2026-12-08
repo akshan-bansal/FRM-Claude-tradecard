@@ -25,7 +25,6 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ExecutionMode = Literal["paper", "dry-run", "live", "autonomous"]
-QuestradeEnv = Literal["practice", "live"]
 # practice is checked against the token and refused if the token is live; paper is a rehearsal: the same
 # autonomous gates and budget on a simulated broker.
 AutonomousAccount = Literal["paper", "practice", "live"]
@@ -43,7 +42,6 @@ class Settings(BaseSettings):
     )
 
     # === Secrets (env only) ===
-    questrade_refresh_token: str = ""
     token_encryption_key: str = ""
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
@@ -83,8 +81,6 @@ class Settings(BaseSettings):
 
     # === Trading knobs (yaml-managed) ===
     execution_mode: ExecutionMode = "paper"
-    questrade_env: QuestradeEnv = "practice"
-    questrade_account_number: str = ""
 
     risk_pct_per_trade: float = Field(default=0.01, ge=0.0001, le=0.05)
     portfolio_heat_cap: float = Field(default=0.05, ge=0.001, le=1.0)
@@ -170,7 +166,10 @@ class Settings(BaseSettings):
     max_round_trip_cost_ratio: float = Field(default=0.0, ge=0.0)  # 0 = off
     params: Literal["default", "wf", "calibrated"] = "default"     # where strategy parameters come from
     sizing_v2: bool = True                   # Kraken's own lot rules; refuses to start without them
-    ib_futures_only: bool = False            # True narrows IB to futures. North American equities never go there
+    ib_futures_only: bool = False            # True narrows an IB book to futures; equities are refused there
+    # Which IB transport serves each region (brokers/ib_access.py): {"data": {region: [transports]},
+    # "orders": {region: transport}, "account": transport}. Empty keeps the defaults.
+    ib_access: dict[str, Any] = Field(default_factory=dict)
     # The hooks' own settings (intel/routing.py, monitor/live_loop.py).
     persistence_min_polls: int = Field(default=5, ge=1)
     persistence_max_age_hours: float = Field(default=6.0, gt=0.0)   # an older run counts as no run, and is logged
@@ -180,6 +179,9 @@ class Settings(BaseSettings):
     spectral_var_cap: float | None = Field(default=None, gt=0.0, le=1.0)  # None = gate off
     spectral_var_level: float = Field(default=0.99, gt=0.5, lt=1.0)
     spectral_var_horizon: int = Field(default=1, ge=1, le=60)
+    # Gap risk (risk/gap_risk.py): size entries for the close-to-open jump a polled stop cannot catch.
+    gap_risk_level: float | None = Field(default=0.99, gt=0.5, lt=1.0)   # None = gate off
+    gap_risk_min_gaps: int = Field(default=250, ge=20)
     hedge_symbol: str = ""                   # UUP to run the dollar-hedge overlay
     # Set this to the money you plan to trade. Whole-unit rounding, the minimum ticket and fees all scale
     # with it, so a rehearsal at another size does not translate.
@@ -237,6 +239,8 @@ class Settings(BaseSettings):
 
     autonomous_enabled: bool = False
     autonomous_account: AutonomousAccount = "practice"
+    # One broker per daemon (CLAUDE.md). practice = IB's paper login; Kraken has no practice account.
+    autonomous_venue: Literal["ib", "kraken"] = "ib"
     autonomous_interval_seconds: int = Field(default=1200, ge=60, le=3600)
     autonomous_strategy: str = "ema_crossover"
     autonomous_symbols: str = "AAPL,MSFT,XIC.TO,VFV.TO"
@@ -262,15 +266,6 @@ class Settings(BaseSettings):
     def autonomous_symbols_list(self) -> list[str]:
         return [s.strip().upper() for s in self.autonomous_symbols.split(",") if s.strip()]
 
-    @property
-    def is_live_capable(self) -> bool:
-        return bool(
-            self.questrade_refresh_token
-            and self.token_encryption_key
-            and self.execution_mode == "live"
-            and self.questrade_env == "live"
-        )
-
     def ensure_dirs(self) -> None:
         for d in (self.state_dir, self.log_dir, self.data_cache_dir, Path("reports"), Path("config")):
             d.mkdir(parents=True, exist_ok=True)
@@ -278,8 +273,6 @@ class Settings(BaseSettings):
 
 _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "execution_mode",
-    "questrade_env",
-    "questrade_account_number",
     "risk_pct_per_trade",
     "portfolio_heat_cap",
     "risk_model",
@@ -324,6 +317,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "params",
     "sizing_v2",
     "ib_futures_only",
+    "ib_access",
     "persistence_min_polls",
     "persistence_max_age_hours",
     "allocator_refresh_seconds",
@@ -333,6 +327,8 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "spectral_var_cap",
     "spectral_var_level",
     "spectral_var_horizon",
+    "gap_risk_level",
+    "gap_risk_min_gaps",
     "hedge_symbol",
     "paper_starting_equity",
     "paper_costs",
@@ -358,6 +354,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "account_currency",
     "autonomous_enabled",
     "autonomous_account",
+    "autonomous_venue",
     "autonomous_interval_seconds",
     "autonomous_strategy",
     "autonomous_symbols",
