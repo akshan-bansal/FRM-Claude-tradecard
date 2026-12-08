@@ -29,15 +29,32 @@ Skeleton firmware for the approval card. Speaks the same REST protocol as
 | `main/font5x7.h` | 5×7 column-major bitmap font, ASCII 0x20–0x7E (475 bytes of `.rodata`) |
 | `main/Kconfig.projbuild` | menuconfig entries for SSID / PSK / shim URL / shim token / card_id |
 | `main/CMakeLists.txt` | Component deps: `esp_http_client`, `json`, `libsodium`, `driver`, `nvs_flash` |
+| `main/idf_component.yml` | Pins ESP-IDF v5.2.3 and declares libsodium (exact version lands in `dependencies.lock`) |
 | `sdkconfig.defaults` | Target esp32s3, 8MB flash, TLS via mbedTLS |
 | `CMakeLists.txt` | Top-level project file |
 
 ## Build
 
+ESP-IDF is pinned to **v5.2.3** in `main/idf_component.yml` (`idf: "==5.2.3"`); a build on any other
+IDF stops at dependency resolution. libsodium is declared there too, so `idf.py add-dependency` is no
+longer needed. The first build resolves it and writes `dependencies.lock` with the exact libsodium
+version and hash: **commit that file**, it is the libsodium pin.
+
+In the pinned container (no local IDF install needed; the digest is the multi-arch index of
+`espressif/idf:v5.2.3`):
+
+```
+cd firmware/tradecard
+docker run --rm -it -v "$PWD":/project -w /project \
+  espressif/idf:v5.2.3@sha256:9886a69e279a9fad56f9637dc8087aa745d497d6ba7358dce8c2bcd5ce53b79a \
+  sh -c 'idf.py set-target esp32s3 && idf.py build'
+```
+
+Or with a local v5.2.3 install:
+
 ```
 . $IDF_PATH/export.sh                  # or export.ps1 on Windows
 cd firmware/tradecard
-idf.py add-dependency "espressif/libsodium^1.0.20"
 idf.py set-target esp32s3
 idf.py menuconfig                      # fill in "TradeCard" menu
 idf.py build flash monitor

@@ -7,7 +7,7 @@ operates none of them (see `NEXT_SESSION.md` §11: zero-vendor-infra).
 ## 1. `pipx install` — the developer path
 
 ```
-pipx install --pip-args='-e .[shim]' .
+pipx install --pip-args='-e .[shim,quant,graph]' .
 tradecard-shim --host 127.0.0.1 --port 8787 \
     --db state/approval.db \
     --auth-token "$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
@@ -15,6 +15,10 @@ tradecard-shim --host 127.0.0.1 --port 8787 \
 
 Fine for a laptop that stays on during trading hours. Prints the auth
 token to stdout — pair the card / simulator with the same string.
+
+`shim` alone is not enough: the shim imports the VS engine, whose import chain reaches statsmodels
+(`quant`). pipx resolves the ranges in `pyproject.toml`; for the exact versions CI tests, install from
+the lock instead: `uv sync --frozen --extra shim --extra quant --extra graph`, then `uv run tradecard-shim ...`.
 
 ## 2. Docker — the home-server / NAS path
 
@@ -28,14 +32,16 @@ docker run --rm -d --name tradecard-shim \
 ```
 
 Runs unprivileged (uid 10001). `/data` is the persistent volume for
-SQLite + writeups. Healthcheck hits `GET /healthz` every 30 s. Image
+SQLite + writeups. Healthcheck hits `GET /healthz` every 30 s. Every build input is pinned: the base
+image by digest, uv and the build backend by hash (`deploy/pins/`), the Python dependencies from
+`uv.lock` (`deploy/STACK.md` lists them all). Image
 publishes to Docker Hub via the sigstore-signed release workflow
 (shipped next commit).
 
 ## 3. systemd — the always-on Linux box path
 
 ```
-sudo pipx install --pip-args='-e .[shim]' /path/to/FRM-Claude
+sudo pipx install --pip-args='-e .[shim,quant,graph]' /path/to/FRM-Claude
 sudo useradd --system --home /var/lib/tradecard --shell /usr/sbin/nologin tradecard
 sudo mkdir -p /etc/tradecard /var/lib/tradecard
 sudo tee /etc/tradecard/env <<EOF
