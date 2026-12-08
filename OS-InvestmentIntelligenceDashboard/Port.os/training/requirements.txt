@@ -1,0 +1,8 @@
+# Classifier training on CPU
+numpy
+scipy
+
+# Claude-written training data (classifiers/claude_data.py)
+anthropic
+
+# GPU kits have their own: llm/requirements.txt; wake word: openwakeword; detector: ultralytics, openvino

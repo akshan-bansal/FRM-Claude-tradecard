@@ -1,0 +1,23 @@
+{
+  "repo_url": "https://apps.example.internal/portos",
+  "ota_url": "https://updates.example.internal/portos",
+  "trusted_key": "/etc/portos/release-signing.pub.pem",
+  "require_signature": true,
+  "allow_http": false,
+  "max_download_mb": 1024,
+  "apps_dir": "/opt/portos/apps",
+  "releases_dir": "/opt/portos/releases",
+  "keep_releases": 2,
+  "python": "/usr/bin/python3",
+  "restart_agent": null,
+  "service_cmd": ["systemctl"],
+  "plc": {"driver": "none", "timeout_s": 5},
+  "tts": {
+    "piper": ["/opt/portos/piper/piper"],
+    "aplay": ["aplay", "-q"],
+    "voices_dir": "/opt/portos/voices",
+    "volume_pct": 70,
+    "max_chars": 500,
+    "timeout_s": 60
+  }
+}

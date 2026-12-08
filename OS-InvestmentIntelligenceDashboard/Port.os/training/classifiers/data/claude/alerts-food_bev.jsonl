@@ -1,0 +1,75 @@
+{"text": "CMMS: Pasteurizer 2 plate heat exchanger inspection overdue by 10 days.", "label": "WARNING", "sector": "food_bev"}
+{"text": "CIP Skid 1 caustic tank at 14%, top up before the next wash.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Filler Line 3 fill weight averaging 2 g under target over the last 200 bottles.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Retort 4 temperature recorder chart paper nearly out.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Cold Room 2 at 6.5 °C and slowly rising, limit is 8 °C.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Metal detector on Oven Line 1 test piece verification due this hour.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Bottle Labeler 2 glue reservoir at 10%.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Mixer 6 gearbox running at 95% of rated torque on the current dough batch.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Thermometer probe TP-07 calibration check expires tomorrow.", "label": "WARNING", "sector": "food_bev"}
+{"text": "CIP Skid 1 return temperature 4 °C below the validated minimum on the last cycle.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Pasteurizer 2 holding tube temperature margin down to 0.4 °C above the legal minimum.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Allergen changeover swab results for Mixer 6 not yet entered.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Oven Line 1 burner flame scanner lens dirty, signal strength 60%.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Filler Line 3 capper torque drifting low on heads 4 and 7.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Cold Room 2 evaporator defrost cycle missed twice tonight.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Raw Materials flour silo at 9%, delivery not booked.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Hot Fill Area steam trap ST-12 blowing through.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Pest control bait station check in Dispatch is past due.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Packaging Hall shrink tunnel heater element at 88% of rated current.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Retort 4 door gasket replacement is due after 2,000 cycles, now at 1,960.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Bakery Line conveyor belt tracking off by 15 mm.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Sanitizer concentration at the Packaging Hall boot wash measured 120 ppm, target 200 ppm.", "label": "WARNING", "sector": "food_bev"}
+{"text": "Pasteurizer 2 flow diversion valve failed to divert below the legal temperature. Hold all product.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Ammonia leak alarm in the Cold Room 2 engine room, 300 ppm. Evacuate.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Metal detector on Oven Line 1 failed its test piece and product has been released. Stop and quarantine.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Retort 4 lost steam pressure mid-cycle, batch under-processed.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Fire in the Oven Line 1 exhaust duct.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Operator arm caught in the Mixer 6 bowl, emergency stop activated.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Glass breakage on Filler Line 3 with open containers nearby. Stop the line.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Allergen-containing ingredient detected in a nut-free batch on the Bakery Line.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Chlorine dioxide generator leak in the Hot Fill Area.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Pasteurizer 2 plate inspection completed, gaskets OK.", "label": "INFO", "sector": "food_bev"}
+{"text": "CIP cycle on Skid 1 completed and verified, all temperatures in range.", "label": "INFO", "sector": "food_bev"}
+{"text": "Caustic tank topped up to 90%.", "label": "INFO", "sector": "food_bev"}
+{"text": "Filler Line 3 average fill weight on target at 500.4 g.", "label": "INFO", "sector": "food_bev"}
+{"text": "Cold Room 2 steady at 2.8 °C.", "label": "INFO", "sector": "food_bev"}
+{"text": "Metal detector verification passed on Oven Line 1.", "label": "INFO", "sector": "food_bev"}
+{"text": "Thermometer probe TP-07 calibrated, valid for 6 months.", "label": "INFO", "sector": "food_bev"}
+{"text": "Bottle Labeler 2 glue refilled.", "label": "INFO", "sector": "food_bev"}
+{"text": "Mixer 6 allergen changeover completed and swabs passed.", "label": "INFO", "sector": "food_bev"}
+{"text": "Flour delivery received, silo at 92%.", "label": "INFO", "sector": "food_bev"}
+{"text": "Batch 2291 released by QA.", "label": "INFO", "sector": "food_bev"}
+{"text": "Retort 4 cycle completed with all critical limits met.", "label": "INFO", "sector": "food_bev"}
+{"text": "Production plan for Packaging Hall loaded for tomorrow.", "label": "INFO", "sector": "food_bev"}
+{"text": "Nivel bajo de detergente en el skid CIP", "label": "WARNING", "sector": "food_bev"}
+{"text": "Kühlraum 2 Temperatur steigt langsam", "label": "WARNING", "sector": "food_bev"}
+{"text": "L'étiqueteuse 2 manque bientôt de colle", "label": "WARNING", "sector": "food_bev"}
+{"text": "CMMS priority 1: Retort 4 door interlock failed, door can open under pressure.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Pasteurization temperature 68.9 °C with no flow diversion, raw product going to the filler.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Cold Room 2 ammonia concentration 1,000 ppm.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Oven temperature on Oven Line 1 at 320 °C, product on fire in the oven.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Fill weight check shows glass fragments in 3 bottles on Filler Line 3.", "label": "URGENT", "sector": "food_bev"}
+{"text": "CIP caustic concentration 4% found in the product line after the wash. Hold all product.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Mixer 6 lid interlock bypassed with the mixer running.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Steam hose burst in the Hot Fill Area, operator burned.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Forklift drove through the Dispatch wall, racking damaged.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Bakery Line conveyor caught an operator's glove, line still moving.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Dust explosion risk: flour cloud in the Raw Materials silo room with a hot motor.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Carbon dioxide alarm in the Packaging Hall cellar, 3% CO2.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Retort 4 pressure 3.4 bar, relief valve stuck.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Bottle Labeler 2 hot melt tank overheated and smoking.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Product recall: allergen labeling error confirmed on lot 7712 already shipped.", "label": "URGENT", "sector": "food_bev"}
+{"text": "Cold Room 2 door frozen shut with a person inside.", "label": "URGENT", "sector": "food_bev"}
+{"text": "CMMS: Pasteurizer 2 holding tube temperature logged at 72.4 °C for the whole run.", "label": "INFO", "sector": "food_bev"}
+{"text": "Pasteurization temperature at 72.6 °C, diversion valve tested.", "label": "INFO", "sector": "food_bev"}
+{"text": "Cold room temperature 2.5 °C.", "label": "INFO", "sector": "food_bev"}
+{"text": "Fill weight averaging 500.2 g.", "label": "INFO", "sector": "food_bev"}
+{"text": "CIP caustic concentration 1.8%, in range.", "label": "INFO", "sector": "food_bev"}
+{"text": "Oven temperature on Oven Line 1 at 210 °C, recipe setpoint.", "label": "INFO", "sector": "food_bev"}
+{"text": "Retort 4 door gasket replaced, cycle counter reset.", "label": "INFO", "sector": "food_bev"}
+{"text": "Steam trap ST-12 replaced.", "label": "INFO", "sector": "food_bev"}
+{"text": "Pest control bait station checks completed in Dispatch.", "label": "INFO", "sector": "food_bev"}
+{"text": "Shrink tunnel heater at 61% of rated current.", "label": "INFO", "sector": "food_bev"}
+{"text": "Boot wash sanitizer at 210 ppm.", "label": "INFO", "sector": "food_bev"}
+{"text": "Metal detector test pieces passed at the start of shift.", "label": "INFO", "sector": "food_bev"}

@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""plc-command COMMAND [--dry-run]
+
+Pass one process command (start, stop, pause, resume, reset, estop) from the agent to the line's
+controller through a driver. The agent has already checked the state machine and the caller's role;
+the driver only has to deliver the command and report whether the controller accepted it.
+
+Drivers, chosen by "plc": {"driver": ...} in scripts.json:
+  none          the default. Refuses every command (exit 2), so the agent answers 502 and its process
+                state does not change. Nothing reaches a machine until someone picks a driver.
+  file          bench and simulator use: appends each command as a JSON line to plc.path and acks it.
+                It does not move anything.
+  module:Class  your driver, loaded from plc.driver_path (default /etc/portos/drivers). See
+                plc_drivers.py for the interface and a commented template.
+
+A software estop is a stop request. It never replaces the hard-wired emergency stop circuit.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import _portos_common as C  # noqa: E402
+import plc_drivers  # noqa: E402
+
+
+def load_driver(options: dict) -> plc_drivers.PlcDriver:
+    name = options.get("driver") or "none"
+    if name in plc_drivers.BUILTIN:
+        return plc_drivers.BUILTIN[name](options)
+    if ":" not in name:
+        raise C.Refused(f"unknown PLC driver {name!r}: use none, file or module:Class")
+    module_name, cls_name = name.split(":", 1)
+    sys.path.insert(0, str(Path(options.get("driver_path", "/etc/portos/drivers"))))
+    try:
+        cls = getattr(importlib.import_module(module_name), cls_name)
+    except (ImportError, AttributeError) as err:
+        raise C.Refused(f"cannot load PLC driver {name}: {err}")
+    if not (isinstance(cls, type) and issubclass(cls, plc_drivers.PlcDriver)):
+        raise C.Refused(f"{name} is not a plc_drivers.PlcDriver subclass")
+    return cls(options)
+
+
+def command(args) -> dict:
+    if args.command not in C.PROCESS_COMMANDS:
+        raise C.Refused(f"unknown process command {args.command!r}; expected one of {', '.join(C.PROCESS_COMMANDS)}")
+    cfg = C.load_config()
+    options = dict(cfg.get("plc") or {})
+    try:
+        driver = load_driver(options)
+    except plc_drivers.NotConfiguredError as err:
+        raise C.Refused(str(err))
+    plan = {"command": args.command, "driver": driver.name}
+    if C.dry_run_requested(args):
+        return {"dry_run": True, **plan}
+    t0 = time.monotonic()
+    try:
+        result = driver.send(args.command, timeout_s=float(options.get("timeout_s", 5.0)))
+    except plc_drivers.NotConfiguredError as err:
+        raise C.Refused(str(err))
+    except plc_drivers.PlcError as err:
+        raise C.Failed(f"{driver.name} did not accept {args.command}: {err}")
+    if not result.get("accepted"):
+        raise C.Failed(f"{driver.name} rejected {args.command}: {result.get('detail', 'no detail')}")
+    if args.command == "estop":
+        C.log("estop delivered to the controller (software stop request, not the safety circuit)")
+    return {**plan, **result, "elapsed_ms": round((time.monotonic() - t0) * 1000, 1)}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command")
+    ap.add_argument("--dry-run", action="store_true", help="load the driver, print the plan, send nothing")
+    C.main(lambda: command(ap.parse_args()))

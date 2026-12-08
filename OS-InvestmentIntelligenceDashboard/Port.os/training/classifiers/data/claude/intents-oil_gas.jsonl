@@ -1,0 +1,58 @@
+{"text": "how is the genmachine holding up out here", "label": "system.status", "sector": "oil_gas"}
+{"text": "is the system running okay", "label": "system.status", "sector": "oil_gas"}
+{"text": "quick health check on the box", "label": "system.status", "sector": "oil_gas"}
+{"text": "everything good with the unit", "label": "system.status", "sector": "oil_gas"}
+{"text": "is the radio link to the pad up", "label": "network.status", "sector": "oil_gas"}
+{"text": "are we connected back to the control room", "label": "network.status", "sector": "oil_gas"}
+{"text": "how's the satellite link looking", "label": "network.status", "sector": "oil_gas"}
+{"text": "can you reach the scada server", "label": "network.status", "sector": "oil_gas"}
+{"text": "what's the h2s reading at wellhead fourteen", "label": "sensor.read", "sector": "oil_gas"}
+{"text": "what's the level in tank five", "label": "sensor.read", "sector": "oil_gas"}
+{"text": "how much pressure is the separator holding", "label": "sensor.read", "sector": "oil_gas"}
+{"text": "what's the flow through the pipeline right now", "label": "sensor.read", "sector": "oil_gas"}
+{"text": "anything alarming on the pad", "label": "alert.list", "sector": "oil_gas"}
+{"text": "what's going off at the gas plant", "label": "alert.list", "sector": "oil_gas"}
+{"text": "read me the active alarms", "label": "alert.list", "sector": "oil_gas"}
+{"text": "any open alarms at the tank farm", "label": "alert.list", "sector": "oil_gas"}
+{"text": "hold the transfer to tank five", "label": "process.pause", "sector": "oil_gas"}
+{"text": "put the loading on hold for a bit", "label": "process.pause", "sector": "oil_gas"}
+{"text": "pause the pump for a minute", "label": "process.pause", "sector": "oil_gas"}
+{"text": "hold the glycol circulation", "label": "process.pause", "sector": "oil_gas"}
+{"text": "restart the transfer to tank five", "label": "process.resume", "sector": "oil_gas"}
+{"text": "okay go ahead with the loading again", "label": "process.resume", "sector": "oil_gas"}
+{"text": "bring the pump back on", "label": "process.resume", "sector": "oil_gas"}
+{"text": "release the hold on the glycol unit", "label": "process.resume", "sector": "oil_gas"}
+{"text": "esd the whole pad now", "label": "process.estop", "sector": "oil_gas"}
+{"text": "emergency shut down the compressor", "label": "process.estop", "sector": "oil_gas"}
+{"text": "gas leak shut it all down now", "label": "process.estop", "sector": "oil_gas"}
+{"text": "emergency stop the crude pump", "label": "process.estop", "sector": "oil_gas"}
+{"text": "read the tag number on this valve", "label": "app.open:ocr_scanner", "sector": "oil_gas"}
+{"text": "what's on the nameplate of this pump", "label": "app.open:ocr_scanner", "sector": "oil_gas"}
+{"text": "scan the ticket on the truck", "label": "app.open:ocr_scanner", "sector": "oil_gas"}
+{"text": "read the serial off the gas detector", "label": "app.open:ocr_scanner", "sector": "oil_gas"}
+{"text": "any trucks at the loading rack on camera", "label": "app.open:object_detection", "sector": "oil_gas"}
+{"text": "is there anyone near the flare on camera", "label": "app.open:object_detection", "sector": "oil_gas"}
+{"text": "check the camera for people without fr gear", "label": "app.open:object_detection", "sector": "oil_gas"}
+{"text": "count the tankers waiting at the gate", "label": "app.open:object_detection", "sector": "oil_gas"}
+{"text": "did anyone cross the fence at the tank farm", "label": "app.open:security_monitor", "sector": "oil_gas"}
+{"text": "show me who went onto the pad last night", "label": "app.open:security_monitor", "sector": "oil_gas"}
+{"text": "any trespass alerts on the pipeline cameras", "label": "app.open:security_monitor", "sector": "oil_gas"}
+{"text": "who entered the gas plant after hours", "label": "app.open:security_monitor", "sector": "oil_gas"}
+{"text": "is the compressor doing anything unusual", "label": "app.open:anomaly_detect", "sector": "oil_gas"}
+{"text": "anything odd with the separator readings", "label": "app.open:anomaly_detect", "sector": "oil_gas"}
+{"text": "has the pipeline pressure looked weird today", "label": "app.open:anomaly_detect", "sector": "oil_gas"}
+{"text": "any strange patterns on the wellhead data", "label": "app.open:anomaly_detect", "sector": "oil_gas"}
+{"text": "why did the compressor shut down", "label": "app.open:machine_diagnostics", "sector": "oil_gas"}
+{"text": "what's wrong with the crude pump", "label": "app.open:machine_diagnostics", "sector": "oil_gas"}
+{"text": "diagnose the glycol reboiler for me", "label": "app.open:machine_diagnostics", "sector": "oil_gas"}
+{"text": "figure out why the flare pilot keeps dropping", "label": "app.open:machine_diagnostics", "sector": "oil_gas"}
+{"text": "graph the tank levels for the week", "label": "app.open:data_dashboard", "sector": "oil_gas"}
+{"text": "show me h2s at the wellhead over the last day", "label": "app.open:data_dashboard", "sector": "oil_gas"}
+{"text": "trend the separator pressure", "label": "app.open:data_dashboard", "sector": "oil_gas"}
+{"text": "plot the flow on segment seven", "label": "app.open:data_dashboard", "sector": "oil_gas"}
+{"text": "the road to pad a is flooded again", "label": "unknown", "sector": "oil_gas"}
+{"text": "who has the keys to the truck", "label": "unknown", "sector": "oil_gas"}
+{"text": "it's freezing out here today", "label": "unknown", "sector": "oil_gas"}
+{"text": "tell the camp cook we're running late", "label": "unknown", "sector": "oil_gas"}
+{"text": "hey jen did you see the forecast", "label": "unknown", "sector": "oil_gas"}
+{"text": "the vac truck's coming at three", "label": "unknown", "sector": "oil_gas"}

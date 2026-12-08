@@ -1,0 +1,75 @@
+{"text": "BMS maintenance notice: Chiller 2 quarterly service is 12 days overdue.", "label": "WARNING", "sector": "facilities"}
+{"text": "UPS A running at 92% of rated load, redundancy reduced.", "label": "WARNING", "sector": "facilities"}
+{"text": "Standby Generator 1 diesel day tank at 22%.", "label": "WARNING", "sector": "facilities"}
+{"text": "Battery Room: UPS string 3 internal resistance up 18% on the last test.", "label": "WARNING", "sector": "facilities"}
+{"text": "CRAC Unit 3 filter differential pressure high, change filters.", "label": "WARNING", "sector": "facilities"}
+{"text": "AHU 5 supply fan belt worn, inspection due this week.", "label": "WARNING", "sector": "facilities"}
+{"text": "Server inlet temperature in Data Hall 1 row F at 26.5 °C, recommended max 27 °C.", "label": "WARNING", "sector": "facilities"}
+{"text": "Fire Pump weekly churn test was not run this week.", "label": "WARNING", "sector": "facilities"}
+{"text": "Cooling Tower 2 water treatment chemical drum at 10%.", "label": "WARNING", "sector": "facilities"}
+{"text": "Chiller 2 condenser approach temperature rising, tubes may need cleaning.", "label": "WARNING", "sector": "facilities"}
+{"text": "Generator load bank test due before the end of the month.", "label": "WARNING", "sector": "facilities"}
+{"text": "CRAC Unit 3 humidifier cylinder at 90% of rated life.", "label": "WARNING", "sector": "facilities"}
+{"text": "UPS A battery replacement is due in 3 weeks per the manufacturer's 5-year life.", "label": "WARNING", "sector": "facilities"}
+{"text": "Data Hall 1 humidity at 61%, upper limit 60%.", "label": "WARNING", "sector": "facilities"}
+{"text": "Electrical Room PDU-4 phase B at 89% of breaker rating.", "label": "WARNING", "sector": "facilities"}
+{"text": "Fire suppression cylinder pressure gauge in Data Hall 1 reading low.", "label": "WARNING", "sector": "facilities"}
+{"text": "AHU 5 filter pressure drop 230 Pa, change at 250 Pa.", "label": "WARNING", "sector": "facilities"}
+{"text": "Lift inspection certificate for Level 3 expires on the 20th.", "label": "WARNING", "sector": "facilities"}
+{"text": "Cooling Tower 2 legionella sample results overdue from the lab.", "label": "WARNING", "sector": "facilities"}
+{"text": "Chilled water supply temperature drifting up, now 9.5 °C against 8 °C setpoint.", "label": "WARNING", "sector": "facilities"}
+{"text": "Standby Generator 1 coolant heater not running, block temperature low.", "label": "WARNING", "sector": "facilities"}
+{"text": "Roof drainage outlet partly blocked, water pooling near the condensers.", "label": "WARNING", "sector": "facilities"}
+{"text": "Fire alarm in Data Hall 1, suppression system pre-discharge countdown started.", "label": "URGENT", "sector": "facilities"}
+{"text": "UPS A on battery with 4 minutes remaining and the generator has not started.", "label": "URGENT", "sector": "facilities"}
+{"text": "Water leak detected under the floor in Data Hall 1 near the power distribution units.", "label": "URGENT", "sector": "facilities"}
+{"text": "Chiller 2 and the standby chiller both tripped, inlet temperatures rising fast.", "label": "URGENT", "sector": "facilities"}
+{"text": "Battery Room hydrogen at 2% and ventilation fan failed.", "label": "URGENT", "sector": "facilities"}
+{"text": "Person trapped in the Level 3 lift.", "label": "URGENT", "sector": "facilities"}
+{"text": "Electrical Room smoke detected at switchboard MSB-1.", "label": "URGENT", "sector": "facilities"}
+{"text": "Fire Pump failed to start on low pressure demand.", "label": "URGENT", "sector": "facilities"}
+{"text": "Refrigerant leak alarm in the Plant Room, oxygen level falling.", "label": "URGENT", "sector": "facilities"}
+{"text": "Chiller 2 serviced, next service in 3 months.", "label": "INFO", "sector": "facilities"}
+{"text": "UPS A load at 48% of rating, normal.", "label": "INFO", "sector": "facilities"}
+{"text": "Standby Generator 1 refueled to 95%.", "label": "INFO", "sector": "facilities"}
+{"text": "UPS battery string 3 replaced, resistance test passed.", "label": "INFO", "sector": "facilities"}
+{"text": "CRAC Unit 3 filters changed.", "label": "INFO", "sector": "facilities"}
+{"text": "Fire Pump weekly test completed.", "label": "INFO", "sector": "facilities"}
+{"text": "Monthly generator run on load completed, 45 minutes.", "label": "INFO", "sector": "facilities"}
+{"text": "Data Hall 1 inlet temperatures between 21 and 23 °C.", "label": "INFO", "sector": "facilities"}
+{"text": "Cooling Tower 2 legionella results negative.", "label": "INFO", "sector": "facilities"}
+{"text": "Lift inspection completed, certificate valid for one year.", "label": "INFO", "sector": "facilities"}
+{"text": "Planned maintenance schedule for next month published.", "label": "INFO", "sector": "facilities"}
+{"text": "Visitor access request approved for Data Hall 1 on Thursday.", "label": "INFO", "sector": "facilities"}
+{"text": "Energy report for last week sent to the facilities manager.", "label": "INFO", "sector": "facilities"}
+{"text": "Servicio del chiller 2 atrasado", "label": "WARNING", "sector": "facilities"}
+{"text": "USV A läuft fast an der Lastgrenze", "label": "WARNING", "sector": "facilities"}
+{"text": "Le réservoir du groupe électrogène est bas", "label": "WARNING", "sector": "facilities"}
+{"text": "BMS priority 1: UPS A output lost, Data Hall 1 racks dropping.", "label": "URGENT", "sector": "facilities"}
+{"text": "Server inlet temperature 41 °C in Data Hall 1, cooling lost.", "label": "URGENT", "sector": "facilities"}
+{"text": "UPS load 112% of rating, UPS on bypass with the generator offline.", "label": "URGENT", "sector": "facilities"}
+{"text": "Chilled water temperature 22 °C and rising, both chillers down.", "label": "URGENT", "sector": "facilities"}
+{"text": "Generator fuel level 3% during a utility outage.", "label": "URGENT", "sector": "facilities"}
+{"text": "Humidity 12% in Data Hall 1 with static discharges damaging servers.", "label": "URGENT", "sector": "facilities"}
+{"text": "Standby Generator 1 running away, overspeed shutdown failed.", "label": "URGENT", "sector": "facilities"}
+{"text": "Cooling Tower 2 legionella count above the action level and the tower still running.", "label": "URGENT", "sector": "facilities"}
+{"text": "Electrical Room: arc flash on switchboard MSB-2.", "label": "URGENT", "sector": "facilities"}
+{"text": "Battery Room thermal runaway in UPS string 2.", "label": "URGENT", "sector": "facilities"}
+{"text": "Fire Pump running but sprinkler main pressure falling, fire in progress on Level 3.", "label": "URGENT", "sector": "facilities"}
+{"text": "AHU 5 smoke damper failed open during a fire alarm.", "label": "URGENT", "sector": "facilities"}
+{"text": "Lift car moving with the doors open on Level 3.", "label": "URGENT", "sector": "facilities"}
+{"text": "Plant Room flooding from a burst condenser water pipe.", "label": "URGENT", "sector": "facilities"}
+{"text": "Roof worker without fall protection near the edge.", "label": "URGENT", "sector": "facilities"}
+{"text": "Gas leak smell reported in the Plant Room boiler area.", "label": "URGENT", "sector": "facilities"}
+{"text": "BMS: Chiller 2 condenser tubes cleaned, approach temperature 1.5 °C.", "label": "INFO", "sector": "facilities"}
+{"text": "Server inlet temperature 22.8 °C.", "label": "INFO", "sector": "facilities"}
+{"text": "UPS load 51% of rating.", "label": "INFO", "sector": "facilities"}
+{"text": "Chilled water temperature 7.9 °C.", "label": "INFO", "sector": "facilities"}
+{"text": "Humidity 45% in Data Hall 1.", "label": "INFO", "sector": "facilities"}
+{"text": "Generator fuel level 96%.", "label": "INFO", "sector": "facilities"}
+{"text": "CRAC Unit 3 humidifier cylinder replaced.", "label": "INFO", "sector": "facilities"}
+{"text": "UPS A battery replacement project scheduled and approved.", "label": "INFO", "sector": "facilities"}
+{"text": "PDU-4 load rebalanced, phase B at 54% of breaker rating.", "label": "INFO", "sector": "facilities"}
+{"text": "Fire suppression cylinder pressure checked and normal.", "label": "INFO", "sector": "facilities"}
+{"text": "Roof drainage outlets cleared.", "label": "INFO", "sector": "facilities"}
+{"text": "Generator coolant heater repaired, block at 40 °C.", "label": "INFO", "sector": "facilities"}
