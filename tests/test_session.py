@@ -15,7 +15,8 @@ from typing import Any
 import pytest
 
 from trading_live_claude import cli
-from trading_live_claude.audit.ledger import read_stream
+from trading_live_claude.AQO import PAPER_DAYS_BEFORE_LIVE
+from trading_live_claude.audit.ledger import Ledger, read_stream
 from trading_live_claude.audit.queries import all_rows, fill_quality, session_plans
 from trading_live_claude.brokers.base import BrokerError
 from trading_live_claude.brokers.models import Account, Candle, Quote
@@ -201,6 +202,16 @@ def _live_settings(**kw: Any) -> SimpleNamespace:
     return SimpleNamespace(execution_mode="live", ib_use_paper=False, **kw)
 
 
+def _rehearsed(state_dir: Path, plan: sess.SessionPlan) -> Path:
+    """The two weeks on paper with ``plan``'s settings that a live AQO session needs first (AQO.paper_record)."""
+    led = Ledger(state_dir / "ledger", stream="autonomous", mode="autonomous", session_id="rehearsal", strict=True)
+    start = datetime(2026, 11, 2, tzinfo=UTC)
+    led.append("SESSION_STARTED", {}, at=start)
+    led.append("SESSION_PLAN", {"fingerprint": plan.fingerprint(), "plan": {**plan.to_dict(), "money": False}}, at=start)
+    led.append("SESSION_STOPPED", {}, at=start + timedelta(days=PAPER_DAYS_BEFORE_LIVE))
+    return state_dir
+
+
 def test_money_refuses_without_the_execution_mode() -> None:
     with pytest.raises(SessionError, match="EXECUTION_MODE"):
         check_money_ready(_settings(), _plan(_settings(), mode="live"), _IBLogin(), live_confirmation=PHRASE)  # type: ignore[arg-type]
@@ -212,18 +223,19 @@ def test_money_refuses_without_the_phrase() -> None:
         check_money_ready(_live_settings(), plan, _IBLogin(), live_confirmation="yes")  # type: ignore[arg-type]
 
 
-def test_the_daemon_checks_the_ib_login_is_the_account_it_was_told_to_use() -> None:
+def test_the_daemon_checks_the_ib_login_is_the_account_it_was_told_to_use(tmp_path: Path) -> None:
     plan = _plan(_settings(), mode="autonomous")
-    check_money_ready(_live_settings(), plan, _IBLogin("DU1"), expected_env="practice")  # type: ignore[arg-type]
-    check_money_ready(_live_settings(), plan, _IBLogin("U1"), expected_env="live")  # type: ignore[arg-type]
+    live = _live_settings(state_dir=_rehearsed(tmp_path, plan))
+    check_money_ready(live, plan, _IBLogin("DU1"), expected_env="practice")  # type: ignore[arg-type]
+    check_money_ready(live, plan, _IBLogin("U1"), expected_env="live")  # type: ignore[arg-type]
     with pytest.raises(SessionError, match="login is a live account"):
-        check_money_ready(_live_settings(), plan, _IBLogin("U1"), expected_env="practice")  # type: ignore[arg-type]
+        check_money_ready(live, plan, _IBLogin("U1"), expected_env="practice")  # type: ignore[arg-type]
     with pytest.raises(SessionError, match="IB's paper account"):
-        check_money_ready(_live_settings(), plan, _IBLogin("DU1"), expected_env="live")  # type: ignore[arg-type]
+        check_money_ready(live, plan, _IBLogin("DU1"), expected_env="live")  # type: ignore[arg-type]
     with pytest.raises(SessionError, match="exposes no accounts"):
-        check_money_ready(_live_settings(), plan, _NoAccounts(), expected_env="live")  # type: ignore[arg-type]
+        check_money_ready(live, plan, _NoAccounts(), expected_env="live")  # type: ignore[arg-type]
     with pytest.raises(SessionError, match="Could not read"):
-        check_money_ready(_live_settings(), plan, _IBLogin(error="gateway down"), expected_env="live")  # type: ignore[arg-type]
+        check_money_ready(live, plan, _IBLogin(error="gateway down"), expected_env="live")  # type: ignore[arg-type]
 
 
 class _NoAccounts:
@@ -231,11 +243,12 @@ class _NoAccounts:
         return []
 
 
-def test_kraken_has_no_practice_account() -> None:
+def test_kraken_has_no_practice_account(tmp_path: Path) -> None:
     plan = plan_session(_settings(), venue="kraken", mode="autonomous", symbols=["BTC/USD"], book=_book())
+    live = _live_settings(state_dir=_rehearsed(tmp_path, plan))
     with pytest.raises(SessionError, match="Kraken has no practice account"):
-        check_money_ready(_live_settings(), plan, object(), expected_env="practice", allow_screened=True)  # type: ignore[arg-type]
-    check_money_ready(_live_settings(), plan, object(), expected_env="live", allow_screened=True)  # type: ignore[arg-type]
+        check_money_ready(live, plan, object(), expected_env="practice", allow_screened=True)  # type: ignore[arg-type]
+    check_money_ready(live, plan, object(), expected_env="live", allow_screened=True)  # type: ignore[arg-type]
 
 
 def test_kraken_money_refuses_a_screened_sleeve_unless_told() -> None:

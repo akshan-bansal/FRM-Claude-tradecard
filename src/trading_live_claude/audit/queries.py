@@ -172,6 +172,7 @@ def session_plans(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Each session's settings fingerprint. A money session should match the paper sessions behind it."""
     return [{"ts": r.get("ts"), "stream": r.get("stream"), "mode": r.get("mode"),
              "session_id": r.get("session_id"), "venue": (r.get("payload") or {}).get("plan", {}).get("venue"),
+             "account": (r.get("payload") or {}).get("account_environment"),
              "fingerprint": (r.get("payload") or {}).get("fingerprint")}
             for r in rows if r.get("event") == "SESSION_PLAN"]
 

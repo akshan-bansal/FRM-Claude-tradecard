@@ -1,0 +1,8 @@
+{
+  "reboot": ["systemctl", "reboot"],
+  "ota": ["/opt/portos/bin/apply-ota", "{version}"],
+  "app_install": ["/opt/portos/bin/install-app", "{app}", "{version}"],
+  "app_remove": ["/opt/portos/bin/remove-app", "{app}"],
+  "process": ["/opt/portos/bin/plc-command", "{command}"],
+  "voice_test": ["/opt/portos/bin/say", "--voice", "{voice}"]
+}

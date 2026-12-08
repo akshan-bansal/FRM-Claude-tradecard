@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""install-app APP VERSION [--dry-run]
+
+Install, upgrade or roll back one Port.os app. The agent has already applied its policy
+(version order, free space); this script fetches and checks the package and switches it in.
+
+  1. a version already unpacked and verified on this device is reused (offline rollback)
+  2. otherwise <repo_url>/<app>/<version>/<app>-<version>.tar.gz is downloaded with its .sha256
+     and .sig, checked, and unpacked into <apps_dir>/<app>/<version>/
+  3. its portos-app.json must name the same app and version
+  4. <apps_dir>/<app>/current is switched to the new version in one rename
+  5. if the manifest names a service (genmachine-app-*), it is restarted
+  6. older versions beyond current and previous are deleted
+
+Refuses (exit 2) when repo_url is not configured, the checksum or signature does not match, or
+the archive is unsafe. Nothing is live until step 4, so a failure leaves the old version running.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _portos_common as C  # noqa: E402
+
+SERVICE = re.compile(r"^genmachine-app-[a-z0-9_-]{1,40}(\.service)?$")
+MARKER = ".portos-verified"
+
+
+def read_manifest(folder: Path, app: str, version: str) -> dict:
+    path = folder / "portos-app.json"
+    if not path.exists():
+        raise C.Refused("package has no portos-app.json")
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as err:
+        raise C.Refused(f"portos-app.json is not valid JSON: {err}")
+    if manifest.get("app") != app or manifest.get("version") != version:
+        raise C.Refused(f"package is {manifest.get('app')} {manifest.get('version')}, not {app} {version}")
+    service = manifest.get("service")
+    if service is not None and not (isinstance(service, str) and SERVICE.match(service)):
+        raise C.Refused(f"service {service!r} must be named genmachine-app-<name>")
+    return manifest
+
+
+def prune(app_dir: Path, keep: set[str]) -> list[str]:
+    removed = []
+    for child in app_dir.iterdir():
+        if child.is_dir() and not child.is_symlink() and C.SEMVER.match(child.name) and child.name not in keep:
+            C.remove_tree(child, app_dir)
+            removed.append(child.name)
+    return sorted(removed)
+
+
+def install(args) -> dict:
+    app, version = C.check_app(args.app), C.check_version(args.version)
+    cfg = C.load_config()
+    apps_dir = Path(cfg["apps_dir"])
+    app_dir = apps_dir / app
+    target = app_dir / version
+    current = C.link_target(app_dir / "current")
+    cached = (target / MARKER).exists()
+    plan = {"app": app, "version": version, "from": current, "path": str(target),
+            "source": "cache" if cached else (C.join_url(cfg["repo_url"], app, version, f"{app}-{version}.tar.gz")
+                                              if cfg.get("repo_url") else None)}
+    if not cached and not cfg.get("repo_url"):
+        raise C.Refused(f"repo_url is not set in {cfg['_path']}, and {app} {version} is not cached on this device")
+    if C.dry_run_requested(args):
+        return {"dry_run": True, **plan}
+
+    with C.locked(apps_dir):
+        if cached:
+            manifest = read_manifest(target, app, version)
+            check = json.loads((target / MARKER).read_text(encoding="utf-8"))
+            C.log(f"reusing verified {app} {version} from {target}")
+        else:
+            app_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=apps_dir, prefix=f".dl-{app}-") as tmp:
+                pkg, check = C.download_verified(cfg["repo_url"], [app, version, f"{app}-{version}.tar.gz"],
+                                                 Path(tmp), cfg)
+                staging = Path(tmp) / "unpacked"
+                C.safe_extract(pkg, staging)
+                manifest = read_manifest(staging, app, version)
+                (staging / MARKER).write_text(json.dumps({**check, "installed_at": C.now()}), encoding="utf-8")
+                if target.exists():
+                    C.remove_tree(target, app_dir)
+                staging.rename(target)
+            C.log(f"unpacked {app} {version} into {target} (signed: {check['signed']})")
+
+        C.switch_link(app_dir / "current", version)
+        restarted = None
+        if manifest.get("service"):
+            C.run_cmd([*cfg["service_cmd"], "restart", manifest["service"]], timeout=120)
+            restarted = manifest["service"]
+        removed = prune(app_dir, {version} | ({current} if current else set()))
+    return {**plan, "source": plan["source"], "signed": check.get("signed"), "sha256": check.get("sha256"),
+            "restarted": restarted, "pruned": removed}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("app")
+    ap.add_argument("version")
+    ap.add_argument("--dry-run", action="store_true", help="print the plan and change nothing")
+    C.main(lambda: install(ap.parse_args()))

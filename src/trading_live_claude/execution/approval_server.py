@@ -38,6 +38,8 @@ def run_shim(
     books: list[BookRef] | None = None,   # several books on one port
     journal=None,                # Optional OrderJournal for metrics
     router=None,                 # Optional Router for metrics
+    metrics_token: str | None = None,   # read scope: /metrics, /v1/device, /v1/hud/page
+    hud_page: Path | None = None,       # Port.os page served at /hud
 ) -> None:
     """Blocking uvicorn.run() — call from the main thread only."""
     import uvicorn
@@ -45,7 +47,8 @@ def run_shim(
                      writeup_dir=writeup_dir, auth_token=auth_token,
                      desk_page=desk_page, state_dir=state_dir, session_id=session_id,
                      session_started_at=session_started_at,
-                     account_currency=account_currency, books=books, journal=journal, router=router)
+                     account_currency=account_currency, books=books, journal=journal, router=router,
+                     metrics_token=metrics_token, hud_page=hud_page)
     sys.stderr.write(
         f"approval shim listening on http://{host}:{port}"
         f"{' (auth required)' if auth_token else ' (OPEN — loopback only)'}\n"
@@ -69,6 +72,8 @@ def start_shim_thread(
     books: list[BookRef] | None = None,
     journal=None,                # Optional OrderJournal for metrics
     router=None,                 # Optional Router for metrics
+    metrics_token: str | None = None,   # read scope: /metrics, /v1/device, /v1/hud/page
+    hud_page: Path | None = None,       # Port.os page served at /hud
 ) -> threading.Thread:
     """Daemon-thread wrapper. Runs uvicorn.Server on its own event loop so
     it doesn't compete with the main thread's signal handling.
@@ -82,7 +87,8 @@ def start_shim_thread(
     app = create_app(store, registry, writeup_dir=resolved, auth_token=auth_token,
                      desk_page=desk_page, state_dir=state_dir, session_id=session_id,
                      session_started_at=session_started_at,
-                     account_currency=account_currency, books=books, journal=journal, router=router)
+                     account_currency=account_currency, books=books, journal=journal, router=router,
+                     metrics_token=metrics_token, hud_page=hud_page)
     config = uvicorn.Config(app, host=host, port=port,
                             log_level="warning", access_log=False,
                             lifespan="off")

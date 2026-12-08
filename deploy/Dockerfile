@@ -17,8 +17,41 @@
 # passbook rows. Vendor operates nothing here (per the zero-vendor-infra
 # decision, NEXT_SESSION.md §11) — this image is published to Docker Hub
 # for customer self-hosting.
+#
+# Every input is pinned (deploy/STACK.md lists them):
+#   - the base image by version AND digest: a re-pushed tag cannot change what this builds;
+#   - uv from deploy/pins/uv.txt, hash-checked (the same file CI and the release install it from);
+#   - the Python dependencies from uv.lock, installed --frozen (exact versions, every file hash-checked);
+#   - the build backend from deploy/pins/build.txt (hash-checked), the same as the release workflow.
+# To move the base image, change the ARG below (tag and digest together) and rebuild.
 
-FROM python:3.13-slim AS base
+ARG PYTHON_IMAGE=python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+
+# Build stage: resolve nothing, install exactly what uv.lock says into /opt/venv.
+FROM ${PYTHON_IMAGE} AS build
+COPY deploy/pins/uv.txt /tmp/uv.txt
+RUN python -m pip install --no-cache-dir --require-hashes --no-deps -r /tmp/uv.txt
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/opt/venv
+WORKDIR /src
+# Locked dependencies first, so a code-only change reuses this layer. EXTRAS defaults to the set CI
+# tests (.github/workflows/test.yml): `shim` alone is not enough, because tradecard-shim imports the VS
+# engine, whose import chain reaches statsmodels (quant). The image built from `.[shim]` before
+# 2026-12-08 exited with ModuleNotFoundError on start. deploy/compose.yaml adds `ib` for the IB runner.
+ARG EXTRAS="shim quant graph"
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --no-install-project $(for e in $EXTRAS; do printf -- '--extra %s ' "$e"; done)
+# Then the package itself, built as a wheel with the pinned backend and installed without deps
+# (they are all in place from the lock).
+COPY src ./src
+COPY deploy/pins/build.txt ./deploy/pins/build.txt
+RUN uv build --wheel --build-constraints deploy/pins/build.txt --require-hashes --out-dir /tmp/dist && \
+    uv pip install --python /opt/venv/bin/python --no-deps /tmp/dist/*.whl
+
+FROM ${PYTHON_IMAGE} AS base
 
 # System hardening: no shell login for the app user, no build tools left
 # in the final image, no root at runtime.
@@ -26,13 +59,20 @@ RUN groupadd --system --gid 10001 tradecard && \
     useradd --system --uid 10001 --gid tradecard --home /home/tradecard \
         --shell /usr/sbin/nologin --create-home tradecard
 
-# Install deps first so a code-only change hits the layer cache.
+# The locked virtualenv from the build stage; uv itself does not ship in the image.
+COPY --from=build /opt/venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY pyproject.toml README.md ./
-COPY src ./src
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir '.[shim]' && \
-    rm -rf /root/.cache
+
+# The Port.os page the shim serves at /hud (its device card reads /v1/device once served).
+COPY ["OS-InvestmentIntelligenceDashboard/Port.os Desktop.html", "/app/pages/portos.html"]
+# The paper runners deploy/compose.yaml starts from this same image (entrypoint overridden there).
+# /work is their working directory: logs and the candle cache land there, the state goes to /data.
+# World-writable with the sticky bit, because compose runs them as the host user that owns state/.
+COPY scripts/paper_kraken.py scripts/paper_ib.py /app/scripts/
+RUN mkdir -p /work && chmod 1777 /work
 
 # State volume — SQLite db + writeups live here across restarts.
 RUN mkdir -p /data && chown -R tradecard:tradecard /data
@@ -41,20 +81,21 @@ VOLUME ["/data"]
 USER tradecard
 EXPOSE 8787
 
-# TRADECARD_AUTH_TOKEN can be injected at run-time; if unset, the shim
-# runs OPEN and prints a loopback-only warning (safe defaults).
+# TRADECARD_AUTH_TOKEN (or TRADECARD_AUTH_TOKEN_FILE) can be injected at run-time; if unset, the shim
+# runs OPEN and prints a loopback-only warning (safe defaults). TRADECARD_METRICS_TOKEN(_FILE) adds the
+# read-only token for /metrics, /v1/device and /hud. /data is also the state directory /metrics and
+# the device card read (deploy/compose.yaml mounts the repo's state/ there).
 ENV TRADECARD_DB=/data/approval.db \
     TRADECARD_WRITEUP_DIR=/data/intel_writeups \
+    TRADECARD_STATE_DIR=/data \
+    TRADECARD_HUD_PAGE=/app/pages/portos.html \
     TRADECARD_HOST=0.0.0.0 \
     TRADECARD_PORT=8787
 
-# The entry-point resolves the four env vars into CLI flags, then execs
-# tradecard-shim. Kept as a single line so PID 1 is uvicorn (proper
-# SIGTERM handling for graceful shutdown).
-ENTRYPOINT ["/bin/sh", "-c", "exec tradecard-shim \
-    --host \"$TRADECARD_HOST\" --port \"$TRADECARD_PORT\" \
-    --db \"$TRADECARD_DB\" --writeup-dir \"$TRADECARD_WRITEUP_DIR\" \
-    ${TRADECARD_AUTH_TOKEN:+--auth-token \"$TRADECARD_AUTH_TOKEN\"}"]
+# tradecard-shim reads every TRADECARD_* variable itself, so the entrypoint is exec form with no
+# shell and no flags: PID 1 is the shim (proper SIGTERM handling), and the token never appears in the
+# process's argv, where `ps` would show it. (Before 2026-12-08 a sh -c line turned it into a flag.)
+ENTRYPOINT ["tradecard-shim"]
 
 # Healthcheck hits the public /healthz surface — no auth needed even when
 # TRADECARD_AUTH_TOKEN is set.

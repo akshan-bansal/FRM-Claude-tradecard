@@ -312,6 +312,10 @@ and ETH, tests cover it, and `BSM_Spectral/RECONSTRUCTION.md` records k and the 
 **Then the post-GBM queue:** (1) vol-index dynamics: log-OU for VXN/VXD, a 3/2-type model for VIX/OVX,
 dropping the floor; (2) an operational-time clock (crypto weekends carry 0.54–0.66 of a weekday's
 variance); (3) long memory (multi-timescale OU, multifractal, rough vol); (4) WTI (section 2).
+Item (1) was tested 2026-11-06, research only (`BSM_Spectral/bsm_spacetime.py`,
+`reports/spacetime_greeks_2026-11-06/`): log-OU has the lowest AIC on VIX, VXN, VXD and OVX, so it, not 3/2, is
+the candidate; walk-forward on a digital's 5-day model P&L it beats the random walk by 2.0–5.2% on pinball, each at
+Holm-adjusted p < 0.0001. Ship it with the tail fix above as one `bsm_event.py` change, so the gate's version moves once.
 
 ### Order types: minimise spread and slippage
 Every order is a market order (`Router.submit` hard-codes `OrderType.MARKET`); `PaperBroker` ignores

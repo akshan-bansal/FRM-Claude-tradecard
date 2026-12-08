@@ -1,0 +1,58 @@
+{"text": "is everything on the genmachine running fine", "label": "system.status", "sector": "automotive"}
+{"text": "quick check on how the system's doing", "label": "system.status", "sector": "automotive"}
+{"text": "are we healthy on this box", "label": "system.status", "sector": "automotive"}
+{"text": "how's the unit holding up today", "label": "system.status", "sector": "automotive"}
+{"text": "is the body shop network up", "label": "network.status", "sector": "automotive"}
+{"text": "can you see the plc network right now", "label": "network.status", "sector": "automotive"}
+{"text": "did the wifi in battery hall come back", "label": "network.status", "sector": "automotive"}
+{"text": "are we connected to the mes server", "label": "network.status", "sector": "automotive"}
+{"text": "what's the weld current on robot twelve", "label": "sensor.read", "sector": "automotive"}
+{"text": "tell me the oven temp on paint oven two", "label": "sensor.read", "sector": "automotive"}
+{"text": "what's the cell temperature on the battery line", "label": "sensor.read", "sector": "automotive"}
+{"text": "what lel is the paint booth showing", "label": "sensor.read", "sector": "automotive"}
+{"text": "what's tripped in the paint shop", "label": "alert.list", "sector": "automotive"}
+{"text": "give me the current faults list", "label": "alert.list", "sector": "automotive"}
+{"text": "anything red on the battery line", "label": "alert.list", "sector": "automotive"}
+{"text": "what's open on the andon board", "label": "alert.list", "sector": "automotive"}
+{"text": "hold the sealer robot while i swap the nozzle", "label": "process.pause", "sector": "automotive"}
+{"text": "pause the body shop conveyor for a second", "label": "process.pause", "sector": "automotive"}
+{"text": "put the torque station on hold", "label": "process.pause", "sector": "automotive"}
+{"text": "hold the battery module line please", "label": "process.pause", "sector": "automotive"}
+{"text": "send the body shop conveyor again", "label": "process.resume", "sector": "automotive"}
+{"text": "release the sealer robot", "label": "process.resume", "sector": "automotive"}
+{"text": "start the battery line back up", "label": "process.resume", "sector": "automotive"}
+{"text": "okay let the torque station run again", "label": "process.resume", "sector": "automotive"}
+{"text": "emergency stop the weld cell now", "label": "process.estop", "sector": "automotive"}
+{"text": "somebody's in the cell stop it now", "label": "process.estop", "sector": "automotive"}
+{"text": "shut the paint booth down emergency", "label": "process.estop", "sector": "automotive"}
+{"text": "stop the battery line it's on fire", "label": "process.estop", "sector": "automotive"}
+{"text": "read the vin on this body", "label": "app.open:ocr_scanner", "sector": "automotive"}
+{"text": "pull the part number off the battery label", "label": "app.open:ocr_scanner", "sector": "automotive"}
+{"text": "what's printed on this module tag", "label": "app.open:ocr_scanner", "sector": "automotive"}
+{"text": "read the build ticket for me", "label": "app.open:ocr_scanner", "sector": "automotive"}
+{"text": "is there a person in the weld cell on camera", "label": "app.open:object_detection", "sector": "automotive"}
+{"text": "how many car bodies are queued on camera", "label": "app.open:object_detection", "sector": "automotive"}
+{"text": "find the agv on the cameras", "label": "app.open:object_detection", "sector": "automotive"}
+{"text": "is everyone wearing helmets in final assembly", "label": "app.open:object_detection", "sector": "automotive"}
+{"text": "who opened the battery hall door last night", "label": "app.open:security_monitor", "sector": "automotive"}
+{"text": "has anyone gone into the robot cage without a permit", "label": "app.open:security_monitor", "sector": "automotive"}
+{"text": "show me badge events for the paint mix room", "label": "app.open:security_monitor", "sector": "automotive"}
+{"text": "any access violations in stamping today", "label": "app.open:security_monitor", "sector": "automotive"}
+{"text": "is anything off with the weld currents today", "label": "app.open:anomaly_detect", "sector": "automotive"}
+{"text": "has the oven been behaving normally", "label": "app.open:anomaly_detect", "sector": "automotive"}
+{"text": "anything weird on the torque data", "label": "app.open:anomaly_detect", "sector": "automotive"}
+{"text": "flag outliers on the battery cells", "label": "app.open:anomaly_detect", "sector": "automotive"}
+{"text": "why did the press fault out", "label": "app.open:machine_diagnostics", "sector": "automotive"}
+{"text": "tell me what's wrong with sealer robot three", "label": "app.open:machine_diagnostics", "sector": "automotive"}
+{"text": "the eol rig keeps rejecting packs what's going on", "label": "app.open:machine_diagnostics", "sector": "automotive"}
+{"text": "troubleshoot weld robot twelve for me", "label": "app.open:machine_diagnostics", "sector": "automotive"}
+{"text": "graph the oven temperature for the last shift", "label": "app.open:data_dashboard", "sector": "automotive"}
+{"text": "show me torque results as a chart", "label": "app.open:data_dashboard", "sector": "automotive"}
+{"text": "trend the booth humidity over the week", "label": "app.open:data_dashboard", "sector": "automotive"}
+{"text": "let me see weld current over time for robot twelve", "label": "app.open:data_dashboard", "sector": "automotive"}
+{"text": "the paint smells strong today", "label": "unknown", "sector": "automotive"}
+{"text": "who borrowed my torque wrench", "label": "unknown", "sector": "automotive"}
+{"text": "the canteen's out of coffee", "label": "unknown", "sector": "automotive"}
+{"text": "did the new tooling arrive", "label": "unknown", "sector": "automotive"}
+{"text": "hey glen grab that dolly", "label": "unknown", "sector": "automotive"}
+{"text": "we're getting pizza for the launch team", "label": "unknown", "sector": "automotive"}

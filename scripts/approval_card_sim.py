@@ -29,11 +29,12 @@ import secrets
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
+from urllib.parse import quote
 
+import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -90,44 +91,65 @@ def _decode(raw: bytes) -> dict:
     return parsed if isinstance(parsed, dict) else {"data": parsed}
 
 
-def _transport_error(e: OSError) -> str:
+def _transport_error(e: Exception) -> str:
     """Label for any transport failure, without letting it escape.
 
-    ``OSError``, not ``URLError``: when the shim shuts down mid-response urllib surfaces a raw
+    ``OSError``, not ``URLError``: when the shim shuts down mid-response urllib surfaced a raw
     ``ConnectionResetError`` (WinError 10054) from the socket read, which is an OSError but NOT a
     URLError — it killed the card with a traceback at the end of the 2026-09-17 end-to-end run.
-    A real card sitting on a desk must ride out the server restarting, so every transport fault
-    becomes status 0 and the poll loop simply tries again.
+    httpx reports the same faults as ``httpx.TransportError``. A real card sitting on a desk must
+    ride out the server restarting, so every transport fault becomes status 0 and the poll loop
+    simply tries again.
     """
     reason = getattr(e, "reason", None) or e
     return f"{type(e).__name__}: {reason}"
 
 
-def _post(url: str, body: dict) -> tuple[int, dict]:
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json", **_AUTH_HEADERS},
-        method="POST",
-    )
+# One client for the card's whole life, so register, polls and responses ride one HTTP/1.1
+# keep-alive connection instead of a TCP handshake and teardown per request. Measured 2026-12-04
+# against the shim, ACKs included: a poll went from 10-12 packets to 3-4, and through a relay adding
+# round-trip delay each request cost one round trip instead of two (at 60 ms RTT, publish to
+# verdict fell from 283 ms to 161 ms at the median). Idle connections are dropped after
+# KEEPALIVE_IDLE_SECONDS, under the shim's 5 s keep-alive timeout (uvicorn's default), so a response
+# sent after a long think opens a fresh connection instead of landing on one the shim just closed.
+KEEPALIVE_IDLE_SECONDS = 4.0
+_CLIENT: httpx.Client | None = None
+
+
+def _client() -> httpx.Client:
+    global _CLIENT
+    if _CLIENT is None:
+        _CLIENT = httpx.Client(timeout=10.0,
+                               limits=httpx.Limits(keepalive_expiry=KEEPALIVE_IDLE_SECONDS))
+    return _CLIENT
+
+
+def _drop_client() -> None:
+    """Close the connection; the next request opens a new one."""
+    global _CLIENT
+    if _CLIENT is not None:
+        _CLIENT.close()
+        _CLIENT = None
+
+
+def _request(method: str, url: str, content: bytes | None = None,
+             headers: dict[str, str] | None = None) -> tuple[int, dict[str, Any]]:
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return r.status, _decode(r.read())
-    except urllib.error.HTTPError as e:
-        return e.code, _decode(e.read())
-    except OSError as e:                    # shim down / refused / reset mid-read — keep polling
+        r = _client().request(method, url, content=content,
+                              headers={**(headers or {}), **_AUTH_HEADERS})
+    except (httpx.TransportError, OSError) as e:   # shim down / refused / reset mid-read
+        _drop_client()                              # never reuse a connection that just failed
         return 0, {"error": _transport_error(e)}
+    return r.status_code, _decode(r.content)       # a 4xx/5xx is a status, not an exception
+
+
+def _post(url: str, body: dict) -> tuple[int, dict]:
+    return _request("POST", url, json.dumps(body).encode("utf-8"),
+                    {"Content-Type": "application/json"})
 
 
 def _get(url: str) -> tuple[int, dict]:
-    req = urllib.request.Request(url, headers=_AUTH_HEADERS)
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return r.status, _decode(r.read())
-    except urllib.error.HTTPError as e:
-        return e.code, _decode(e.read())
-    except OSError as e:
-        return 0, {"error": _transport_error(e)}
+    return _request("GET", url)
 
 
 # --------------------------------------------------------------------------- #
@@ -135,6 +157,20 @@ def _get(url: str) -> tuple[int, dict]:
 # --------------------------------------------------------------------------- #
 
 REGISTER_TIMEOUT_SECONDS = 30.0   # a card may boot before the shim does
+
+
+def _pending_url(shim_url: str, cursor: str | None) -> str:
+    """The poll URL. With the cursor from the last poll the shim sends only prompts published
+    since (SPEC 1.1), instead of the whole queue every time: an idle poll is then the same few
+    bytes however many prompts wait, where it used to grow about 0.57 KB per waiting prompt."""
+    url = f"{shim_url}/v1/intents/pending"
+    return f"{url}?since={quote(cursor, safe='')}" if cursor else url
+
+
+def _next_cursor(page: dict[str, Any]) -> str | None:
+    """The cursor to send next time; None polls the whole queue (a 1.0 shim sends none)."""
+    cur = page.get("cursor")
+    return cur if isinstance(cur, str) and 0 < len(cur) <= 64 else None
 
 CANONICAL_FIELDS = (
     "broker", "action", "symbol", "shares", "entry",
@@ -317,10 +353,11 @@ def run(
     print(f"registered card_id={card_id} with {shim_url}")
 
     seen: set[str] = set()
+    cursor: str | None = None
     while True:
         try:
-            status, resp = _get(f"{shim_url}/v1/intents/pending")
-        except urllib.error.URLError as e:
+            status, resp = _get(_pending_url(shim_url, cursor))
+        except (httpx.TransportError, OSError) as e:
             print(f"shim unreachable: {e}", file=sys.stderr)
             time.sleep(poll_interval)
             continue
@@ -329,6 +366,8 @@ def run(
             time.sleep(poll_interval)
             continue
 
+        cursor = _next_cursor(resp)        # read now: the loop below reuses `resp` for replies
+        more = resp.get("more") is True
         for prompt in resp.get("prompts", []):
             if prompt["intent_id"] in seen:
                 continue
@@ -371,7 +410,8 @@ def run(
             )
             print(f"-> {decision}: {status} {resp}")
 
-        time.sleep(poll_interval)
+        if not more:                       # `more`: the shim held prompts back; fetch them now
+            time.sleep(poll_interval)
 
 
 def _decide(prompt: dict, *, auto: str | None) -> str | None:

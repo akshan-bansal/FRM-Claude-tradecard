@@ -7,7 +7,13 @@ goes through one builder, `monitor/session.py`, and differs from its counterpart
 |---|---|---|
 | Kraken | `trading paper --venue kraken`, `scripts/paper_kraken.py` | `trading live --venue kraken` |
 | IB (equities, futures) | `trading paper --venue ib`, `trading signal --paper`, `scripts/paper_ib.py` | `trading live --venue ib` |
-| Daemon (`autonomous_venue`: ib or kraken) | `AUTONOMOUS_ACCOUNT=paper` | `AUTONOMOUS_ACCOUNT=live` |
+| Daemon (`autonomous_venue`: ib or kraken) | `AUTONOMOUS_ACCOUNT=paper` | `AUTONOMOUS_ACCOUNT=live`, after 14 days on paper |
+
+The daemon (AQO) may not trade money until it has rehearsed: a live AQO session refuses to start until the `autonomous`
+ledger stream shows 14 days of paper runs whose plan fingerprint matches the live plan's (`AQO.paper_record`, checked
+in `check_money_ready`). Paper is `AUTONOMOUS_ACCOUNT=paper`, or `practice` on IB: a money session's `SESSION_PLAN`
+records the login `check_money_ready` verified as `account_environment`, and a DU login is practice.
+`trading autonomous status` shows the count.
 
 ## How to check it
 

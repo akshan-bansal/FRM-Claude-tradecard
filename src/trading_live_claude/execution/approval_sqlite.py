@@ -39,7 +39,16 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 from ..logging_setup import get_logger
-from .approval import PassbookEntry, Prompt, Verdict, canonical_bytes, fingerprint
+from .approval import (
+    PassbookEntry,
+    PendingPage,
+    Prompt,
+    Verdict,
+    canonical_bytes,
+    fingerprint,
+    page_of,
+    parse_cursor,
+)
 from .router import OrderIntent
 
 log = get_logger(__name__)
@@ -90,7 +99,18 @@ CREATE TABLE IF NOT EXISTS intents (
     -- an approval could not be re-verified later. NULL for an EXPIRED prompt (nothing signed it)
     -- and for every row written before this column existed: that evidence cannot be backfilled.
     signature       TEXT,
-    signature_alg   TEXT
+    signature_alg   TEXT,
+    -- Publish order, for poll cursors (2026-12-04). Set inside the INSERT as MAX(seq) + 1, so two
+    -- processes publishing into one file get distinct, increasing numbers. NULL for every row written
+    -- before this column existed: those are served on a whole-queue poll, never by a cursor.
+    seq             INTEGER
+);
+
+-- One row per database: the epoch half of every poll cursor, minted when the file is first opened.
+-- A recreated file gets a new one, so a card's cursor for the old file reads the whole queue.
+CREATE TABLE IF NOT EXISTS approval_meta (
+    key     TEXT PRIMARY KEY,
+    value   TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_intents_resolved_at
@@ -122,14 +142,24 @@ _SIG_ALG = "ed25519"
 def _migrate(conn: sqlite3.Connection) -> None:
     """Additive column migrations for a database created before a column existed.
 
-    Only ever ADD COLUMN: no existing row is rewritten, and a NULL signature is the honest record
-    for an approval taken before signatures were stored.
+    Only ever ADD COLUMN (and indexes and the meta row beside it): no existing row is rewritten. A
+    NULL signature is the honest record for an approval taken before signatures were stored, and a
+    NULL seq for a prompt published before poll cursors existed.
     """
     have = {r[1] for r in conn.execute("PRAGMA table_info(intents)")}
-    for column, ddl in (("signature", "signature TEXT"), ("signature_alg", "signature_alg TEXT")):
+    for column, ddl in (("signature", "signature TEXT"), ("signature_alg", "signature_alg TEXT"),
+                        ("seq", "seq INTEGER")):
         if column not in have:
             conn.execute(f"ALTER TABLE intents ADD COLUMN {ddl}")
             log.info("approval.db.migrated", added=column)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_intents_seq ON intents(seq)")
+    conn.execute("INSERT OR IGNORE INTO approval_meta(key, value) VALUES ('epoch', ?)",
+                 (secrets.token_hex(4),))
+
+
+def _epoch(conn: sqlite3.Connection) -> str:
+    row = conn.execute("SELECT value FROM approval_meta WHERE key = 'epoch'").fetchone()
+    return str(row[0])
 
 
 # --------------------------------------------------------------------------- #
@@ -295,6 +325,7 @@ class SqliteApprovalStore:
     ) -> None:
         self._registry = registry
         self._conn = _open_db(Path(db_path))
+        self._epoch = _epoch(self._conn)
         self._lock = threading.RLock()
         self._events: dict[str, threading.Event] = {}
         self._passbook_max = passbook_max
@@ -421,8 +452,11 @@ class SqliteApprovalStore:
         with self._lock:
             self._sweep_expired()
             self._conn.execute(
-                f"INSERT INTO intents({_INTENT_COLS}) VALUES "
-                "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                # seq inside the INSERT: one statement, one write lock, so two processes on one
+                # file can never take the same number or commit a lower one after a higher one.
+                f"INSERT INTO intents({_INTENT_COLS}, seq) VALUES "
+                "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                "(SELECT COALESCE(MAX(seq), 0) + 1 FROM intents))",
                 (
                     prompt.intent_id, prompt.issued_at.isoformat(),
                     prompt.expires_at.isoformat(), prompt.broker, prompt.symbol,
@@ -495,6 +529,29 @@ class SqliteApprovalStore:
                 "ORDER BY issued_at ASC"
             ).fetchall()
         return [_row_to_prompt(r) for r in rows]
+
+    def pending_page(self, *, since: str | None = None, limit: int | None = None) -> PendingPage:
+        with self._lock:
+            self._sweep_expired()
+            # top first, then rows no newer than it: a prompt another process publishes in between
+            # numbers above top and comes on the next poll, so the cursor can never pass it by.
+            top = int(self._conn.execute(
+                "SELECT COALESCE(MAX(seq), 0) FROM intents").fetchone()[0])
+            after = parse_cursor(since, self._epoch)
+            fetch = -1 if limit is None else limit + 1        # one past the limit says `more`
+            if after is None or after > top:
+                # the whole queue, rows from before seq existed included
+                rows = self._conn.execute(
+                    f"SELECT {_INTENT_COLS}, seq FROM intents WHERE verdict IS NULL "
+                    "AND (seq IS NULL OR seq <= ?) ORDER BY COALESCE(seq, 0), issued_at LIMIT ?",
+                    (top, fetch)).fetchall()
+            else:
+                rows = self._conn.execute(
+                    f"SELECT {_INTENT_COLS}, seq FROM intents WHERE verdict IS NULL "
+                    "AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?",
+                    (after, top, fetch)).fetchall()
+        return page_of([(_row_to_prompt(r[:-1]), r[-1]) for r in rows],
+                       top=top, epoch=self._epoch, limit=limit)
 
     def respond(
         self,

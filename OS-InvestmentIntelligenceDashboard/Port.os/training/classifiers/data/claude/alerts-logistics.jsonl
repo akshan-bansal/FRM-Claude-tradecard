@@ -1,0 +1,75 @@
+{"text": "Fleet maintenance: forklift FL-22 planned service is 40 hours overdue.", "label": "WARNING", "sector": "logistics"}
+{"text": "Sorter 1 tilt-tray drive belt at 91% of its rated service life.", "label": "WARNING", "sector": "logistics"}
+{"text": "ASRS Crane 3 hoist rope inspection due within 7 days.", "label": "WARNING", "sector": "logistics"}
+{"text": "Label printer LP-4 ribbon at 5%, labels will start failing soon.", "label": "WARNING", "sector": "logistics"}
+{"text": "AGV Fleet: AGV 9 battery state of health down to 72%.", "label": "WARNING", "sector": "logistics"}
+{"text": "Forklift Charger Bay: charger 6 running at 97% of rated output, check the ventilation.", "label": "WARNING", "sector": "logistics"}
+{"text": "Dock Door 12 leveler hydraulic service is past due.", "label": "WARNING", "sector": "logistics"}
+{"text": "Spiral Conveyor 2 chain lubrication tank at 12%.", "label": "WARNING", "sector": "logistics"}
+{"text": "Pallet Wrapper 1 stretch film nearly out, 1 roll left in stock.", "label": "WARNING", "sector": "logistics"}
+{"text": "Cold Store 4 at -16.5 °C and warming, target -20 °C.", "label": "WARNING", "sector": "logistics"}
+{"text": "Sorter 1 throughput 14% below plan for this hour, induct lane 3 jamming.", "label": "WARNING", "sector": "logistics"}
+{"text": "Racking inspection for High Bay aisle 7 expired last week.", "label": "WARNING", "sector": "logistics"}
+{"text": "Forklift FL-05 brake wear indicator showing on the dash.", "label": "WARNING", "sector": "logistics"}
+{"text": "AGV 4 lidar window dirty, slowdowns increasing.", "label": "WARNING", "sector": "logistics"}
+{"text": "Cold Store 4 door left open for 6 minutes, ice building on the threshold.", "label": "WARNING", "sector": "logistics"}
+{"text": "Pick Zone C scanner gun batteries: 9 of 30 below 20% at shift start.", "label": "WARNING", "sector": "logistics"}
+{"text": "Dock Door 12 trailer restraint sensor intermittent.", "label": "WARNING", "sector": "logistics"}
+{"text": "ASRS Crane 3 travel motor current at 93% of rating on full loads.", "label": "WARNING", "sector": "logistics"}
+{"text": "Fire sprinkler valve weekly check in the High Bay not logged.", "label": "WARNING", "sector": "logistics"}
+{"text": "Returns area conveyor motor overheating warning, 78 °C.", "label": "WARNING", "sector": "logistics"}
+{"text": "Spiral Conveyor 2 speed variance growing at the top transfer.", "label": "WARNING", "sector": "logistics"}
+{"text": "Shrink-wrap heat gun gas cylinder below 20%.", "label": "WARNING", "sector": "logistics"}
+{"text": "Forklift struck a pedestrian in Outbound aisle 4. Stop traffic and call first aid.", "label": "URGENT", "sector": "logistics"}
+{"text": "ASRS Crane 3 dropped a pallet from height, aisle blocked. Keep out of the aisle.", "label": "URGENT", "sector": "logistics"}
+{"text": "Fire alarm in the Forklift Charger Bay, smoke from charger 6.", "label": "URGENT", "sector": "logistics"}
+{"text": "Cold Store 4 person-trapped alarm pressed inside the freezer.", "label": "URGENT", "sector": "logistics"}
+{"text": "Trailer pulled away from Dock Door 12 with a forklift still inside.", "label": "URGENT", "sector": "logistics"}
+{"text": "High Bay rack collapse in aisle 7.", "label": "URGENT", "sector": "logistics"}
+{"text": "AGV collided with a person in Pick Zone C, AGV fleet halted.", "label": "URGENT", "sector": "logistics"}
+{"text": "Battery thermal event on AGV 9 in the charging lane.", "label": "URGENT", "sector": "logistics"}
+{"text": "Ammonia refrigerant leak at the Cold Store 4 plant room, alarm at 150 ppm.", "label": "URGENT", "sector": "logistics"}
+{"text": "Forklift FL-22 serviced, next service in 250 hours.", "label": "INFO", "sector": "logistics"}
+{"text": "Sorter 1 drive belt replaced, counter reset.", "label": "INFO", "sector": "logistics"}
+{"text": "ASRS Crane 3 hoist rope inspected and passed.", "label": "INFO", "sector": "logistics"}
+{"text": "Label printer LP-4 ribbon replaced.", "label": "INFO", "sector": "logistics"}
+{"text": "AGV 9 battery swapped, state of health 98%.", "label": "INFO", "sector": "logistics"}
+{"text": "Charger 6 load 52% of rated output, normal.", "label": "INFO", "sector": "logistics"}
+{"text": "Wave 3 released to Pick Zone C.", "label": "INFO", "sector": "logistics"}
+{"text": "Outbound trucks for route 12 loaded and dispatched.", "label": "INFO", "sector": "logistics"}
+{"text": "Cold Store 4 holding steady at -21 °C.", "label": "INFO", "sector": "logistics"}
+{"text": "Inbound ASN for supplier 4410 received and checked.", "label": "INFO", "sector": "logistics"}
+{"text": "Racking inspection for aisle 7 completed, no defects.", "label": "INFO", "sector": "logistics"}
+{"text": "Sorter 1 hit 9,800 items per hour, above plan.", "label": "INFO", "sector": "logistics"}
+{"text": "Cycle count for the High Bay completed with 99.7% accuracy.", "label": "INFO", "sector": "logistics"}
+{"text": "Revisión de la carretilla FL-22 atrasada", "label": "WARNING", "sector": "logistics"}
+{"text": "Die Kühlzelle 4 wird langsam wärmer", "label": "WARNING", "sector": "logistics"}
+{"text": "Le ruban de l'imprimante d'étiquettes est presque fini", "label": "WARNING", "sector": "logistics"}
+{"text": "Fleet maintenance priority 1: forklift FL-22 brakes failed on the ramp, vehicle parked and tagged out.", "label": "URGENT", "sector": "logistics"}
+{"text": "Battery temperature 85 °C on AGV 4 and rising, smoke from the battery bay.", "label": "URGENT", "sector": "logistics"}
+{"text": "Cold store temperature -2 °C, compressors tripped, frozen stock at risk.", "label": "URGENT", "sector": "logistics"}
+{"text": "Conveyor speed sensor failed on Spiral Conveyor 2 and the spiral is overrunning.", "label": "URGENT", "sector": "logistics"}
+{"text": "Sorter 1 caught a worker's sleeve on the induct belt.", "label": "URGENT", "sector": "logistics"}
+{"text": "Dock Door 12 leveler collapsed under a loaded forklift.", "label": "URGENT", "sector": "logistics"}
+{"text": "ASRS Crane 3 collision with the aisle end stop, mast bent.", "label": "URGENT", "sector": "logistics"}
+{"text": "Forklift Charger Bay hydrogen 1.5%, extraction fan failed.", "label": "URGENT", "sector": "logistics"}
+{"text": "Pallet Wrapper 1 turntable ran with a person inside the guarded area.", "label": "URGENT", "sector": "logistics"}
+{"text": "High Bay sprinkler pipe burst over the electrical panel.", "label": "URGENT", "sector": "logistics"}
+{"text": "Truck reversing into Dock Door 8 with a worker behind it.", "label": "URGENT", "sector": "logistics"}
+{"text": "Cold Store 4 refrigerant leak, ammonia detected at the door.", "label": "URGENT", "sector": "logistics"}
+{"text": "Mezzanine edge protection missing in Pick Zone C with people working.", "label": "URGENT", "sector": "logistics"}
+{"text": "Dangerous goods spill in Inbound, unknown liquid.", "label": "URGENT", "sector": "logistics"}
+{"text": "Returns area fire in a pallet of lithium batteries.", "label": "URGENT", "sector": "logistics"}
+{"text": "Outbound gatehouse reports an armed intruder on site.", "label": "URGENT", "sector": "logistics"}
+{"text": "Fleet maintenance: forklift FL-05 brake pads replaced.", "label": "INFO", "sector": "logistics"}
+{"text": "Sorter throughput 9,200 items per hour.", "label": "INFO", "sector": "logistics"}
+{"text": "Battery temperature on AGVs 28 to 33 °C.", "label": "INFO", "sector": "logistics"}
+{"text": "Dock door cycles 18 per hour.", "label": "INFO", "sector": "logistics"}
+{"text": "Cold store temperature -21.5 °C.", "label": "INFO", "sector": "logistics"}
+{"text": "Conveyor speed 1.8 m/s, on setpoint.", "label": "INFO", "sector": "logistics"}
+{"text": "Spiral Conveyor 2 chain lubrication tank refilled.", "label": "INFO", "sector": "logistics"}
+{"text": "Dock Door 12 trailer restraint sensor replaced and tested.", "label": "INFO", "sector": "logistics"}
+{"text": "Scanner gun batteries charged and returned to Pick Zone C.", "label": "INFO", "sector": "logistics"}
+{"text": "Fire sprinkler valve weekly check logged for the High Bay.", "label": "INFO", "sector": "logistics"}
+{"text": "Returns conveyor motor at 45 °C after the fan clean.", "label": "INFO", "sector": "logistics"}
+{"text": "Pallet wrapper film stock replenished, 24 rolls.", "label": "INFO", "sector": "logistics"}

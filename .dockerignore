@@ -1,0 +1,13 @@
+# Allowlist: the build context is only what deploy/Dockerfile reads. Everything else stays out,
+# above all .env (secrets), state/ (journals, ledger, tokens), .venv and .git.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+!deploy/pins
+!OS-InvestmentIntelligenceDashboard/Port.os Desktop.html
+!scripts/paper_kraken.py
+!scripts/paper_ib.py
+**/__pycache__
+**/*.pyc

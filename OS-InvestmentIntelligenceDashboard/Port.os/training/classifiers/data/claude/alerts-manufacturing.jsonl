@@ -1,0 +1,79 @@
+{"text": "CMMS notice: PM work order WO-20417 for CNC Mill 3 is 4 days overdue.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Maintenance reminder - Press Brake 2 hydraulic filter change was due yesterday.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Way lube reservoir on Lathe 7 at 15%, refill before end of shift.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Coolant concentration on Grinder 1 measured 3.1%, below the 5% target.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Spindle motor on CNC Mill 3 drawing 93% of rated current for the last 40 min.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Insert life counter on Lathe 7 tool T04 at 92% of expected life.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Injection Molder 5 barrel heater zone 3 running at 96% of its rated output to hold setpoint.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Torque wrench TW-118 calibration certificate expires Friday; book it in with the metrology lab.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Light curtain annual validation for Press Brake 2 falls due next week.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Air filter regulator on Robot Cell 4 shows 0.8 bar pressure drop, element nearly blocked.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Grease cartridge on Conveyor B auto-lubricator reads empty.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Hydraulic oil on Press Brake 2 at 58 °C and climbing, cooler fan may be fouled.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Robot Cell 4 axis 2 gearbox service interval reached at 20,000 h.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Packaging Line 2 stretch film roll at 10%, have a spare ready.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Mold cooling water flow on Injection Molder 5 down 18% since start of shift.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Chip conveyor on Lathe 7 motor current at 88% of nameplate, possible chip jam building.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Bandsaw blade on the cut-off saw at 90% of its rated cutting hours.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Robot Cell 4 battery backup for encoder memory low, replace within 2 weeks to avoid losing the home position.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Quality hold recommended: CNC Mill 3 bore diameter drifting toward upper tolerance on last 6 parts.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Dust collector differential pressure at 1,450 Pa, filter bags close to change-out point.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Compressor room dryer dew point rising, now +6 °C against a +3 °C limit.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Fire extinguisher inspection tags in the Machining Bay expire at month end.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Assembly Hall forklift FL-07 hour meter says LOLER inspection due in 3 days.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Lathe 7 chuck jaw grease interval overdue by 2 shifts.", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Press Brake 2: two-hand control bypass detected during stroke, machine stopped. Supervisor to the press now.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Injection Molder 5 hydraulic oil spraying from a split hose near the heater bands - fire risk, isolate immediately.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Smoke detected inside the electrical cabinet of CNC Mill 3. Evacuate Machining Bay.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Robot Cell 4 safety fence interlock forced open with the robot in automatic mode.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Grinder 1 wheel burst, guard damaged. Lock out the machine and check the operator for injuries.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Operator reported caught by the sleeve at Lathe 7 - emergency stop pressed, first aid required.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Conveyor B pull-cord e-stop activated, person reported under the belt.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Compressed air receiver AR-2 safety valve lifting continuously, pressure 11.8 bar against 10 bar rated.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Assembly Hall: forklift collided with a racking upright, rack leaning. Keep everyone clear.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Arc flash in the Line 3 motor control center, power to Line 3 lost.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "CMMS: work order WO-20391 for Lathe 7 spindle bearing inspection closed, next due in 6 months.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Coolant top-up completed on Grinder 1, concentration now 5.2%.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Torque wrench TW-104 returned from calibration, certificate valid until next October.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Spindle load on CNC Mill 3 averaged 54% of rating this shift, within the normal band.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Press Brake 2 light curtain validation passed and signed off.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Hydraulic filter replaced on Press Brake 2, maintenance reminder cleared.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Robot Cell 4 program R4_FLANGE_V7 uploaded and verified.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Packaging Line 2 film roll changed, counter reset.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Injection Molder 5 mold change complete, first-off parts approved by QC.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Night shift handover note saved for Line 2.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Insert life counter reset on Lathe 7 after tool change.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Dust collector filter bags replaced, differential pressure back to 600 Pa.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Daily OEE report for Assembly Hall emailed at 06:00.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Next planned shutdown for Line 1 scheduled for the second week of next month.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Wartungsauftrag für CNC Mill 3 seit 3 Tagen überfällig", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Nivel de refrigerante bajo en Grinder 1, rellenar antes del cambio de turno", "label": "WARNING", "sector": "manufacturing"}
+{"text": "Le filtre hydraulique de Press Brake 2 doit être changé cette semaine", "label": "WARNING", "sector": "manufacturing"}
+{"text": "CMMS priority 1: Press Brake 2 ram descending with the guard open, stop work at the press.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Spindle motor on CNC Mill 3 at 142% of rated current, overload relay failed to trip. Isolate now.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Hydraulic pressure on Press Brake 2 at 265 bar, relief valve not lifting.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Coolant mist ignited inside the CNC Mill 3 enclosure.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Injection Molder 5 barrel heater zone 2 at 340 °C, runaway with the controller unresponsive.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Robot Cell 4 moved while a technician was inside on teach mode with the enabling switch released.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Lathe 7 chuck jaw thrown at speed, guard window cracked.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Grinder 1 spindle bearing seized and smoking.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Line 2 compressed air main ruptured, hose whipping near the walkway.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Packaging Line 2 film cutter blade guard missing with the machine running.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Gas cylinder fallen and valve damaged in the Assembly Hall, hissing.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Dust collector explosion vent opened on Line 1.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Operator fainted at Conveyor B, conveyor still running.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Assembly Hall forklift load fell from the top rack level next to people.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Machining Bay floor drain overflowing with coolant onto the electrical trench.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "Line 3 MCC breaker welded closed, cannot isolate the motor.", "label": "URGENT", "sector": "manufacturing"}
+{"text": "CMMS notice: annual hydraulic hose inspection for Press Brake 2 completed, no defects.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Spindle load on CNC Mill 3 at 46% of rating during the finishing pass.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Coolant temperature on Grinder 1 steady at 24 °C.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Air compressor running at 70% of capacity, dew point -40 °C.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Injection Molder 5 barrel zones at setpoint, heaters at 55% output.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Grease cartridge on Conveyor B replaced, auto-lubricator reset.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Vibration on Lathe 7 at 2.1 mm/s, normal.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Way lube reservoir on Lathe 7 refilled to 95%.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Robot Cell 4 gearbox service completed at 20,050 h, next service at 40,000 h.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Fire extinguisher inspections in the Machining Bay done, tags renewed until next year.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Forklift FL-07 LOLER inspection passed.", "label": "INFO", "sector": "manufacturing"}
+{"text": "Cycle time on CNC Mill 3 averaging 61 s, on standard.", "label": "INFO", "sector": "manufacturing"}

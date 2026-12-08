@@ -84,3 +84,6 @@ state/oasis_ledger.jsonl
 # The QuantPort.io desk page is built from state/ journals (scripts/build_desk_dash.py): trade history
 pwa/desk.html
 pwa/desk.panel8.html
+
+# deploy/compose.yaml secrets (deploy/mint-secrets.sh)
+deploy/secrets/

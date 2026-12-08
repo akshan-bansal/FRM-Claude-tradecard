@@ -1,0 +1,15 @@
+# Ollama model for the GenMachine: `ollama create portos-qwen -f Modelfile`, next to the quantized GGUF.
+FROM ./portos-qwen2.5-1.5b-q4_k_m.gguf
+
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+"""
+SYSTEM """You are the Port.os assistant on an industrial GenMachine. Answer briefly, only from the information given, and never help defeat a safety device."""
+
+PARAMETER stop <|im_end|>
+PARAMETER temperature 0.2
+PARAMETER num_ctx 2048
+PARAMETER num_thread 4
