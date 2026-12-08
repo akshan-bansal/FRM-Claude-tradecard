@@ -16,12 +16,12 @@ from rich.console import Console
 from rich.table import Table
 
 from .analysis import build_signal_matrix, render_matrix_markdown
+from .AQO import PAPER_DAYS_BEFORE_LIVE, AutonomousDaemon
 from .audit.ledger import Ledger
 from .backtest import BacktestEngine
 from .brokers import Broker, PaperBroker
 from .brokers.fresh import guard_feed
-from .config import get_settings
-from .daemon import AutonomousDaemon
+from .config import Settings, get_settings
 from .data import CandleCache, MarketData
 from .execution import AUTONOMOUS_ENV_VAR, Router
 from .execution.asset_router import ASSET_CLASSES, AssetRouter
@@ -44,7 +44,14 @@ from .integrations.lean_algorithm import (
 from .logging_setup import configure_logging, get_logger
 from .monitor import Alerter
 from .monitor.alerter import AlertConfig
-from .monitor.session import SessionError, SessionOptions, build_alerter, start_session, venue_feed
+from .monitor.session import (
+    SessionError,
+    SessionOptions,
+    aqo_paper_record,
+    build_alerter,
+    start_session,
+    venue_feed,
+)
 from .optimize import PARAM_GRIDS, optimize_parameters
 from .risk import KillSwitch
 from .scoring.objective import DEFAULT_METRIC_WEIGHTS, OBJECTIVES, make_dot_product
@@ -1490,10 +1497,24 @@ def autonomous_status() -> None:
     t.add_row("notional today", f"${budget.notional_today_usd:,.0f}/${budget.max_notional_usd:,.0f}")
     t.add_row("autonomous_enabled (.env)", str(settings.autonomous_enabled))
     t.add_row("autonomous_account (.env)", settings.autonomous_account)
+    t.add_row("paper before live", _paper_progress(settings, settings.autonomous_venue.lower()))
     t.add_row("interval (s)", str(settings.autonomous_interval_seconds))
     t.add_row("strategy", settings.autonomous_strategy)
     t.add_row("symbols", settings.autonomous_symbols)
     console.print(t)
+
+
+def _paper_progress(settings: Settings, venue: str) -> str:
+    """AQO's paper time toward live, with the settings a live session on ``venue`` would run."""
+    try:
+        record = aqo_paper_record(settings, venue)
+    except SessionError as e:
+        return f"unknown: {e}"
+    if not record.chain_ok:
+        return f"unreadable: ledger fails verification ({record.chain_reason})"
+    state = "met" if record.enough else "not yet"
+    return (f"{record.days:.1f}/{PAPER_DAYS_BEFORE_LIVE} days on {venue}, {state} "
+            f"(settings {record.fingerprint}, {record.runs} run{'s' if record.runs != 1 else ''})")
 
 
 @autonomous_app.command("start")
@@ -1525,6 +1546,16 @@ def autonomous_start(
     if chosen_venue == "kraken" and chosen_account == "practice":
         console.print("[red]Kraken has no practice account. Use --account paper to rehearse it.[/red]")
         raise typer.Exit(code=2)
+    if chosen_account == "live":
+        # Refuse here rather than after the daemon detaches; the session checks again before any order.
+        try:
+            record = aqo_paper_record(settings, chosen_venue)
+        except SessionError as e:
+            console.print(f"[red]{e}[/red]")
+            raise typer.Exit(code=2) from e
+        if not record.enough:
+            console.print(f"[red]Refusing to start: {record.refusal(chosen_venue)}[/red]")
+            raise typer.Exit(code=2)
 
     extra_env = {
         AUTONOMOUS_ENV_VAR: "true",

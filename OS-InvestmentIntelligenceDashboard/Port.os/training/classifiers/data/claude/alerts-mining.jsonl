@@ -1,0 +1,75 @@
+{"text": "Maintenance system: Primary Crusher mantle liner change is 2 shifts overdue.", "label": "WARNING", "sector": "mining"}
+{"text": "Ball Mill 1 trunnion bearing temperature at 66 °C and rising, alarm at 70 °C.", "label": "WARNING", "sector": "mining"}
+{"text": "Haul Truck 17 engine oil service interval exceeded by 50 hours.", "label": "WARNING", "sector": "mining"}
+{"text": "Overland Conveyor 2 belt splice inspection due tomorrow.", "label": "WARNING", "sector": "mining"}
+{"text": "Flotation Cell 4 frother tank at 13%.", "label": "WARNING", "sector": "mining"}
+{"text": "Ventilation Fan 3 motor drawing 95% of nameplate current.", "label": "WARNING", "sector": "mining"}
+{"text": "Methane detector MD-12 on Underground Level 4 calibration expires in 2 days.", "label": "WARNING", "sector": "mining"}
+{"text": "Thickener 1 rake torque at 72% and climbing slowly.", "label": "WARNING", "sector": "mining"}
+{"text": "Hoist rope non-destructive test is due this month.", "label": "WARNING", "sector": "mining"}
+{"text": "Primary Crusher hydraulic setting cylinder losing pressure overnight.", "label": "WARNING", "sector": "mining"}
+{"text": "Haul Truck 17 tyre pressure front left 12% below spec.", "label": "WARNING", "sector": "mining"}
+{"text": "Self-rescuer units for the Level 4 crew reach expiry next week.", "label": "WARNING", "sector": "mining"}
+{"text": "Ball Mill 1 liner bolts: 3 loose bolts reported at the last inspection.", "label": "WARNING", "sector": "mining"}
+{"text": "Overland Conveyor 2 idler noise reported at chainage 1,240 m.", "label": "WARNING", "sector": "mining"}
+{"text": "Lime silo for the Concentrator at 16%.", "label": "WARNING", "sector": "mining"}
+{"text": "Tailings pond freeboard down to 1.4 m, minimum 1.0 m.", "label": "WARNING", "sector": "mining"}
+{"text": "Airflow at the Level 4 return 14% below the ventilation plan.", "label": "WARNING", "sector": "mining"}
+{"text": "Workshop overhead crane annual inspection is past due.", "label": "WARNING", "sector": "mining"}
+{"text": "Haul Truck 17 brake temperature high on the last ramp descent.", "label": "WARNING", "sector": "mining"}
+{"text": "Flotation Cell 4 air flow drifting below setpoint.", "label": "WARNING", "sector": "mining"}
+{"text": "Pit dewatering pump running at 90% of rated duty most of the day.", "label": "WARNING", "sector": "mining"}
+{"text": "Primary Crusher lube oil filter change due at 500 h, now at 486 h.", "label": "WARNING", "sector": "mining"}
+{"text": "Methane at 1.6% on Underground Level 4, power to the section tripped. Withdraw the crew.", "label": "URGENT", "sector": "mining"}
+{"text": "Fall of ground reported at Level 4 crosscut 12, two people unaccounted for.", "label": "URGENT", "sector": "mining"}
+{"text": "Haul Truck 17 brake failure on the ramp.", "label": "URGENT", "sector": "mining"}
+{"text": "Fire on Overland Conveyor 2 at the drive station.", "label": "URGENT", "sector": "mining"}
+{"text": "Hoist overwind protection operated with people in the cage.", "label": "URGENT", "sector": "mining"}
+{"text": "Ventilation Fan 3 stopped and the standby fan failed to start.", "label": "URGENT", "sector": "mining"}
+{"text": "Tailings dam piezometer shows a sudden pressure rise and seepage at the toe.", "label": "URGENT", "sector": "mining"}
+{"text": "Person entered the Primary Crusher feed area while the crusher was running.", "label": "URGENT", "sector": "mining"}
+{"text": "Blast exclusion zone breached by a light vehicle.", "label": "URGENT", "sector": "mining"}
+{"text": "Primary Crusher mantle replaced and set, crusher back in service.", "label": "INFO", "sector": "mining"}
+{"text": "Haul Truck 17 serviced and released to operations.", "label": "INFO", "sector": "mining"}
+{"text": "Overland Conveyor 2 splice inspection passed.", "label": "INFO", "sector": "mining"}
+{"text": "Methane detector MD-12 calibrated.", "label": "INFO", "sector": "mining"}
+{"text": "Frother tank for Flotation Cell 4 refilled.", "label": "INFO", "sector": "mining"}
+{"text": "Ventilation Fan 3 at 61% of rated current.", "label": "INFO", "sector": "mining"}
+{"text": "Shift production report: 18,200 t crushed.", "label": "INFO", "sector": "mining"}
+{"text": "Hoist rope test completed, results within limits.", "label": "INFO", "sector": "mining"}
+{"text": "Concentrator mill throughput on target for day shift.", "label": "INFO", "sector": "mining"}
+{"text": "Workshop crane inspection signed off.", "label": "INFO", "sector": "mining"}
+{"text": "Pre-start checks completed for the night shift haul fleet.", "label": "INFO", "sector": "mining"}
+{"text": "Blast at bench 340 fired as planned, all clear given.", "label": "INFO", "sector": "mining"}
+{"text": "Tailings pond freeboard at 2.3 m.", "label": "INFO", "sector": "mining"}
+{"text": "Cambio de revestimiento de la chancadora atrasado", "label": "WARNING", "sector": "mining"}
+{"text": "Lagertemperatur an Ball Mill 1 steigt", "label": "WARNING", "sector": "mining"}
+{"text": "La vidange du camion 17 est en retard", "label": "WARNING", "sector": "mining"}
+{"text": "Maintenance system priority 1: Hoist brake test failed, hoist must not carry people.", "label": "URGENT", "sector": "mining"}
+{"text": "Methane 2.4% at the Level 4 face, power still on in the section.", "label": "URGENT", "sector": "mining"}
+{"text": "Crusher power 1,450 kW with the crusher stalled and the motor not tripping.", "label": "URGENT", "sector": "mining"}
+{"text": "Belt speed on Overland Conveyor 2 dropped to zero with the drive still powered, belt slipping and smoking.", "label": "URGENT", "sector": "mining"}
+{"text": "Mill bearing temperature 92 °C on Ball Mill 1, lubrication lost.", "label": "URGENT", "sector": "mining"}
+{"text": "Airflow at Level 4 down to 2 m³/s, crew working at the face.", "label": "URGENT", "sector": "mining"}
+{"text": "Haul Truck 17 rolled over at the dump.", "label": "URGENT", "sector": "mining"}
+{"text": "Tailings pipeline burst, slurry flowing toward the river.", "label": "URGENT", "sector": "mining"}
+{"text": "Underground fire on Level 4, refuge chamber activation.", "label": "URGENT", "sector": "mining"}
+{"text": "Primary Crusher feed blockage being cleared by hand with the apron feeder live.", "label": "URGENT", "sector": "mining"}
+{"text": "Flotation reagent spill releasing fumes in the Concentrator.", "label": "URGENT", "sector": "mining"}
+{"text": "Unplanned blast or rock burst reported on Level 4.", "label": "URGENT", "sector": "mining"}
+{"text": "Light vehicle crossed the haul road in front of a loaded truck, near miss with injuries.", "label": "URGENT", "sector": "mining"}
+{"text": "Thickener 1 rake mechanism collapsed.", "label": "URGENT", "sector": "mining"}
+{"text": "Workshop oxy-acetylene hose fire.", "label": "URGENT", "sector": "mining"}
+{"text": "Gas reading of carbon monoxide 200 ppm in the Level 4 return.", "label": "URGENT", "sector": "mining"}
+{"text": "Maintenance system: Ball Mill 1 liner bolts retorqued.", "label": "INFO", "sector": "mining"}
+{"text": "Methane on Level 4 at 0.1%.", "label": "INFO", "sector": "mining"}
+{"text": "Crusher power 820 kW, 62% of rating.", "label": "INFO", "sector": "mining"}
+{"text": "Belt speed on Overland Conveyor 2 at 4.5 m/s.", "label": "INFO", "sector": "mining"}
+{"text": "Mill bearing temperature 48 °C.", "label": "INFO", "sector": "mining"}
+{"text": "Airflow at Level 4 at 42 m³/s.", "label": "INFO", "sector": "mining"}
+{"text": "Haul Truck 17 tyres checked and inflated to spec.", "label": "INFO", "sector": "mining"}
+{"text": "Self-rescuers for the Level 4 crew replaced with new units.", "label": "INFO", "sector": "mining"}
+{"text": "Lime silo filled.", "label": "INFO", "sector": "mining"}
+{"text": "Overland Conveyor 2 idler at chainage 1,240 m replaced.", "label": "INFO", "sector": "mining"}
+{"text": "Pit dewatering pump at 55% of rated duty after the rain stopped.", "label": "INFO", "sector": "mining"}
+{"text": "Flotation Cell 4 air flow back on setpoint.", "label": "INFO", "sector": "mining"}

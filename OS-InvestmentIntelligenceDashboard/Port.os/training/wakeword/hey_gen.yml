@@ -1,0 +1,61 @@
+# openWakeWord training config for the "hey gen" wake word.
+# Field names follow openWakeWord's examples/custom_model.yml; check them against the version you install.
+# Positives are synthesized with Piper across many voices, so no recordings are needed for them.
+# Sector noise (from noise_plan.py) is mixed in so the model holds up on real plant floors.
+
+model_name: hey_gen
+target_phrase:
+  - "hey gen"
+
+# Near misses to reject. Kept separate from the test suite's near-miss list so its wake tests stay held out.
+custom_negative_phrases:
+  - "hey ken"
+  - "hey glen"
+  - "hey jan"
+  - "hey zen"
+  - "pay gem"
+  - "they went"
+  - "hey gentle"
+  - "hey jenny"
+  - "a gentleman"
+  - "hey kevin"
+
+n_samples: 30000
+n_samples_val: 2000
+tts_batch_size: 50
+augmentation_batch_size: 16
+piper_sample_generator_path: "./piper-sample-generator"
+output_dir: "./out"
+
+rir_paths:
+  - "./mit_rirs"
+
+# Generic background audio plus one folder per sector, weighted up so plant noise dominates.
+background_paths:
+  - "./audioset_16k"
+  - "./noise/manufacturing"
+  - "./noise/automotive"
+  - "./noise/energy"
+  - "./noise/oil_gas"
+  - "./noise/water"
+  - "./noise/food_bev"
+  - "./noise/pharma"
+  - "./noise/logistics"
+  - "./noise/mining"
+  - "./noise/facilities"
+background_paths_duplication_rate: [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+
+false_positive_validation_data_path: "./validation_set_features.npy"
+augmentation_rounds: 1
+feature_data_files:
+  "ACAV100M_sample": "./openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
+batch_n_per_class:
+  "ACAV100M_sample": 1024
+  "adversarial_negative": 50
+  "positive": 50
+
+model_type: "dnn"
+layer_size: 32
+steps: 50000
+max_negative_weight: 1500
+target_false_positives_per_hour: 0.2

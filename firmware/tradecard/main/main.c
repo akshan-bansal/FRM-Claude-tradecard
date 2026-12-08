@@ -65,6 +65,8 @@
 #define SHIM_TOKEN          CONFIG_TRADECARD_SHIM_TOKEN
 
 #define POLL_INTERVAL_MS    1500
+#define PENDING_PAGE        16      /* prompts per poll: 16 x ~0.6 KB sits well inside HTTP_RX_BUF */
+#define CURSOR_MAX          48
 #define HTTP_RX_BUF         16384   /* each pending prompt is ~0.7 KB of JSON */
 #define PASSBOOK_ENTRIES    32
 #define PASSBOOK_LINE_LEN   40
@@ -369,32 +371,69 @@ static void set_auth_header(esp_http_client_handle_t h) {
     esp_http_client_set_header(h, "Authorization", auth);
 }
 
-static int http_post_json(const char *url, const char *body, rx_t *rx) {
-    esp_http_client_config_t c = {
-        .url = url, .method = HTTP_METHOD_POST, .event_handler = http_event,
-        .user_data = rx, .timeout_ms = 10000,
-    };
-    esp_http_client_handle_t h = esp_http_client_init(&c);
-    set_auth_header(h);
-    esp_http_client_set_header(h, "Content-Type", "application/json");
-    esp_http_client_set_post_field(h, body, strlen(body));
-    esp_err_t err = esp_http_client_perform(h);
+/*
+ * One client handle for the card's whole session, so register, polls and responses ride one
+ * HTTP/1.1 keep-alive connection instead of a TCP handshake and teardown per request (ESP-IDF's
+ * persistent-connection pattern: set_url / set_method / perform on the same handle). Measured
+ * 2026-12-04 against the shim with the laptop simulator, ACKs included: a poll went from 10-12
+ * packets to 3-4, and each request cost one network round trip instead of two.
+ *
+ * The handle is rebuilt after any transport error, and before a request when the connection has
+ * sat idle longer than KEEPALIVE_IDLE_MS. That limit sits under the shim's 5 s keep-alive timeout
+ * (uvicorn's default), so the signed response after a long think never goes out on a connection
+ * the shim has already closed. Polls every POLL_INTERVAL_MS keep it warm in between.
+ */
+#define KEEPALIVE_IDLE_MS   4000
+
+static esp_http_client_handle_t g_http = NULL;
+static TickType_t g_http_last_used = 0;
+
+static void http_drop(void) {
+    if (g_http) { esp_http_client_cleanup(g_http); g_http = NULL; }
+}
+
+static esp_http_client_handle_t http_conn(const char *url, rx_t *rx) {
+    TickType_t now = xTaskGetTickCount();
+    if (g_http && (now - g_http_last_used) > pdMS_TO_TICKS(KEEPALIVE_IDLE_MS)) http_drop();
+    if (!g_http) {
+        esp_http_client_config_t c = {
+            .url = url, .event_handler = http_event, .timeout_ms = 10000,
+        };
+        g_http = esp_http_client_init(&c);
+        if (!g_http) return NULL;
+        set_auth_header(g_http);
+    } else {
+        esp_http_client_set_url(g_http, url);   /* same host: the open connection is kept */
+    }
+    esp_http_client_set_user_data(g_http, rx);
+    return g_http;
+}
+
+static int http_finish(esp_http_client_handle_t h, esp_err_t err) {
     int s = (err == ESP_OK) ? esp_http_client_get_status_code(h) : -1;
-    esp_http_client_cleanup(h);
+    esp_http_client_set_user_data(h, NULL);     /* rx lives on the caller's stack */
+    esp_http_client_set_post_field(h, NULL, 0); /* so does the body */
+    if (err != ESP_OK) http_drop();             /* never reuse a connection that just failed */
+    else g_http_last_used = xTaskGetTickCount();
     return s;
 }
 
+static int http_post_json(const char *url, const char *body, rx_t *rx) {
+    esp_http_client_handle_t h = http_conn(url, rx);
+    if (!h) return -1;
+    esp_http_client_set_method(h, HTTP_METHOD_POST);
+    esp_http_client_set_header(h, "Content-Type", "application/json");
+    esp_http_client_set_post_field(h, body, strlen(body));
+    return http_finish(h, esp_http_client_perform(h));
+}
+
 static int http_get(const char *url, rx_t *rx) {
-    esp_http_client_config_t c = {
-        .url = url, .method = HTTP_METHOD_GET, .event_handler = http_event,
-        .user_data = rx, .timeout_ms = 10000,
-    };
-    esp_http_client_handle_t h = esp_http_client_init(&c);
-    set_auth_header(h);
-    esp_err_t err = esp_http_client_perform(h);
-    int s = (err == ESP_OK) ? esp_http_client_get_status_code(h) : -1;
-    esp_http_client_cleanup(h);
-    return s;
+    esp_http_client_handle_t h = http_conn(url, rx);
+    if (!h) return -1;
+    esp_http_client_set_method(h, HTTP_METHOD_GET);
+    esp_http_client_delete_header(h, "Content-Type");
+    esp_http_client_set_post_field(h, NULL, 0);
+    return http_finish(h, esp_http_client_perform(h));
 }
 
 static void register_if_needed(void) {
@@ -668,21 +707,41 @@ static void handle_prompt(cJSON *p) {
 /* poll + idle loop                                                      */
 /* --------------------------------------------------------------------- */
 
+/* A cursor the shim minted: `<hex epoch>.<digits>`, short enough for the buffer. Anything else is
+   dropped rather than pasted into a URL. */
+static int cursor_ok(const char *c) {
+    if (!c || !c[0] || strlen(c) >= CURSOR_MAX) return 0;
+    for (const char *q = c; *q; q++)
+        if (!((*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'f') || *q == '.')) return 0;
+    return 1;
+}
+
 static void poll_loop(void) {
     #define SEEN_SIZE 16
     char seen[SEEN_SIZE][64] = {0};
     int seen_ix = 0;
     uint16_t pb_cursor = 0;
-    char url[256]; snprintf(url, sizeof(url), "%s/v1/intents/pending", SHIM_URL_BASE);
+    /*
+     * Poll cursor (SPEC 1.1). The whole queue used to come back on every poll, ~0.57 KB per waiting
+     * prompt, and 29 waiting prompts overflowed HTTP_RX_BUF so the card dropped them all. Now the
+     * card sends back the shim's `cursor` and gets only prompts published since, at most
+     * PENDING_PAGE at a time; `more` means fetch the next page now. An empty cursor (first poll,
+     * or a 1.0 shim that sends none) asks for the whole queue, a page at a time.
+     */
+    char cursor[CURSOR_MAX] = "";
+    char url[320];
     char *rxbuf = malloc(HTTP_RX_BUF);
 
     render_passbook(pb_cursor);
 
     while (1) {
+        snprintf(url, sizeof(url), "%s/v1/intents/pending?limit=%d%s%s", SHIM_URL_BASE,
+                 PENDING_PAGE, cursor[0] ? "&since=" : "", cursor);
         memset(rxbuf, 0, HTTP_RX_BUF);
         rx_t rx = { .buf = rxbuf, .cap = HTTP_RX_BUF };
         int status = http_get(url, &rx);
         int handled_any = 0;
+        int more = 0;
 
         if (status == 401) {
             ESP_LOGE(TAG, "shim rejected auth — set TRADECARD_SHIM_TOKEN in menuconfig");
@@ -705,9 +764,17 @@ static void poll_loop(void) {
                     handle_prompt(p);
                     handled_any = 1;
                 }
+                /* Advance only once the page is handled: a reboot mid-page starts from the
+                   whole queue again. A truncated or unparsable page leaves the cursor alone. */
+                const char *next = cJSON_GetStringValue(cJSON_GetObjectItem(root, "cursor"));
+                if (cursor_ok(next)) strcpy(cursor, next);
+                else cursor[0] = '\0';
+                more = cJSON_IsTrue(cJSON_GetObjectItem(root, "more"));
                 cJSON_Delete(root);
             }
         }
+
+        if (more) continue;   /* the shim held prompts back: fetch them before idling */
 
         if (!handled_any) {
             /* passbook nav while idle */

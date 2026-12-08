@@ -1,0 +1,164 @@
+# TradeCard desk stack: the approval shim, the paper runners, an optional IB Gateway, and
+# Prometheus + node_exporter + Grafana. One state directory for every trading process.
+#
+#   deploy/mint-secrets.sh                                     # once: two shim tokens, Grafana's password
+#   export TRADECARD_UID=$(id -u) TRADECARD_GID=$(id -g)       # the containers write ../state as you
+#   docker compose -f deploy/compose.yaml up -d --build        # shim + telemetry
+#   docker compose -f deploy/compose.yaml --profile paper up -d   # + the Kraken paper runner
+#   docker compose -f deploy/compose.yaml --profile ib up -d      # + IB Gateway and the IB paper runner
+#
+# Then: http://127.0.0.1:8787/hud (Port.os, read token), /desk (full token), http://127.0.0.1:3000
+# (Grafana, user admin), http://127.0.0.1:9090 (Prometheus). Every port binds to loopback only.
+#
+# Paper only, by construction. No service sets EXECUTION_MODE; the runners are the paper scripts, whose
+# PaperBroker simulates every fill; the IB Gateway is fixed to TRADING_MODE=paper and READ_ONLY_API, so
+# it could not accept an order even if one were sent. The autonomous daemon is not here: it starts from
+# `trading autonomous start`, which belongs to the human.
+#
+# One state directory. ${TRADECARD_STATE:-../state} (the repo's own state/) is mounted at /data in the
+# shim and in every runner, and the shim's database is /data/approval.db, the file the runners'
+# --card-attach expects. So the host's `trading kill` (state/HALTED) stops every container, the
+# shim's /metrics reports the same sentinel, and `trading status` on the host reads the same journals.
+# Prometheus and Grafana keep their own volumes: time series are not trading state.
+
+name: tradecard
+
+x-trading: &trading
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    args:
+      EXTRAS: "shim quant graph ib"      # ib: ib_insync, for the IB runner's socket transport
+  image: tradecard:local
+  user: "${TRADECARD_UID:-10001}:${TRADECARD_GID:-10001}"
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+x-runner-env: &runner-env
+  STATE_DIR: /data                       # Settings.state_dir: the shared directory, not ./state in /work
+  PYTHONUNBUFFERED: "1"
+
+services:
+  shim:
+    <<: *trading
+    volumes:
+      - ${TRADECARD_STATE:-../state}:/data
+    environment:
+      TRADECARD_AUTH_TOKEN_FILE: /run/secrets/shim_token
+      TRADECARD_METRICS_TOKEN_FILE: /run/secrets/metrics_token
+    secrets: [shim_token, metrics_token]
+    ports: ["127.0.0.1:${TRADECARD_PORT:-8787}:8787"]
+
+  kraken-paper:
+    <<: *trading
+    profiles: [paper]
+    depends_on:
+      shim: {condition: service_healthy}
+    entrypoint: ["python", "/app/scripts/paper_kraken.py"]
+    # Add --require-card --card-attach to put the card in front of every order (the shim above owns
+    # the port and the store). Known, unfixed: an attached runner releases an ACCEPTed order only when
+    # the prompt's TTL runs out (90 s by default), not when the card answers.
+    command: ${KRAKEN_PAPER_ARGS:---interval 60}
+    working_dir: /work
+    environment: *runner-env
+    volumes:
+      - ${TRADECARD_STATE:-../state}:/data
+      - ${TRADECARD_CONFIG:-../config}:/work/config:ro
+    healthcheck: {disable: true}
+
+  ib-gateway:
+    # Community image (IB Gateway + IBC), pinned by tag and digest; it receives your IB login, so read
+    # it before you run it, or point IB_GATEWAY_IMAGE at an image you build yourself.
+    image: ${IB_GATEWAY_IMAGE:-ghcr.io/gnzsnz/ib-gateway:10.50.1j@sha256:2e024cb0682c8be0f433af3d727dce380987e8be6d70046eb4e29307c5e956b3}
+    profiles: [ib]
+    environment:
+      TWS_USERID: ${TWS_USERID:-}
+      TWS_PASSWORD_FILE: /run/secrets/ib_password
+      TRADING_MODE: paper               # fixed: this stack never logs in to a live account
+      READ_ONLY_API: "yes"              # the runner only reads quotes; PaperBroker fills locally
+      TIME_ZONE: ${TZ:-America/Toronto}
+    secrets: [ib_password]
+    restart: unless-stopped
+    # No published ports: only ib-paper talks to it, on the compose network (paper API relay, 4004).
+
+  ib-paper:
+    <<: *trading
+    profiles: [ib]
+    depends_on:
+      shim: {condition: service_healthy}
+      ib-gateway: {condition: service_started}
+    entrypoint: ["python", "/app/scripts/paper_ib.py"]
+    command: ${IB_PAPER_ARGS:---transport socket --interval 60}
+    working_dir: /work
+    environment:
+      <<: *runner-env
+      IB_HOST: ib-gateway                # Settings.ib_host / ib_paper_port; trading.yaml wins if it sets them
+      IB_PAPER_PORT: "4004"              # the gateway's paper API relay
+      IB_USE_PAPER: "true"               # the default, stated so an .env cannot turn it off here
+    volumes:
+      - ${TRADECARD_STATE:-../state}:/data
+      - ${TRADECARD_CONFIG:-../config}:/work/config:ro
+    healthcheck: {disable: true}
+
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    secrets: [metrics_token]           # the read-only token: it scrapes /metrics and can do nothing else
+    ports: ["127.0.0.1:9090:9090"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    command: ["--path.rootfs=/host"]
+    pid: host
+    volumes:
+      # Read-only, without upstream's `rslave`: that needs / to be a shared mount, which not every
+      # host has. The cost: a filesystem mounted after start shows up when node_exporter restarts.
+      - /:/host:ro
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    # Host CPU, memory, filesystems and sensors. Network counters are this container's, not the host's
+    # (add network_mode: host, and point prometheus.yml at the host, to read the host's links).
+
+  grafana:
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # Nothing phones home: no usage reports, update checks, news feed or plugin downloads.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    secrets: [grafana_admin]
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+secrets:
+  # deploy/mint-secrets.sh writes the first three. ib_password is yours to write; only the ib
+  # profile reads it, and the other services start without the file.
+  shim_token: {file: ./secrets/shim_token}
+  metrics_token: {file: ./secrets/metrics_token}
+  grafana_admin: {file: ./secrets/grafana_admin}
+  ib_password: {file: ./secrets/ib_password}
+
+volumes:
+  prometheus-data:
+  grafana-data:

@@ -1,0 +1,75 @@
+{"text": "Asset management system: Transformer T2 dissolved gas analysis sample is overdue by 9 days.", "label": "WARNING", "sector": "energy"}
+{"text": "Generator 3 stator winding temperature at 92% of the insulation class limit.", "label": "WARNING", "sector": "energy"}
+{"text": "Transformer T2 loaded to 98% of nameplate MVA for the past two hours.", "label": "WARNING", "sector": "energy"}
+{"text": "Gas Turbine 1 inlet filter differential pressure at 9.5 mbar, change-out at 10 mbar.", "label": "WARNING", "sector": "energy"}
+{"text": "DC control battery capacity test came out at 76%, below the 80% replacement criterion.", "label": "WARNING", "sector": "energy"}
+{"text": "Switchgear Room A breaker CB-14 operation counter at 90% of its maintenance interval.", "label": "WARNING", "sector": "energy"}
+{"text": "Boiler 2 sootblower lance service is due this weekend.", "label": "WARNING", "sector": "energy"}
+{"text": "Cooling Tower 1 chemical dosing tank biocide level at 14%.", "label": "WARNING", "sector": "energy"}
+{"text": "Generator 3 hydrogen purity down to 95.2%, alarm at 95%.", "label": "WARNING", "sector": "energy"}
+{"text": "Substation Bay 4 protection relay test is 3 weeks past due.", "label": "WARNING", "sector": "energy"}
+{"text": "Feedwater Pump 2 mechanical seal leakage collecting faster than usual.", "label": "WARNING", "sector": "energy"}
+{"text": "Turbine lube oil filter delta-P rising, now 1.1 bar against a 1.3 bar alarm.", "label": "WARNING", "sector": "energy"}
+{"text": "Gas Turbine 1 combustion inspection due in 200 fired hours.", "label": "WARNING", "sector": "energy"}
+{"text": "Transformer T2 cooling fan group 2 has one fan not running.", "label": "WARNING", "sector": "energy"}
+{"text": "Boiler 2 economizer outlet temperature creeping up, possible fouling.", "label": "WARNING", "sector": "energy"}
+{"text": "Switchyard insulator washing is overdue after the dust storm.", "label": "WARNING", "sector": "energy"}
+{"text": "Grid frequency excursions to 49.82 Hz more frequent this afternoon, watch governor response.", "label": "WARNING", "sector": "energy"}
+{"text": "SF6 density on breaker Q2 down 3% this month, schedule a leak check.", "label": "WARNING", "sector": "energy"}
+{"text": "Generator 3 excitation brushes worn to 35% of length.", "label": "WARNING", "sector": "energy"}
+{"text": "Arc flash PPE kit inspection for Unit 2 lapses at the end of the week.", "label": "WARNING", "sector": "energy"}
+{"text": "Control Building UPS for the DCS running at 91% of rated load.", "label": "WARNING", "sector": "energy"}
+{"text": "Cooling Tower 1 fan gearbox oil level below sight glass mark.", "label": "WARNING", "sector": "energy"}
+{"text": "Transformer T2 Buchholz trip and pressure relief operated. Keep clear, fire risk.", "label": "URGENT", "sector": "energy"}
+{"text": "Generator 3 hydrogen leak detected in the turbine hall, H2 at 1.5% LEL and rising.", "label": "URGENT", "sector": "energy"}
+{"text": "Boiler 2 furnace pressure high-high, burners tripped.", "label": "URGENT", "sector": "energy"}
+{"text": "Switchgear Room A arc fault, smoke in the room. Do not enter.", "label": "URGENT", "sector": "energy"}
+{"text": "Gas Turbine 1 fire protection discharged in the enclosure.", "label": "URGENT", "sector": "energy"}
+{"text": "Person working on the HV side of Substation Bay 4 with the earth switch open.", "label": "URGENT", "sector": "energy"}
+{"text": "Loss of all lube oil pressure on Gas Turbine 1 while at speed.", "label": "URGENT", "sector": "energy"}
+{"text": "Feedwater Pump 2 casing rupture, hot water release in the pump house.", "label": "URGENT", "sector": "energy"}
+{"text": "Unit 1 DC battery earth fault and charger failure, protection may not operate.", "label": "URGENT", "sector": "energy"}
+{"text": "Transformer T2 DGA sample taken and sent to the lab.", "label": "INFO", "sector": "energy"}
+{"text": "Gas Turbine 1 inlet filters replaced, pressure drop 3.1 mbar.", "label": "INFO", "sector": "energy"}
+{"text": "Generator 3 load at 64% of rating, steady.", "label": "INFO", "sector": "energy"}
+{"text": "Substation Bay 4 protection relay test completed, all functions passed.", "label": "INFO", "sector": "energy"}
+{"text": "Cooling Tower 1 biocide tank refilled.", "label": "INFO", "sector": "energy"}
+{"text": "Unit 2 synchronized and ramping to the dispatch setpoint.", "label": "INFO", "sector": "energy"}
+{"text": "Black start diesel monthly run complete, 30 minutes on load.", "label": "INFO", "sector": "energy"}
+{"text": "Boiler 2 sootblowing sequence finished.", "label": "INFO", "sector": "energy"}
+{"text": "Generator 3 brushes replaced, inspection recorded.", "label": "INFO", "sector": "energy"}
+{"text": "SF6 top-up done on breaker Q2, density back to normal.", "label": "INFO", "sector": "energy"}
+{"text": "Turbine hall crane inspection certificate renewed until next year.", "label": "INFO", "sector": "energy"}
+{"text": "Day-ahead dispatch schedule received from the grid operator.", "label": "INFO", "sector": "energy"}
+{"text": "Control Building fire panel weekly test passed.", "label": "INFO", "sector": "energy"}
+{"text": "Revisión del transformador T2 vencida", "label": "WARNING", "sector": "energy"}
+{"text": "Ölfilter an Gas Turbine 1 bald wechseln", "label": "WARNING", "sector": "energy"}
+{"text": "जनरेटर 3 का रखरखाव बाकी है", "label": "WARNING", "sector": "energy"}
+{"text": "CMMS priority 1: Transformer T2 winding temperature 145 °C, trip not received. Shed load now.", "label": "URGENT", "sector": "energy"}
+{"text": "Generator 3 at 118% of rated stator current with the excitation limiter failed.", "label": "URGENT", "sector": "energy"}
+{"text": "Gas Turbine 1 exhaust spread 120 °C, flame instability, trip the unit.", "label": "URGENT", "sector": "energy"}
+{"text": "Boiler 2 steam pressure 196 bar, safety valves not lifting.", "label": "URGENT", "sector": "energy"}
+{"text": "Grid frequency at 48.6 Hz, under-frequency load shedding stage 2 triggered.", "label": "URGENT", "sector": "energy"}
+{"text": "Turbine vibration 22 mm/s on bearing 3, unit did not trip.", "label": "URGENT", "sector": "energy"}
+{"text": "Cooling Tower 1 fan blade detached, structure damaged.", "label": "URGENT", "sector": "energy"}
+{"text": "Feedwater Pump 2 lost suction, boiler level falling fast.", "label": "URGENT", "sector": "energy"}
+{"text": "Switchyard: person inside the safety clearance of the live 132 kV bay.", "label": "URGENT", "sector": "energy"}
+{"text": "Control Building battery room fire alarm.", "label": "URGENT", "sector": "energy"}
+{"text": "Generator 3 breaker failed to open on a fault, backup protection operated.", "label": "URGENT", "sector": "energy"}
+{"text": "Transformer T2 oil leak pooling and spreading toward the drain.", "label": "URGENT", "sector": "energy"}
+{"text": "Unit 2 loss of all AC auxiliaries, emergency diesel not running.", "label": "URGENT", "sector": "energy"}
+{"text": "Steam leak from a main steam line flange in the Turbine Hall, area obscured.", "label": "URGENT", "sector": "energy"}
+{"text": "Substation Bay 4 earth switch closed onto a live line.", "label": "URGENT", "sector": "energy"}
+{"text": "Hydrogen seal oil pressure on Generator 3 lost.", "label": "URGENT", "sector": "energy"}
+{"text": "Asset management system: Transformer T2 DGA results normal, next sample in 6 months.", "label": "INFO", "sector": "energy"}
+{"text": "Transformer oil temperature 62 °C at 70% load.", "label": "INFO", "sector": "energy"}
+{"text": "Generator load 180 MW, 69% of rating.", "label": "INFO", "sector": "energy"}
+{"text": "Steam pressure on Boiler 2 at 138 bar, steady.", "label": "INFO", "sector": "energy"}
+{"text": "Grid frequency 50.01 Hz.", "label": "INFO", "sector": "energy"}
+{"text": "Turbine vibration 2.4 mm/s on all bearings.", "label": "INFO", "sector": "energy"}
+{"text": "Switchgear Room A breaker CB-14 maintenance completed, counter reset.", "label": "INFO", "sector": "energy"}
+{"text": "Cooling Tower 1 fan gearbox oil topped up.", "label": "INFO", "sector": "energy"}
+{"text": "Arc flash PPE kits inspected for Unit 2, all serviceable.", "label": "INFO", "sector": "energy"}
+{"text": "Insulator washing completed in the Switchyard.", "label": "INFO", "sector": "energy"}
+{"text": "DCS UPS load 45% of rating after the rebalance.", "label": "INFO", "sector": "energy"}
+{"text": "Unit 1 annual protection settings review filed.", "label": "INFO", "sector": "energy"}

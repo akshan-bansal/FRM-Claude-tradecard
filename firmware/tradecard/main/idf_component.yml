@@ -1,0 +1,14 @@
+## ESP-IDF component manager manifest for the TradeCard firmware.
+##
+## The ESP-IDF version is pinned exactly: v5.2.3 is the release the firmware's HTTP and poll code was
+## type-checked against, so a build on any other IDF stops here rather than compiling against
+## different headers. Build in the matching container (digest-pinned, see ../README.md) or with a
+## local v5.2.3 install. Move it on purpose: change this line and the README's image together.
+##
+## libsodium is a range until the first `idf.py reconfigure` resolves it against the component
+## registry and writes ../dependencies.lock with the exact version and hash. Commit that file: it is
+## what makes the libsodium build reproducible. (The registry was not reachable when this was pinned,
+## so the exact version is not filled in here.)
+dependencies:
+  idf: "==5.2.3"
+  espressif/libsodium: "^1.0.20"

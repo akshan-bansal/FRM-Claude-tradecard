@@ -15,6 +15,8 @@
 # no Docker Hub push, no coordinator service — GitHub Releases + the
 # public Rekor log ARE the coordinator (zero-vendor-infra plan,
 # NEXT_SESSION.md §11).
+# pin-actions: the actions below are on tags. Run python scripts/pin_actions.py where github.com is
+# reachable to pin each to its commit SHA (see deploy/STACK.md); --check fails until then.
 name: tradecard-release
 on:
   push:
@@ -31,23 +33,26 @@ concurrency:
 
 jobs:
   build-and-sign:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      UV_PYTHON_DOWNLOADS: never
     steps:
       - uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.13.18"
 
-      - name: Install build tooling
-        run: |
-          python -m pip install --upgrade pip
-          pip install build
+      - name: Install uv (pinned, hash-checked)
+        run: python -m pip install --require-hashes --no-deps -r deploy/pins/uv.txt
 
       - name: Build wheel + sdist
+        # The build backend (hatchling and its dependencies) comes from deploy/pins/build.txt, every
+        # file hash-checked, so the same tag builds with the same tooling. deploy/Dockerfile builds the
+        # image's wheel the same way.
         run: |
-          python -m build --wheel --sdist --outdir dist/
+          uv build --wheel --sdist --build-constraints deploy/pins/build.txt --require-hashes --out-dir dist/
 
       - name: Attest build provenance
         # SLSA v1 provenance — the same key-free supply-chain guarantee

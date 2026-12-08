@@ -3,9 +3,9 @@ CONFIG_IDF_TARGET="esp32s3"
 CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
 
-# libsodium provides Ed25519 sign/verify. Enable it as a managed component
-# via idf_component.yml or the ESP-IDF Component Registry:
-#   idf.py add-dependency "espressif/libsodium^1.0.20"
+# libsodium provides Ed25519 sign/verify, as a managed component declared in
+# main/idf_component.yml (which also pins ESP-IDF v5.2.3). The exact libsodium
+# version is pinned by the dependencies.lock the first build writes.
 
 # Bigger main-task stack — cJSON + HTTPS + libsodium sign together push it.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288

@@ -1,0 +1,58 @@
+{"text": "is the genmachine okay", "label": "system.status", "sector": "food_bev"}
+{"text": "how's the system doing this morning", "label": "system.status", "sector": "food_bev"}
+{"text": "give me a system health check", "label": "system.status", "sector": "food_bev"}
+{"text": "is everything up and running on the box", "label": "system.status", "sector": "food_bev"}
+{"text": "is the network working in the packaging hall", "label": "network.status", "sector": "food_bev"}
+{"text": "are we connected to the erp", "label": "network.status", "sector": "food_bev"}
+{"text": "did the wifi drop on the filler", "label": "network.status", "sector": "food_bev"}
+{"text": "check the network for me", "label": "network.status", "sector": "food_bev"}
+{"text": "what's the pasteurizer temperature right now", "label": "sensor.read", "sector": "food_bev"}
+{"text": "what's cold room two sitting at", "label": "sensor.read", "sector": "food_bev"}
+{"text": "what fill weight is line three doing", "label": "sensor.read", "sector": "food_bev"}
+{"text": "what's the caustic strength on the cip skid", "label": "sensor.read", "sector": "food_bev"}
+{"text": "any alarms on the filler", "label": "alert.list", "sector": "food_bev"}
+{"text": "what's alarming in the hot fill area", "label": "alert.list", "sector": "food_bev"}
+{"text": "list the active alerts", "label": "alert.list", "sector": "food_bev"}
+{"text": "anything i need to know about right now", "label": "alert.list", "sector": "food_bev"}
+{"text": "hold the filler while i clear the jam", "label": "process.pause", "sector": "food_bev"}
+{"text": "pause the labeler for a minute", "label": "process.pause", "sector": "food_bev"}
+{"text": "put the oven line on hold", "label": "process.pause", "sector": "food_bev"}
+{"text": "hold mixer six", "label": "process.pause", "sector": "food_bev"}
+{"text": "start the filler again", "label": "process.resume", "sector": "food_bev"}
+{"text": "we can run the labeler again", "label": "process.resume", "sector": "food_bev"}
+{"text": "take the oven line off hold", "label": "process.resume", "sector": "food_bev"}
+{"text": "carry on with mixer six", "label": "process.resume", "sector": "food_bev"}
+{"text": "emergency stop the mixer now", "label": "process.estop", "sector": "food_bev"}
+{"text": "stop the filler now glass everywhere", "label": "process.estop", "sector": "food_bev"}
+{"text": "ammonia leak emergency shutdown", "label": "process.estop", "sector": "food_bev"}
+{"text": "emergency stop the oven line", "label": "process.estop", "sector": "food_bev"}
+{"text": "read the lot code on this bag", "label": "app.open:ocr_scanner", "sector": "food_bev"}
+{"text": "what's the best before on this pallet label", "label": "app.open:ocr_scanner", "sector": "food_bev"}
+{"text": "read the batch number off the drum", "label": "app.open:ocr_scanner", "sector": "food_bev"}
+{"text": "scan the label on this ingredient", "label": "app.open:ocr_scanner", "sector": "food_bev"}
+{"text": "is anyone in the cold room on camera", "label": "app.open:object_detection", "sector": "food_bev"}
+{"text": "count the pallets in dispatch", "label": "app.open:object_detection", "sector": "food_bev"}
+{"text": "check the camera for people without hairnets", "label": "app.open:object_detection", "sector": "food_bev"}
+{"text": "is there a forklift in the packaging hall", "label": "app.open:object_detection", "sector": "food_bev"}
+{"text": "who went into the raw materials store last night", "label": "app.open:security_monitor", "sector": "food_bev"}
+{"text": "any unauthorized entry to the allergen room", "label": "app.open:security_monitor", "sector": "food_bev"}
+{"text": "show me door events for dispatch", "label": "app.open:security_monitor", "sector": "food_bev"}
+{"text": "did anyone get into the ammonia plant room", "label": "app.open:security_monitor", "sector": "food_bev"}
+{"text": "is the pasteurizer acting normal", "label": "app.open:anomaly_detect", "sector": "food_bev"}
+{"text": "anything odd on the cold room temperatures", "label": "app.open:anomaly_detect", "sector": "food_bev"}
+{"text": "spot anything strange on line three", "label": "app.open:anomaly_detect", "sector": "food_bev"}
+{"text": "has the oven been doing anything weird", "label": "app.open:anomaly_detect", "sector": "food_bev"}
+{"text": "why does the capper keep faulting", "label": "app.open:machine_diagnostics", "sector": "food_bev"}
+{"text": "what's wrong with the retort", "label": "app.open:machine_diagnostics", "sector": "food_bev"}
+{"text": "diagnose bottle labeler two", "label": "app.open:machine_diagnostics", "sector": "food_bev"}
+{"text": "work out why the cip skid failed", "label": "app.open:machine_diagnostics", "sector": "food_bev"}
+{"text": "show me the pasteurizer temperatures for the shift", "label": "app.open:data_dashboard", "sector": "food_bev"}
+{"text": "chart fill weights for the last hour", "label": "app.open:data_dashboard", "sector": "food_bev"}
+{"text": "graph cold room two overnight", "label": "app.open:data_dashboard", "sector": "food_bev"}
+{"text": "trend the oven temperature this week", "label": "app.open:data_dashboard", "sector": "food_bev"}
+{"text": "the bread smells great today", "label": "unknown", "sector": "food_bev"}
+{"text": "who left the hairnets out", "label": "unknown", "sector": "food_bev"}
+{"text": "the auditor is in on friday", "label": "unknown", "sector": "food_bev"}
+{"text": "we're short two people on nights", "label": "unknown", "sector": "food_bev"}
+{"text": "hey zen do you have a marker", "label": "unknown", "sector": "food_bev"}
+{"text": "the lunch truck is here", "label": "unknown", "sector": "food_bev"}

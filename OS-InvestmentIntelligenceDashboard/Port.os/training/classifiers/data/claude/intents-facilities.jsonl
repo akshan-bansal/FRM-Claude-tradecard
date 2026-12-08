@@ -1,0 +1,58 @@
+{"text": "is the genmachine running okay", "label": "system.status", "sector": "facilities"}
+{"text": "how's the system looking", "label": "system.status", "sector": "facilities"}
+{"text": "give me a health check on this box", "label": "system.status", "sector": "facilities"}
+{"text": "are we all good on the unit", "label": "system.status", "sector": "facilities"}
+{"text": "is the bms network up", "label": "network.status", "sector": "facilities"}
+{"text": "are we connected to the building controller", "label": "network.status", "sector": "facilities"}
+{"text": "is the wifi in the plant room working", "label": "network.status", "sector": "facilities"}
+{"text": "check if the network's okay", "label": "network.status", "sector": "facilities"}
+{"text": "what's the inlet temperature in data hall one", "label": "sensor.read", "sector": "facilities"}
+{"text": "how loaded is ups a", "label": "sensor.read", "sector": "facilities"}
+{"text": "what's the chilled water temp", "label": "sensor.read", "sector": "facilities"}
+{"text": "how much fuel is in the generator", "label": "sensor.read", "sector": "facilities"}
+{"text": "any alarms in the data hall", "label": "alert.list", "sector": "facilities"}
+{"text": "what's alarming on the bms", "label": "alert.list", "sector": "facilities"}
+{"text": "read out the open alerts", "label": "alert.list", "sector": "facilities"}
+{"text": "any critical alarms on the ups", "label": "alert.list", "sector": "facilities"}
+{"text": "hold the generator test", "label": "process.pause", "sector": "facilities"}
+{"text": "pause the chiller changeover sequence", "label": "process.pause", "sector": "facilities"}
+{"text": "put the load bank test on hold", "label": "process.pause", "sector": "facilities"}
+{"text": "hold the ahu five sequence", "label": "process.pause", "sector": "facilities"}
+{"text": "carry on with the generator test", "label": "process.resume", "sector": "facilities"}
+{"text": "resume the chiller changeover", "label": "process.resume", "sector": "facilities"}
+{"text": "take the load bank test off hold", "label": "process.resume", "sector": "facilities"}
+{"text": "start the ahu sequence again", "label": "process.resume", "sector": "facilities"}
+{"text": "emergency stop the generator", "label": "process.estop", "sector": "facilities"}
+{"text": "emergency shutdown in the plant room", "label": "process.estop", "sector": "facilities"}
+{"text": "stop the chillers now emergency", "label": "process.estop", "sector": "facilities"}
+{"text": "emergency power off the data hall", "label": "process.estop", "sector": "facilities"}
+{"text": "read the serial off this ups module", "label": "app.open:ocr_scanner", "sector": "facilities"}
+{"text": "what's on the chiller nameplate", "label": "app.open:ocr_scanner", "sector": "facilities"}
+{"text": "read the asset tag on this rack", "label": "app.open:ocr_scanner", "sector": "facilities"}
+{"text": "scan the label on this battery", "label": "app.open:ocr_scanner", "sector": "facilities"}
+{"text": "is anyone on the roof on camera", "label": "app.open:object_detection", "sector": "facilities"}
+{"text": "count people in data hall one", "label": "app.open:object_detection", "sector": "facilities"}
+{"text": "check the camera at the loading bay", "label": "app.open:object_detection", "sector": "facilities"}
+{"text": "is there a vehicle at the generator yard", "label": "app.open:object_detection", "sector": "facilities"}
+{"text": "who badged into data hall one last night", "label": "app.open:security_monitor", "sector": "facilities"}
+{"text": "any tailgating at the main entrance", "label": "app.open:security_monitor", "sector": "facilities"}
+{"text": "show me door alarms for the electrical room", "label": "app.open:security_monitor", "sector": "facilities"}
+{"text": "did anyone get onto the roof without access", "label": "app.open:security_monitor", "sector": "facilities"}
+{"text": "is chiller two behaving normally", "label": "app.open:anomaly_detect", "sector": "facilities"}
+{"text": "anything weird on the ups", "label": "app.open:anomaly_detect", "sector": "facilities"}
+{"text": "spot anything unusual in data hall temperatures", "label": "app.open:anomaly_detect", "sector": "facilities"}
+{"text": "has ahu five been doing anything odd", "label": "app.open:anomaly_detect", "sector": "facilities"}
+{"text": "why did the chiller trip", "label": "app.open:machine_diagnostics", "sector": "facilities"}
+{"text": "what's wrong with crac unit three", "label": "app.open:machine_diagnostics", "sector": "facilities"}
+{"text": "diagnose the fire pump", "label": "app.open:machine_diagnostics", "sector": "facilities"}
+{"text": "work out why the generator didn't start", "label": "app.open:machine_diagnostics", "sector": "facilities"}
+{"text": "show me data hall temperatures for the day", "label": "app.open:data_dashboard", "sector": "facilities"}
+{"text": "chart ups load this week", "label": "app.open:data_dashboard", "sector": "facilities"}
+{"text": "graph chilled water temps overnight", "label": "app.open:data_dashboard", "sector": "facilities"}
+{"text": "trend the generator fuel level", "label": "app.open:data_dashboard", "sector": "facilities"}
+{"text": "the lift music is driving me mad", "label": "unknown", "sector": "facilities"}
+{"text": "who left the plant room door propped open", "label": "unknown", "sector": "facilities"}
+{"text": "the cleaners are in at six", "label": "unknown", "sector": "facilities"}
+{"text": "there's a delivery at reception", "label": "unknown", "sector": "facilities"}
+{"text": "hey jen can you sign for it", "label": "unknown", "sector": "facilities"}
+{"text": "the car park is full again", "label": "unknown", "sector": "facilities"}

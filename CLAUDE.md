@@ -52,7 +52,9 @@ Default flow: `uv run trading backtest --strategy NAME --symbol TICKER --years N
 
 Three checks before you run anything:
 1. Confirm at least one full week of paper trading on the same venue first (IB paper login or a simulated book), and
-   that `trading audit query session-plans` shows the money session's fingerprint matching those paper sessions
+   that `trading audit query session-plans` shows the money session's fingerprint matching those paper sessions.
+   For the autonomous daemon (AQO) it is two weeks on `AUTONOMOUS_ACCOUNT=paper` or IB `practice`, and the code
+   enforces it.
 2. Confirm `state/HALTED` does not exist
 3. Confirm the user has typed the live-mode confirmation phrase
 
@@ -89,6 +91,13 @@ This repo supports a fully-autonomous Claude-driven trading loop. **Read these r
 - A daemon spawned in this repo can place real orders on `autonomous_venue` (`ib` or `kraken`, one broker per daemon) if `AUTONOMOUS_ACCOUNT=live`. Default and reset value is `practice`, which must be an IB paper (DU) login and refuses a live one; Kraken has no practice account. `AUTONOMOUS_ACCOUNT=paper` rehearses the daemon: its own gates and budget on a simulated broker.
 - Autonomous router mode requires the runtime env var `AUTONOMOUS_ENABLED=true` AND `autonomous_enabled=true` in `.env`. The CLI sets the env var when calling `autonomous start`; the daemon then re-checks on every Router construction.
 - The daemon respects ALL the standard gates (kill-switch, heat, per-trade risk, max positions, min ticket) PLUS a daily trade-count and daily notional cap.
+- **AQO starts on paper.** The daemon (`src/trading_live_claude/AQO.py`) refuses `AUTONOMOUS_ACCOUNT=live` until it has run
+  `PAPER_DAYS_BEFORE_LIVE` (14) days on paper with the settings fingerprint the live plan has, read from the `autonomous`
+  ledger stream (`paper_record`). Paper is `AUTONOMOUS_ACCOUNT=paper` or IB `practice`: a practice run counts because its
+  `SESSION_PLAN` records the DU login `check_money_ready` verified (`account_environment`). A settings change starts the
+  count again. `autonomous start` and the session-start hook refuse before spawning, and `check_money_ready` refuses
+  again in the session; `autonomous status` shows the count. It is a constant, not a trading.yaml knob: never shorten
+  it, back-date a ledger row or count an unverified login toward it.
 
 ### What Claude is allowed to do
 - Run `/autonomous status`, `/autonomous tail`, `/autonomous start`, `/autonomous stop`.
@@ -126,7 +135,7 @@ opt-in per-run via `--require-card` on any runner but the daemon, or `require_ca
   (overlay risk clauses have priority over user-supplied notes during truncation) and
   persists a full writeup to `state/intel_writeups/{intel_ref}.json`. Framing is
   research not advice — clauses describe observed signal state, never issue directives.
-- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.0.0).
+- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.1.0).
   `/healthz` and `/openapi.json` stay unversioned so a fresh client can bootstrap.
   Legacy unversioned paths still work during the deprecation window; the shim logs a
   warning on every hit.
@@ -167,6 +176,13 @@ prompt and its fingerprint for comparison against the card's screen; the ACCEPT 
 signature made on the device. Without a link it shows no queue at all rather than a specimen one.
 Rebuild the page with `python scripts/build_desk_dash.py` (writes `pwa/desk.html` and the copy in
 `OS-InvestmentIntelligenceDashboard/`).
+
+**So do the Port.os HUD and the scrape target.** `GET /hud` (public shell) loads `/v1/hud/page`, whose
+device card polls `GET /v1/device` (this host's CPU, memory, storage, temperature, links; a missing
+sensor is null, never a number). `GET /metrics` is Prometheus text: queue, cards, kill-switch sentinels,
+journal ages; read-only, it never touches a sentinel. These three are the **read scope**: the full token
+or the separate `--metrics-token` opens them, and that token opens nothing else. Opened as a file,
+Port.os fetches nothing and labels its device readings as samples.
 
 Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 

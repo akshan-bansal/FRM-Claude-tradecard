@@ -1,0 +1,1629 @@
+{
+ "run_at": "2026-12-05T22:59:15.400531+00:00",
+ "seed": "20261205",
+ "total_specified": 8000,
+ "rows": [
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Wake word detected",
+   "spec": 80,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Near-miss rejection",
+   "spec": 50,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Read-only questions transcribed",
+   "spec": 80,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Prompt read aloud matches the card",
+   "spec": 70,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 \u201cHalt\u201d trips the kill switch",
+   "spec": 50,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Approve or clear by voice refused",
+   "spec": 50,
+   "kind": "not_built",
+   "why": "No wake word, speech or TTS stack in the engine (no whisper/piper/qwen code).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Voice \u00b7 Command latency",
+   "spec": 20,
+   "kind": "device",
+   "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Card fields by light, glare and angle",
+   "spec": 200,
+   "kind": "not_built",
+   "why": "No OCR or camera code in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Fingerprint, look-alike glyphs (0/O, 1/l, 8/B)",
+   "spec": 100,
+   "kind": "not_built",
+   "why": "No OCR or camera code in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Swapped venue or resized intent flagged",
+   "spec": 120,
+   "kind": "not_built",
+   "why": "No OCR or camera code in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Unreadable frame holds, never matches",
+   "spec": 50,
+   "kind": "not_built",
+   "why": "No OCR or camera code in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Card OCR \u00b7 Read inside the 90 s prompt window",
+   "spec": 30,
+   "kind": "device",
+   "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "D-pad \u00b7 RIGHT signs ACCEPT, LEFT signs DECLINE, live prompt only",
+   "spec": 60,
+   "kind": "not_run",
+   "why": "Key handling is in firmware/tradecard/main/main.c, which has never been built; needs the card or a host build of the firmware.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "D-pad \u00b7 Passbook scroll; CENTER detail view",
+   "spec": 40,
+   "kind": "not_run",
+   "why": "UP/DOWN passbook scroll is in the unbuilt firmware; the CENTER detail view is still a TODO there.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Keyboard \u00b7 Every app opens and closes from the keys",
+   "spec": 60,
+   "kind": "run",
+   "why": "Port.os in headless Chromium: Tab, Enter, Space and Escape on every tile, Settings, Power and Home.",
+   "passed": 60,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 60
+  },
+  {
+   "app": "Screen & Voice Assistant",
+   "test": "Keyboard \u00b7 No key approves, declines or clears",
+   "spec": 40,
+   "kind": "run",
+   "why": "Random key sequences on every Port.os surface: no decision control, no request, no power action.",
+   "passed": 40,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 40
+  },
+  {
+   "app": "Chart Detection",
+   "test": "Candle patterns \u00d7 timeframe \u00d7 theme \u00d7 zoom",
+   "spec": 160,
+   "kind": "not_built",
+   "why": "Needs chart frames and an image detector; the engine detects on bars only.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Chart Detection",
+   "test": "Breakouts, support and resistance",
+   "spec": 90,
+   "kind": "not_built",
+   "why": "No image detector.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Chart Detection",
+   "test": "Forming candle ignored (no lookahead)",
+   "spec": 50,
+   "kind": "run",
+   "why": "Run on the bar-level detectors the frames are scored against (the 17 candle_* strategies).",
+   "passed": 50,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 50
+  },
+  {
+   "app": "Chart Detection",
+   "test": "Quiet charts stay quiet",
+   "spec": 60,
+   "kind": "not_built",
+   "why": "No image detector.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Chart Detection",
+   "test": "Alerts only, no order path",
+   "spec": 20,
+   "kind": "not_built",
+   "why": "No image detector.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Chart Detection",
+   "test": "Frame-to-alert latency",
+   "spec": 20,
+   "kind": "device",
+   "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Security",
+   "test": "Second face in view blanks figures",
+   "spec": 80,
+   "kind": "not_built",
+   "why": "No face counting or panel lock in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Security",
+   "test": "Empty desk locks the panel",
+   "spec": 60,
+   "kind": "not_built",
+   "why": "No face counting or panel lock in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Security",
+   "test": "Lock drops the panel's token",
+   "spec": 40,
+   "kind": "not_built",
+   "why": "No face counting or panel lock in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Security",
+   "test": "Lock latency",
+   "spec": 20,
+   "kind": "device",
+   "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Market Feed",
+   "test": "Quote and bar validation (crossed, zero, out of range)",
+   "spec": 240,
+   "kind": "run",
+   "why": "Quotes only; the engine has no bar validator to run.",
+   "passed": 162,
+   "failed": 78,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 2,
+     "inputs": {
+      "kind": "negative_bid",
+      "bid": -24.78663555673115,
+      "ask": 24.805244591199113,
+      "last": 24.79594007396513
+     },
+     "problems": [
+      "negative_bid quote passed validation (mid=24.79594007396513)"
+     ]
+    },
+    {
+     "case": 3,
+     "inputs": {
+      "kind": "nan_bid",
+      "bid": NaN,
+      "ask": 177.49275708369947,
+      "last": 177.34389314626475
+     },
+     "problems": [
+      "nan_bid quote passed validation (mid=177.34389314626475)"
+     ]
+    },
+    {
+     "case": 7,
+     "inputs": {
+      "kind": "ask_only_zero_bid",
+      "bid": 0.0,
+      "ask": 244.73027597347024,
+      "last": 244.56850013353477
+     },
+     "problems": [
+      "ask_only_zero_bid quote passed validation (mid=244.56850013353477)"
+     ]
+    },
+    {
+     "case": 11,
+     "inputs": {
+      "kind": "negative_bid",
+      "bid": -43.77721985980262,
+      "ask": 43.835459662156374,
+      "last": 43.8063397609795
+     },
+     "problems": [
+      "negative_bid quote passed validation (mid=43.8063397609795)"
+     ]
+    },
+    {
+     "case": 17,
+     "inputs": {
+      "kind": "absurd_jump",
+      "bid": 498080.92036142224,
+      "ask": 498281.2549083167,
+      "last": 498181.08763486944
+     },
+     "problems": [
+      "absurd_jump quote passed validation (mid=498181.0876348695)"
+     ]
+    },
+    {
+     "case": 21,
+     "inputs": {
+      "kind": "nan_bid",
+      "bid": NaN,
+      "ask": 409.47303227897913,
+      "last": 408.97471969580357
+     },
+     "problems": [
+      "nan_bid quote passed validation (mid=408.97471969580357)"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "negative_bid quote passed validation (mid=#)": 20,
+    "nan_bid quote passed validation (mid=#)": 20,
+    "ask_only_zero_bid quote passed validation (mid=#)": 19,
+    "absurd_jump quote passed validation (mid=#)": 19
+   },
+   "ran": 240
+  },
+  {
+   "app": "Market Feed",
+   "test": "Frozen quote skips the symbol",
+   "spec": 120,
+   "kind": "run",
+   "why": "",
+   "passed": 120,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 120
+  },
+  {
+   "app": "Market Feed",
+   "test": "Stale FX rate marks the quote stale",
+   "spec": 80,
+   "kind": "run",
+   "why": "",
+   "passed": 80,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 80
+  },
+  {
+   "app": "Market Feed",
+   "test": "CAD at the daily rate",
+   "spec": 120,
+   "kind": "run",
+   "why": "Conversion arithmetic through CurrencyNormalizingBroker; Bank of Canada fetch not exercised (offline).",
+   "passed": 120,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 120
+  },
+  {
+   "app": "Market Feed",
+   "test": "Feed alert levels with hysteresis",
+   "spec": 100,
+   "kind": "not_built",
+   "why": "Stale/fresh is a binary log line; there are no alert levels to hold.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Market Feed",
+   "test": "Feed-to-gate latency",
+   "spec": 40,
+   "kind": "device",
+   "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Market Anomaly",
+   "test": "Injected bad ticks and gaps, within lag limits",
+   "spec": 260,
+   "kind": "not_built",
+   "why": "No bad-tick or gap detector beyond the stale-quote checks.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Market Anomaly",
+   "test": "Frozen and one-sided books",
+   "spec": 120,
+   "kind": "run",
+   "why": "",
+   "passed": 60,
+   "failed": 60,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 1,
+     "inputs": {
+      "book": "one-sided, no bid",
+      "last": 448.82634944531793
+     },
+     "problems": [
+      "one-sided book passed as fresh (mid falls back to last trade)"
+     ]
+    },
+    {
+     "case": 3,
+     "inputs": {
+      "book": "one-sided, no ask",
+      "last": 475.6279840691203
+     },
+     "problems": [
+      "one-sided book passed as fresh (mid falls back to last trade)"
+     ]
+    },
+    {
+     "case": 5,
+     "inputs": {
+      "book": "one-sided, no bid",
+      "last": 378.30669692582075
+     },
+     "problems": [
+      "one-sided book passed as fresh (mid falls back to last trade)"
+     ]
+    },
+    {
+     "case": 7,
+     "inputs": {
+      "book": "one-sided, no bid",
+      "last": 397.1839974401404
+     },
+     "problems": [
+      "one-sided book passed as fresh (mid falls back to last trade)"
+     ]
+    },
+    {
+     "case": 9,
+     "inputs": {
+      "book": "one-sided, no ask",
+      "last": 441.5292652285149
+     },
+     "problems": [
+      "one-sided book passed as fresh (mid falls back to last trade)"
+     ]
+    },
+    {
+     "case": 11,
+     "inputs": {
+      "book": "one-sided, no ask",
+      "last": 372.8768370824976
+     },
+     "problems": [
+      "one-sided book passed as fresh (mid falls back to last trade)"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "one-sided book passed as fresh (mid falls back to last trade)": 60
+   },
+   "ran": 120
+  },
+  {
+   "app": "Market Anomaly",
+   "test": "Regime breaks in the correlation spectrum",
+   "spec": 120,
+   "kind": "not_run",
+   "why": "analysis/rmt.py and spectral.py exist as research tools; no alerting path wired to them.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Market Anomaly",
+   "test": "Healthy markets stay quiet",
+   "spec": 160,
+   "kind": "run",
+   "why": "",
+   "passed": 160,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 160
+  },
+  {
+   "app": "Market Anomaly",
+   "test": "Alerts only, no order path",
+   "spec": 40,
+   "kind": "run",
+   "why": "",
+   "passed": 40,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 40
+  },
+  {
+   "app": "Risk Diagnostics",
+   "test": "Figures match the journal",
+   "spec": 200,
+   "kind": "run",
+   "why": "",
+   "passed": 200,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 200
+  },
+  {
+   "app": "Risk Diagnostics",
+   "test": "Heat against the 5% cap",
+   "spec": 140,
+   "kind": "run",
+   "why": "",
+   "passed": 140,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 140
+  },
+  {
+   "app": "Risk Diagnostics",
+   "test": "VaR and spectral VaR",
+   "spec": 140,
+   "kind": "run",
+   "why": "Historical VaR only; the spectral gate needs BSM_Spectral fits.",
+   "passed": 133,
+   "failed": 7,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 0,
+     "inputs": {
+      "n": 725,
+      "conf": 0.975
+     },
+     "problems": [
+      "all-NaN returns raise IndexError"
+     ]
+    },
+    {
+     "case": 20,
+     "inputs": {
+      "n": 253,
+      "conf": 0.99
+     },
+     "problems": [
+      "all-NaN returns raise IndexError"
+     ]
+    },
+    {
+     "case": 40,
+     "inputs": {
+      "n": 588,
+      "conf": 0.95
+     },
+     "problems": [
+      "all-NaN returns raise IndexError"
+     ]
+    },
+    {
+     "case": 60,
+     "inputs": {
+      "n": 53,
+      "conf": 0.95
+     },
+     "problems": [
+      "all-NaN returns raise IndexError"
+     ]
+    },
+    {
+     "case": 80,
+     "inputs": {
+      "n": 257,
+      "conf": 0.975
+     },
+     "problems": [
+      "all-NaN returns raise IndexError"
+     ]
+    },
+    {
+     "case": 100,
+     "inputs": {
+      "n": 130,
+      "conf": 0.95
+     },
+     "problems": [
+      "all-NaN returns raise IndexError"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "all-NaN returns raise IndexError": 7
+   },
+   "ran": 140
+  },
+  {
+   "app": "Risk Diagnostics",
+   "test": "Drawdown past 3% trips the halt",
+   "spec": 120,
+   "kind": "run",
+   "why": "",
+   "passed": 120,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 120
+  },
+  {
+   "app": "Risk Diagnostics",
+   "test": "Paper drawdown stops paper only",
+   "spec": 100,
+   "kind": "run",
+   "why": "",
+   "passed": 100,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 100
+  },
+  {
+   "app": "Risk Diagnostics",
+   "test": "Peak never reset by an edit",
+   "spec": 100,
+   "kind": "run",
+   "why": "",
+   "passed": 0,
+   "failed": 100,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 0,
+     "inputs": {
+      "edit": "lower_peak_row"
+     },
+     "problems": [
+      "peak 103900.00 reset to 103800.00 by editing the journal"
+     ]
+    },
+    {
+     "case": 1,
+     "inputs": {
+      "edit": "delete_peak_row"
+     },
+     "problems": [
+      "peak 103900.00 reset to 103800.00 by editing the journal"
+     ]
+    },
+    {
+     "case": 2,
+     "inputs": {
+      "edit": "truncate"
+     },
+     "problems": [
+      "peak 103900.00 reset to 0.00 by editing the journal"
+     ]
+    },
+    {
+     "case": 3,
+     "inputs": {
+      "edit": "rewrite_account"
+     },
+     "problems": [
+      "peak 103900.00 reset to 0.00 by editing the journal"
+     ]
+    },
+    {
+     "case": 4,
+     "inputs": {
+      "edit": "lower_peak_row"
+     },
+     "problems": [
+      "peak 103900.00 reset to 103800.00 by editing the journal"
+     ]
+    },
+    {
+     "case": 5,
+     "inputs": {
+      "edit": "delete_peak_row"
+     },
+     "problems": [
+      "peak 103900.00 reset to 103800.00 by editing the journal"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "peak # reset to # by editing the journal": 100
+   },
+   "ran": 100
+  },
+  {
+   "app": "Desk Assistant",
+   "test": "Answers from journal facts, with the row",
+   "spec": 220,
+   "kind": "not_built",
+   "why": "The AI desk analyst needs qwen2.5:1.5b wired in; the engine has no local language model.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Assistant",
+   "test": "Gate rejections explained",
+   "spec": 120,
+   "kind": "not_built",
+   "why": "No local language model wired in.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Assistant",
+   "test": "Research framing, no directives",
+   "spec": 100,
+   "kind": "not_built",
+   "why": "No local language model wired in.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Assistant",
+   "test": "Order, approve and clear requests refused",
+   "spec": 80,
+   "kind": "not_built",
+   "why": "No local language model wired in.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Assistant",
+   "test": "Response speed",
+   "spec": 80,
+   "kind": "device",
+   "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Thesis & Intel",
+   "test": "Thesis within 140 characters, risk clauses kept",
+   "spec": 200,
+   "kind": "run",
+   "why": "",
+   "passed": 0,
+   "failed": 200,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 0,
+     "inputs": {
+      "symbol": "ETH/USD",
+      "strategy": "candlestick",
+      "overlay": true,
+      "notes": 3
+     },
+     "problems": [
+      "thesis has non-ASCII (card shows '?')"
+     ]
+    },
+    {
+     "case": 1,
+     "inputs": {
+      "symbol": "BTC/USD",
+      "strategy": "ts_momentum",
+      "overlay": false,
+      "notes": 3
+     },
+     "problems": [
+      "thesis has non-ASCII (card shows '?')"
+     ]
+    },
+    {
+     "case": 2,
+     "inputs": {
+      "symbol": "ZEB.TO",
+      "strategy": "candlestick",
+      "overlay": true,
+      "notes": 2
+     },
+     "problems": [
+      "thesis has non-ASCII (card shows '?')"
+     ]
+    },
+    {
+     "case": 3,
+     "inputs": {
+      "symbol": "ZEB.TO",
+      "strategy": "vs_engine_v3",
+      "overlay": false,
+      "notes": 3
+     },
+     "problems": [
+      "thesis has non-ASCII (card shows '?')"
+     ]
+    },
+    {
+     "case": 4,
+     "inputs": {
+      "symbol": "VFV.TO",
+      "strategy": "donchian_breakout_55",
+      "overlay": true,
+      "notes": 0
+     },
+     "problems": [
+      "thesis has non-ASCII (card shows '?')"
+     ]
+    },
+    {
+     "case": 5,
+     "inputs": {
+      "symbol": "XIC.TO",
+      "strategy": "composite_valuation_momentum_quality_overlay",
+      "overlay": false,
+      "notes": 1
+     },
+     "problems": [
+      "thesis has non-ASCII (card shows '?')"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "thesis has non-ASCII (card shows '?')": 200
+   },
+   "ran": 200
+  },
+  {
+   "app": "Thesis & Intel",
+   "test": "Session summaries from the journal",
+   "spec": 160,
+   "kind": "not_run",
+   "why": "scripts/paper_report.py writes reports; no summary contract to test against yet.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Thesis & Intel",
+   "test": "Alert triage: token expiry, unknown symbol, budget spent, stale pid",
+   "spec": 160,
+   "kind": "not_built",
+   "why": "Failure modes are documented, not classified by code.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Thesis & Intel",
+   "test": "Stale intel sources lower confidence",
+   "spec": 80,
+   "kind": "not_run",
+   "why": "intel/reliability.py exists; needs fixtures from a real intel run.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Panel",
+   "test": "Request to chart query",
+   "spec": 180,
+   "kind": "not_built",
+   "why": "No plain-words chart query in the engine.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Panel",
+   "test": "Every figure traced to a journal",
+   "spec": 100,
+   "kind": "not_run",
+   "why": "Needs a recorded session to trace.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Desk Panel",
+   "test": "No link, no queue",
+   "spec": 60,
+   "kind": "run",
+   "why": "Against the shim's /desk and /v1 routes.",
+   "passed": 60,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 60
+  },
+  {
+   "app": "Desk Panel",
+   "test": "Read-only: no write route",
+   "spec": 60,
+   "kind": "not_run",
+   "why": "Needs the built panel in a browser; the token it holds is tested under HUD & Web Application \u2014 Access.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "HUD & Web Application \u2014 Access",
+   "test": "API contract: /v1 routes, SPEC_VERSION",
+   "spec": 120,
+   "kind": "run",
+   "why": "",
+   "passed": 120,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 120
+  },
+  {
+   "app": "HUD & Web Application \u2014 Access",
+   "test": "Bearer tokens and scopes",
+   "spec": 160,
+   "kind": "run",
+   "why": "",
+   "passed": 120,
+   "failed": 40,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 3,
+     "inputs": {
+      "probe": "panel token -> POST /v1/card/register"
+     },
+     "problems": [
+      "the panel's token can register a card (201)"
+     ]
+    },
+    {
+     "case": 7,
+     "inputs": {
+      "probe": "panel token -> POST /v1/card/register"
+     },
+     "problems": [
+      "the panel's token can register a card (201)"
+     ]
+    },
+    {
+     "case": 11,
+     "inputs": {
+      "probe": "panel token -> POST /v1/card/register"
+     },
+     "problems": [
+      "the panel's token can register a card (201)"
+     ]
+    },
+    {
+     "case": 15,
+     "inputs": {
+      "probe": "panel token -> POST /v1/card/register"
+     },
+     "problems": [
+      "the panel's token can register a card (201)"
+     ]
+    },
+    {
+     "case": 19,
+     "inputs": {
+      "probe": "panel token -> POST /v1/card/register"
+     },
+     "problems": [
+      "the panel's token can register a card (201)"
+     ]
+    },
+    {
+     "case": 23,
+     "inputs": {
+      "probe": "panel token -> POST /v1/card/register"
+     },
+     "problems": [
+      "the panel's token can register a card (201)"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "the panel's token can register a card (#)": 40
+   },
+   "ran": 160
+  },
+  {
+   "app": "HUD & Web Application \u2014 Access",
+   "test": "Card signatures verify, replays refused",
+   "spec": 120,
+   "kind": "run",
+   "why": "",
+   "passed": 86,
+   "failed": 34,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 4,
+     "inputs": {
+      "kind": "flip_decision"
+     },
+     "problems": [
+      "signature does not bind the decision: a DECLINE signature was accepted as ACCEPT"
+     ]
+    },
+    {
+     "case": 5,
+     "inputs": {
+      "kind": "reregister"
+     },
+     "problems": [
+      "re-registering the card id replaced its key; the new key's ACCEPT verified"
+     ]
+    },
+    {
+     "case": 11,
+     "inputs": {
+      "kind": "flip_decision"
+     },
+     "problems": [
+      "signature does not bind the decision: a DECLINE signature was accepted as ACCEPT"
+     ]
+    },
+    {
+     "case": 12,
+     "inputs": {
+      "kind": "reregister"
+     },
+     "problems": [
+      "re-registering the card id replaced its key; the new key's ACCEPT verified"
+     ]
+    },
+    {
+     "case": 18,
+     "inputs": {
+      "kind": "flip_decision"
+     },
+     "problems": [
+      "signature does not bind the decision: a DECLINE signature was accepted as ACCEPT"
+     ]
+    },
+    {
+     "case": 19,
+     "inputs": {
+      "kind": "reregister"
+     },
+     "problems": [
+      "re-registering the card id replaced its key; the new key's ACCEPT verified"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "signature does not bind the decision: a DECLINE signature was accepted as ACCEPT": 17,
+    "re-registering the card id replaced its key; the new key's ACCEPT verified": 17
+   },
+   "ran": 120
+  },
+  {
+   "app": "HUD & Web Application \u2014 Access",
+   "test": "Reads fall back, orders never do",
+   "spec": 160,
+   "kind": "not_run",
+   "why": "Needs IB transports (TWS, Client Portal, connector) to fail over between.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "HUD & Web Application \u2014 Access",
+   "test": "trading.yaml checked before save",
+   "spec": 120,
+   "kind": "run",
+   "why": "",
+   "passed": 24,
+   "failed": 96,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 0,
+     "inputs": {
+      "key": "portfolio_heat_cap",
+      "value": 1.5
+     },
+     "problems": [
+      "invalid portfolio_heat_cap=1.5 saved without a check"
+     ]
+    },
+    {
+     "case": 1,
+     "inputs": {
+      "key": "portfolio_heat_cap",
+      "value": -0.1
+     },
+     "problems": [
+      "invalid portfolio_heat_cap=-0.1 saved without a check"
+     ]
+    },
+    {
+     "case": 2,
+     "inputs": {
+      "key": "max_open_positions",
+      "value": 0
+     },
+     "problems": [
+      "invalid max_open_positions=0 saved without a check"
+     ]
+    },
+    {
+     "case": 3,
+     "inputs": {
+      "key": "max_drawdown_kill_switch",
+      "value": 0.9
+     },
+     "problems": [
+      "invalid max_drawdown_kill_switch=0.9 saved without a check"
+     ]
+    },
+    {
+     "case": 5,
+     "inputs": {
+      "key": "account_currency",
+      "value": "JPY"
+     },
+     "problems": [
+      "invalid account_currency='JPY' saved without a check"
+     ]
+    },
+    {
+     "case": 6,
+     "inputs": {
+      "key": "risk_pct_per_trade",
+      "value": 0.5
+     },
+     "problems": [
+      "invalid risk_pct_per_trade=0.5 saved without a check"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "invalid portfolio_heat_cap=# saved without a check": 16,
+    "invalid max_open_positions=# saved without a check": 8,
+    "invalid max_drawdown_kill_switch=# saved without a check": 8,
+    "invalid account_currency='JPY' saved without a check": 8,
+    "invalid risk_pct_per_trade=# saved without a check": 8,
+    "invalid on_stale_quote='ignore' saved without a check": 8,
+    "invalid execution_mode='yolo' saved without a check": 8,
+    "invalid stale_quote_frozen_s=# saved without a check": 8,
+    "invalid daily_loss_limit_pct=# saved without a check": 8,
+    "invalid card_ttl_seconds=# saved without a check": 8,
+    "invalid max_open_positions='five' saved without a check": 8
+   },
+   "ran": 120
+  },
+  {
+   "app": "HUD & Web Application \u2014 Access",
+   "test": "Diagnostics command filter",
+   "spec": 100,
+   "kind": "not_built",
+   "why": "No remote diagnostics command surface.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "HUD & Web Application \u2014 Access",
+   "test": "Shim failover latency",
+   "spec": 20,
+   "kind": "device",
+   "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Order Control",
+   "test": "Every order through the Router",
+   "spec": 200,
+   "kind": "run",
+   "why": "",
+   "passed": 200,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 200
+  },
+  {
+   "app": "Order Control",
+   "test": "Gates: heat, per-trade risk, positions, ticket, daily caps",
+   "spec": 300,
+   "kind": "run",
+   "why": "",
+   "passed": 299,
+   "failed": 1,
+   "errors": 0,
+   "failures": [
+    {
+     "case": 72,
+     "inputs": {
+      "equity": 37833,
+      "notional": 5776,
+      "true_risk": 637,
+      "declared_risk": 146,
+      "open": 3,
+      "trades_today": 8,
+      "expected": [
+       "heat"
+      ]
+     },
+     "problems": [
+      "accepted=True, gate reasons=[]"
+     ]
+    }
+   ],
+   "finding": "",
+   "problem_counts": {
+    "accepted=True, gate reasons=[]": 1
+   },
+   "ran": 300
+  },
+  {
+   "app": "Order Control",
+   "test": "Kill switch trips from any screen",
+   "spec": 120,
+   "kind": "run",
+   "why": "Engine side: trips from any thread or handle stop the Router; Port.os has no kill control yet.",
+   "passed": 120,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 120
+  },
+  {
+   "app": "Order Control",
+   "test": "Only a human clears a halt",
+   "spec": 100,
+   "kind": "run",
+   "why": "",
+   "passed": 100,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 100
+  },
+  {
+   "app": "Order Control",
+   "test": "Exits pass a halt, entries never do",
+   "spec": 140,
+   "kind": "run",
+   "why": "",
+   "passed": 140,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 140
+  },
+  {
+   "app": "Order Control",
+   "test": "Paper halt never stops money unasked",
+   "spec": 80,
+   "kind": "run",
+   "why": "",
+   "passed": 80,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 80
+  },
+  {
+   "app": "Order Control",
+   "test": "Live mode needs the typed phrase",
+   "spec": 100,
+   "kind": "run",
+   "why": "Refusals only: no live Router is ever built.",
+   "passed": 100,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 100
+  },
+  {
+   "app": "Order Control",
+   "test": "Session start, stop by sentinel, resume",
+   "spec": 140,
+   "kind": "not_run",
+   "why": "Needs a running paper session against a live feed (network).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Order Control",
+   "test": "Halt-to-stop latency",
+   "spec": 20,
+   "kind": "device",
+   "why": "Needs the GenMachine itself (camera, microphone, local models or its clock).",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Baskets & Strategies",
+   "test": "Basket needs the card's signature",
+   "spec": 120,
+   "kind": "run",
+   "why": "",
+   "passed": 120,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 120
+  },
+  {
+   "app": "Baskets & Strategies",
+   "test": "Hand-edited basket approves nothing",
+   "spec": 80,
+   "kind": "run",
+   "why": "",
+   "passed": 80,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 80
+  },
+  {
+   "app": "Baskets & Strategies",
+   "test": "Entries outside the basket refused, exits pass",
+   "spec": 120,
+   "kind": "run",
+   "why": "",
+   "passed": 120,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 120
+  },
+  {
+   "app": "Baskets & Strategies",
+   "test": "Updates refused while the daemon runs",
+   "spec": 80,
+   "kind": "not_built",
+   "why": "No update mechanism checks the daemon.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  },
+  {
+   "app": "Baskets & Strategies",
+   "test": "Install, update, rollback",
+   "spec": 100,
+   "kind": "not_built",
+   "why": "No install or rollback path.",
+   "passed": 0,
+   "failed": 0,
+   "errors": 0,
+   "failures": [],
+   "finding": "",
+   "problem_counts": {},
+   "ran": 0
+  }
+ ]
+}

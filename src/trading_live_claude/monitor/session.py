@@ -23,6 +23,7 @@ import json
 import signal
 import sys
 import time
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -34,6 +35,7 @@ from ..analysis.params import PARAMS_MODES, build_strategy, running_params
 from ..analysis.symbol_validation import preflight
 from ..analysis.universe import CRYPTO_SLEEVE, validated_for
 from ..analysis.venue_calendar import venue_of
+from ..AQO import PaperRecord, paper_record
 from ..audit.ledger import Ledger
 from ..audit.versioning import session_provenance
 from ..brokers.base import Broker, BrokerError
@@ -476,6 +478,11 @@ def check_money_ready(settings: Any, plan: SessionPlan, feed: Broker, *, expecte
                       allow_screened: bool = False, live_confirmation: str | None = None,
                       emit: Emit = _quiet) -> None:
     """What has to be true before a session may place real orders. Fails before anything is opened."""
+    if plan.mode == "autonomous" and expected_env != "practice":
+        # AQO starts on paper: anything but IB's verified practice login needs the paper record first.
+        record = paper_record(Path(settings.state_dir) / "ledger", plan.fingerprint())
+        if not record.enough:
+            raise SessionError(record.refusal(plan.venue))
     if plan.mode == "live":
         if settings.execution_mode != "live":
             raise SessionError("Set EXECUTION_MODE=live in .env before a live session.")
@@ -857,13 +864,19 @@ class Session:
                 self.feed.close()
 
 
-def _open_ledger(settings: Any, plan: SessionPlan, session_id: str | None) -> Ledger | None:
+def _open_ledger(settings: Any, plan: SessionPlan, session_id: str | None,
+                 account_environment: str | None = None) -> Ledger | None:
+    """``account_environment`` is the login check_money_ready verified (``practice`` or ``live``), else None."""
     if not plan.audit_ledger:
         return None
+    if session_id is None and plan.mode == "autonomous":
+        # A money AQO run has no simulated book to name it; AQO.paper_record needs an id to bracket the run.
+        session_id = uuid.uuid4().hex
     led = Ledger(Path(settings.state_dir) / "ledger", stream=plan.stream, mode=plan.mode, session_id=session_id,
                  strict=plan.strict_ledger)
     led.append("SESSION_STARTED", session_provenance(argv=sys.argv))
-    led.append("SESSION_PLAN", {"fingerprint": plan.fingerprint(), "plan": plan.to_dict()})
+    led.append("SESSION_PLAN", {"fingerprint": plan.fingerprint(), "plan": plan.to_dict(),
+                                "account_environment": account_environment})
     atexit.register(lambda: led.append("SESSION_STOPPED", {"argv0": sys.argv[0]}))
     return led
 
@@ -1009,7 +1022,8 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
     market = MarketData(exec_broker, cache=CandleCache(Path(settings.data_cache_dir) / f"numeraire_{plan.account_currency}"))
 
     # Audit, before anything can trade.
-    ledger = _open_ledger(settings, plan, getattr(exec_broker, "session_id", None))
+    ledger = _open_ledger(settings, plan, getattr(exec_broker, "session_id", None),
+                          account_environment=expected_env if plan.money else None)
     session_id = getattr(exec_broker, "session_id", None) or getattr(ledger, "session_id", None)
 
     # Intel.
@@ -1124,10 +1138,9 @@ def start_session(settings: Any, *, venue: str, mode: RouterMode, symbols: str |
                   rehearsal: bool = False, label: str = "", emit: Emit = _quiet) -> Session:
     """Everything a runner does, from its arguments to a session ready to run."""
     o = options or SessionOptions()
-    book = resolve_book(settings, venue, strategy, strategy_map)
-    wanted = resolve_symbols(settings, venue, symbols, book, futures)
-    book = book_with_params(book, wanted, o.params or settings.params, emit=emit)
-    plan = plan_session(settings, venue=venue, mode=mode, symbols=wanted, book=book, options=o, rehearsal=rehearsal)
+    plan, book = resolve_plan(settings, venue=venue, mode=mode, symbols=symbols, strategy=strategy,
+                              strategy_map=strategy_map, futures=futures, options=o, rehearsal=rehearsal, emit=emit)
+    wanted = list(plan.symbols)
     if plan.paper_equity is None and (o.resume_session or o.close_symbols or o.trim_to_slots):
         raise SessionError("--resume-session, --close-symbols and --trim-to-slots act on a simulated book only.")
     if venue == "ib":
@@ -1144,6 +1157,26 @@ def start_session(settings: Any, *, venue: str, mode: RouterMode, symbols: str |
                          class_overrides=futures_overrides(list(futures)) if futures else None,
                          keepalive=keepalive, close_symbols=_names(o.close_symbols, upper=True),
                          trim_to_slots=o.trim_to_slots, label=label or f"{venue}-{mode}", emit=emit)
+
+
+def resolve_plan(settings: Any, *, venue: str, mode: RouterMode, symbols: str | Sequence[str] | None = None,
+                 strategy: str = "", strategy_map: str = "", futures: Sequence[str] = (),
+                 options: SessionOptions | None = None, rehearsal: bool = False,
+                 emit: Emit = _quiet) -> tuple[SessionPlan, StrategyBook]:
+    """A runner's arguments resolved to its plan and strategy book, without opening a broker."""
+    o = options or SessionOptions()
+    book = resolve_book(settings, venue, strategy, strategy_map)
+    wanted = resolve_symbols(settings, venue, symbols, book, futures)
+    book = book_with_params(book, wanted, o.params or settings.params, emit=emit)
+    plan = plan_session(settings, venue=venue, mode=mode, symbols=wanted, book=book, options=o, rehearsal=rehearsal)
+    return plan, book
+
+
+def aqo_paper_record(settings: Any, venue: str) -> PaperRecord:
+    """AQO's paper time with the settings a live AQO session on ``venue`` would run (`autonomous run`'s plan)."""
+    plan, _ = resolve_plan(settings, venue=venue, mode="autonomous", symbols=settings.autonomous_symbols_list,
+                           strategy=settings.autonomous_strategy)
+    return paper_record(Path(settings.state_dir) / "ledger", plan.fingerprint())
 
 
 def _check_ib_policy(symbols: Sequence[str], futures: Sequence[str], *, futures_only: bool = False) -> None:
@@ -1247,6 +1280,7 @@ __all__ = [
     "add_session_args",
     "alert_emitter",
     "allocator_weight_bias",
+    "aqo_paper_record",
     "book_with_params",
     "build_alerter",
     "build_session",
@@ -1257,6 +1291,7 @@ __all__ = [
     "plan_differences",
     "plan_session",
     "resolve_book",
+    "resolve_plan",
     "resolve_symbols",
     "start_session",
     "strategy_map_or_error",

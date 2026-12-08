@@ -1,6 +1,8 @@
 # Publish the PWA to GitHub Pages on every push to main. Static content,
 # no build step — the PWA is intentionally plain HTML + one JS file so a
 # reviewer can read the whole client end-to-end.
+# pin-actions: the actions below are on tags. Run python scripts/pin_actions.py where github.com is
+# reachable to pin each to its commit SHA (see deploy/STACK.md); --check fails until then.
 name: tradecard-pwa
 on:
   push:
@@ -24,7 +26,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5

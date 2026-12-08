@@ -29,15 +29,32 @@ Skeleton firmware for the approval card. Speaks the same REST protocol as
 | `main/font5x7.h` | 5×7 column-major bitmap font, ASCII 0x20–0x7E (475 bytes of `.rodata`) |
 | `main/Kconfig.projbuild` | menuconfig entries for SSID / PSK / shim URL / shim token / card_id |
 | `main/CMakeLists.txt` | Component deps: `esp_http_client`, `json`, `libsodium`, `driver`, `nvs_flash` |
+| `main/idf_component.yml` | Pins ESP-IDF v5.2.3 and declares libsodium (exact version lands in `dependencies.lock`) |
 | `sdkconfig.defaults` | Target esp32s3, 8MB flash, TLS via mbedTLS |
 | `CMakeLists.txt` | Top-level project file |
 
 ## Build
 
+ESP-IDF is pinned to **v5.2.3** in `main/idf_component.yml` (`idf: "==5.2.3"`); a build on any other
+IDF stops at dependency resolution. libsodium is declared there too, so `idf.py add-dependency` is no
+longer needed. The first build resolves it and writes `dependencies.lock` with the exact libsodium
+version and hash: **commit that file**, it is the libsodium pin.
+
+In the pinned container (no local IDF install needed; the digest is the multi-arch index of
+`espressif/idf:v5.2.3`):
+
+```
+cd firmware/tradecard
+docker run --rm -it -v "$PWD":/project -w /project \
+  espressif/idf:v5.2.3@sha256:9886a69e279a9fad56f9637dc8087aa745d497d6ba7358dce8c2bcd5ce53b79a \
+  sh -c 'idf.py set-target esp32s3 && idf.py build'
+```
+
+Or with a local v5.2.3 install:
+
 ```
 . $IDF_PATH/export.sh                  # or export.ps1 on Windows
 cd firmware/tradecard
-idf.py add-dependency "espressif/libsodium^1.0.20"
 idf.py set-target esp32s3
 idf.py menuconfig                      # fill in "TradeCard" menu
 idf.py build flash monitor
@@ -66,7 +83,11 @@ idf.py build flash monitor
   `TRADECARD_SHIM_TOKEN` in menuconfig to the token the shim prints at startup.
   Without it the default shim answers 401 to register, poll and respond.
 - Register: `POST /v1/card/register` with `{card_id, pubkey_pem}` — Ed25519 SPKI PEM.
-- Poll: `GET /v1/intents/pending` → `{prompts: [Prompt]}`.
+- Poll: `GET /v1/intents/pending?limit=16[&since=<cursor>]` → `{prompts: [Prompt], cursor, more}`
+  (SPEC 1.1). Send back the last `cursor` and only prompts published since come back; `more` means
+  `limit` held some back, so poll again at once. No cursor, or one from a restarted or recreated
+  store, gets the whole queue a page at a time. A 1.0 shim ignores both parameters and sends no
+  cursor, and the card then reads the whole queue every poll, as before.
 - Sign: exactly the `canonical` string field of the prompt, as bytes.
   Canonical order is `broker|action|symbol|shares|entry|notional|account|intent_id|nonce`;
   `shares` is `12` for whole quantities and e.g. `0.05` for fractional crypto.
@@ -138,6 +159,10 @@ a glance which brokerage the trade went to.
   shim's cert if the card ever crosses an untrusted network.
 - Not power-managed. Real card needs `esp_pm_lock` and deep-sleep between
   polls to hit a card-form-factor battery budget.
+- One keep-alive connection to the shim (`g_http` in `main.c`), rebuilt after a
+  transport error or 4 s idle, under the shim's 5 s keep-alive timeout. Deep
+  sleep between polls would drop it every time; the idle rule then reconnects,
+  so weigh the battery saving against a handshake per poll.
 - Not tamper-hardened. Storing `g_sk` in NVS is fine for breadboard; move
   it to ATECC608A or the ESP32-S3 DS peripheral for production.
 - Center-button detail view is not yet implemented (renders the same
