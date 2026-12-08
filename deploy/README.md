@@ -76,6 +76,26 @@ The bundled-device path is what most non-technical customers will
 use — the manufacturing allies pre-flash a small box with systemd + the
 unit above, so the customer plugs USB and pairs a card, nothing else.
 
+## Telemetry and the HUD
+
+The shim serves three read-only surfaces beside the card wire:
+
+| Route | What | Auth |
+|---|---|---|
+| `GET /metrics` | Prometheus text: pending prompts, registered cards, the kill-switch sentinels (`HALTED`, `HALTED_PAPER`) and how long since each journal was written | read scope |
+| `GET /v1/device` | This host's CPU, memory, storage, temperature and links, for the Port.os device card | read scope |
+| `GET /hud` | Public shell that loads the Port.os page (`/v1/hud/page`) and keeps the token in the tab | shell public, page read scope |
+
+The **read scope** opens with the full token or with a second, read-only `--metrics-token`
+(`TRADECARD_METRICS_TOKEN`, or `--metrics-token-file`). That token opens nothing else: it cannot
+register a card, read the queue or the desk, or answer a prompt. Give it to Prometheus and to a
+wall-mounted HUD; keep the full token for the card and the desk. Host figures for Prometheus come from
+node_exporter (`deploy/compose.yaml`), so the shim's `/metrics` does not repeat them.
+
+Every flag of `tradecard-shim` also reads a `TRADECARD_*` variable, and both tokens read a file
+(`--auth-token-file`, `--metrics-token-file`). Prefer either to `--auth-token`: a flag's value shows in
+the process list. The image's entrypoint passes no flags for that reason.
+
 ## What the shim needs and doesn't need
 
 Needs:

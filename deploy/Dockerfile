@@ -66,6 +66,9 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1
 WORKDIR /app
 
+# The Port.os page the shim serves at /hud (its device card reads /v1/device once served).
+COPY ["OS-InvestmentIntelligenceDashboard/Port.os Desktop.html", "/app/pages/portos.html"]
+
 # State volume — SQLite db + writeups live here across restarts.
 RUN mkdir -p /data && chown -R tradecard:tradecard /data
 VOLUME ["/data"]
@@ -73,20 +76,21 @@ VOLUME ["/data"]
 USER tradecard
 EXPOSE 8787
 
-# TRADECARD_AUTH_TOKEN can be injected at run-time; if unset, the shim
-# runs OPEN and prints a loopback-only warning (safe defaults).
+# TRADECARD_AUTH_TOKEN (or TRADECARD_AUTH_TOKEN_FILE) can be injected at run-time; if unset, the shim
+# runs OPEN and prints a loopback-only warning (safe defaults). TRADECARD_METRICS_TOKEN(_FILE) adds the
+# read-only token for /metrics, /v1/device and /hud. /data is also the state directory /metrics and
+# the device card read (deploy/compose.yaml mounts the repo's state/ there).
 ENV TRADECARD_DB=/data/approval.db \
     TRADECARD_WRITEUP_DIR=/data/intel_writeups \
+    TRADECARD_STATE_DIR=/data \
+    TRADECARD_HUD_PAGE=/app/pages/portos.html \
     TRADECARD_HOST=0.0.0.0 \
     TRADECARD_PORT=8787
 
-# The entry-point resolves the four env vars into CLI flags, then execs
-# tradecard-shim. Kept as a single line so PID 1 is uvicorn (proper
-# SIGTERM handling for graceful shutdown).
-ENTRYPOINT ["/bin/sh", "-c", "exec tradecard-shim \
-    --host \"$TRADECARD_HOST\" --port \"$TRADECARD_PORT\" \
-    --db \"$TRADECARD_DB\" --writeup-dir \"$TRADECARD_WRITEUP_DIR\" \
-    ${TRADECARD_AUTH_TOKEN:+--auth-token \"$TRADECARD_AUTH_TOKEN\"}"]
+# tradecard-shim reads every TRADECARD_* variable itself, so the entrypoint is exec form with no
+# shell and no flags: PID 1 is the shim (proper SIGTERM handling), and the token never appears in the
+# process's argv, where `ps` would show it. (Before 2026-12-08 a sh -c line turned it into a flag.)
+ENTRYPOINT ["tradecard-shim"]
 
 # Healthcheck hits the public /healthz surface — no auth needed even when
 # TRADECARD_AUTH_TOKEN is set.

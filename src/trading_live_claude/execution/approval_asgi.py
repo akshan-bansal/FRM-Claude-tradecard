@@ -28,8 +28,17 @@ Route surface (same as before this port):
     GET    /v1/ib/access        (desk: which IB ports answer right now)
     GET    /v1/meters/snapshot  (desk: atlas readings from the journals)
     GET    /v1/desk/page        (desk: the built QuantPort.io page)
-  Public shell (unversioned, carries no data):
+    GET    /v1/device           (HUD: this host's CPU, memory, storage, temperature, links; read scope)
+    GET    /v1/hud/page         (HUD: the Port.os page; read scope)
+  Scrape target (unversioned by Prometheus convention; read scope):
+    GET    /metrics
+  Public shells (unversioned, carry no data):
     GET    /desk
+    GET    /hud
+
+Two scopes when ``auth_token`` is set. The full token opens every route. The optional
+``metrics_token`` opens only the read scope (/metrics, /v1/device, /v1/hud/page): what Prometheus and
+a wall-mounted HUD hold, so neither carries a token that can register a card or answer a prompt.
 
 Legacy (unversioned) callers of the /v1 routes still resolve during the
 deprecation window; a middleware rewrites the scope path and logs a
@@ -61,6 +70,7 @@ from .router import OrderIntent
 # `cursor` and `more` beside `prompts`. Additive: a 1.0 client sends neither and is served as before.
 SPEC_VERSION = "1.1.0"
 DEFAULT_DESK_PAGE = Path(__file__).resolve().parents[3] / "pwa" / "desk.html"
+DEFAULT_HUD_PAGE = Path(__file__).resolve().parents[3] / "OS-InvestmentIntelligenceDashboard" / "Port.os Desktop.html"
 
 # Destination tags a prompt can carry. These are broker ``.venue`` values, NOT ``.name`` values
 # (IBBroker.name is "interactive-brokers", IBWebBroker.name is "interactive-brokers-web").
@@ -341,9 +351,17 @@ def create_app(
     books: list[BookRef] | None = None,   # every book this shim reports on (one port, N brokers)
     journal=None,                # Optional OrderJournal for metrics
     router=None,                 # Optional Router for metrics
+    metrics_token: str | None = None,   # read scope only: /metrics, /v1/device, /v1/hud/page
+    hud_page: Path | None = None,       # Port.os page; None -> DEFAULT_HUD_PAGE
 ) -> FastAPI:
     """Build the FastAPI app. Store + registry are injected so tests (and
     the ``wire_card_approval`` helper) can swap in the SQLite variants."""
+
+    import time as _time
+
+    from ..monitor.device import DeviceReader
+    started_at = _time.time()
+    device_reader = DeviceReader(storage_path=Path(state_dir) if state_dir is not None else Path("/"))
 
     app = FastAPI(
         title="TradeCard Approval Shim",
@@ -363,7 +381,8 @@ def create_app(
     # auth                                                               #
     # ------------------------------------------------------------------ #
 
-    _PUBLIC_PATHS = {"/healthz", "/openapi.json", "/desk"}
+    _PUBLIC_PATHS = {"/healthz", "/openapi.json", "/desk", "/hud"}
+    _UNVERSIONED_PATHS = {"/metrics"}     # not public (read scope), but never rewritten to /v1
     _VERSIONED_PREFIX = "/v1"
 
     def require_auth(
@@ -382,6 +401,20 @@ def create_app(
 
     Auth = Depends(require_auth)
 
+    def require_read(authorization: Annotated[str | None, Header()] = None) -> None:
+        """Read scope: the full token, or the metrics token. Never the other way round."""
+        if auth_token is None:
+            return
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "auth required")
+        presented = authorization[len("Bearer "):].strip()
+        full = hmac.compare_digest(presented, auth_token)
+        read = metrics_token is not None and hmac.compare_digest(presented, metrics_token)
+        if not (full or read):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "auth required")
+
+    ReadAuth = Depends(require_read)
+
     # ------------------------------------------------------------------ #
     # legacy-path rewrite (deprecation window)                           #
     # ------------------------------------------------------------------ #
@@ -389,7 +422,7 @@ def create_app(
     @app.middleware("http")
     async def normalize_legacy_paths(request: Request, call_next):
         path = request.url.path
-        if path in _PUBLIC_PATHS:
+        if path in _PUBLIC_PATHS or path in _UNVERSIONED_PATHS:
             return await call_next(request)
         if path.startswith(_VERSIONED_PREFIX + "/") or path == _VERSIONED_PREFIX:
             return await call_next(request)
@@ -697,21 +730,20 @@ def create_app(
     # The page is journal-derived (equity, fills, P&L), so reaching the port must not be enough to
     # read it. The shell keeps the token in sessionStorage and writes the page into the document.
 
-    @app.get("/desk", include_in_schema=False)
-    def desk_shell() -> Response:
-        cfg = json.dumps({"spec": SPEC_VERSION, "auth_required": auth_token is not None,
-                          "poll_seconds": 2})
+    def _shell(*, title: str, brand: str, page_url: str, cfg: dict[str, object], need_token: str) -> Response:
+        """A public page that carries no data: it fetches ``page_url`` with the token held in this
+        tab's sessionStorage and writes the page into the document."""
         shell = (
             "<!doctype html><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1'>"
-            "<title>QuantPort.io</title>"
+            f"<title>{title}</title>"
             "<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0b1417;"
             "color:#e6eef0;font:13px ui-monospace,Menlo,monospace}"
             "form{display:none;gap:8px;margin-top:14px}form.on{display:flex}"
             "input,button{font:inherit;color:#e6eef0;background:#172c35;border:1px solid #213d48;"
             "border-radius:2px;padding:8px 10px}button{cursor:pointer}"
             "p{color:#7d99a3;letter-spacing:.1em}</style>"
-            "<main><div style='letter-spacing:.14em'>QUANTPORT<span style='color:#3fb8c4'>.IO</span>"
+            f"<main><div style='letter-spacing:.14em'>{brand}"
             "</div><p id=msg>CONNECTING TO THE SHIM…</p>"
             "<form id=f><input id=t type=password placeholder='shim token' autocomplete='off'>"
             "<button>UNLOCK</button></form></main>"
@@ -719,15 +751,15 @@ def create_app(
             # a name declared here would still be declared when the page's own script runs, and two
             # `const $` in one scope is a SyntaxError that kills the whole page.
             "<script>(function(){\n"
-            f"const CFG={cfg};const KEY='tc.shim.token';\n"
+            f"const CFG={json.dumps(cfg)};const KEY='tc.shim.token';\n"
             "const $=(i)=>document.getElementById(i);\n"
             "async function load(){\n"
             "  const tok=sessionStorage.getItem(KEY);\n"
             "  let r;\n"
-            "  try{ r=await fetch('/v1/desk/page',{headers:tok?{Authorization:'Bearer '+tok}:{}});}\n"
+            f"  try{{ r=await fetch('{page_url}',{{headers:tok?{{Authorization:'Bearer '+tok}}:{{}}}});}}\n"
             "  catch(e){ $('msg').textContent='SHIM UNREACHABLE — '+e.message; return; }\n"
             "  if(r.status===401){ sessionStorage.removeItem(KEY);\n"
-            "    $('msg').textContent='THIS SHIM NEEDS ITS TOKEN. The session printed it at launch.';\n"
+            f"    $('msg').textContent='{need_token}';\n"
             "    $('f').className='on'; $('t').focus(); return; }\n"
             "  if(!r.ok){ $('msg').textContent='SHIM RETURNED '+r.status+' — '+(await r.text()).slice(0,160); return; }\n"
             "  const html=await r.text();\n"
@@ -742,6 +774,44 @@ def create_app(
         )
         return Response(shell, media_type="text/html; charset=utf-8",
                         headers={"Cache-Control": "no-store"})
+
+    @app.get("/desk", include_in_schema=False)
+    def desk_shell() -> Response:
+        return _shell(title="QuantPort.io", brand="QUANTPORT<span style='color:#3fb8c4'>.IO</span>",
+                      page_url="/v1/desk/page",
+                      cfg={"spec": SPEC_VERSION, "auth_required": auth_token is not None, "poll_seconds": 2},
+                      need_token="THIS SHIM NEEDS ITS TOKEN. The session printed it at launch.")
+
+    # The Port.os HUD rides the same pattern. Its page is static; what makes it live is /v1/device,
+    # which the page polls once it finds window.__SHIM__. Opened as a file it shows labelled samples.
+
+    @app.get("/hud", include_in_schema=False)
+    def hud_shell() -> Response:
+        return _shell(title="Port.os", brand="PORT<span style='color:#3fb8c4'>.OS</span>",
+                      page_url="/v1/hud/page",
+                      cfg={"spec": SPEC_VERSION, "auth_required": auth_token is not None, "device_seconds": 5},
+                      need_token="THIS SHIM NEEDS A TOKEN. The read-only metrics token is enough.")
+
+    @app.get("/v1/hud/page", include_in_schema=False, dependencies=[ReadAuth])
+    def hud_page_route() -> Response:
+        page = hud_page if hud_page is not None else DEFAULT_HUD_PAGE
+        if not page.exists():
+            return JSONResponse({"error": "the Port.os page is not where this shim looks",
+                                 "expected": str(page)}, status_code=404)
+        return Response(page.read_text(encoding="utf-8"), media_type="text/html; charset=utf-8",
+                        headers={"Cache-Control": "no-store"})
+
+    @app.get("/v1/device", dependencies=[ReadAuth], tags=["device"])
+    def get_device() -> JSONResponse:
+        """This host's readings for the Port.os device card. A sensor the host lacks is null."""
+        return JSONResponse(device_reader.read(), headers={"Cache-Control": "no-store"})
+
+    @app.get("/metrics", include_in_schema=False, dependencies=[ReadAuth])
+    def metrics() -> Response:
+        from .shim_metrics import CONTENT_TYPE, exposition
+        body = exposition(store=store, registry=registry, state_dir=state_dir,
+                          spec_version=SPEC_VERSION, started_at=started_at)
+        return Response(body, media_type=CONTENT_TYPE)
 
     # ------------------------------------------------------------------ #
     # security scheme in the generated spec                              #

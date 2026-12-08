@@ -168,6 +168,13 @@ signature made on the device. Without a link it shows no queue at all rather tha
 Rebuild the page with `python scripts/build_desk_dash.py` (writes `pwa/desk.html` and the copy in
 `OS-InvestmentIntelligenceDashboard/`).
 
+**So do the Port.os HUD and the scrape target.** `GET /hud` (public shell) loads `/v1/hud/page`, whose
+device card polls `GET /v1/device` (this host's CPU, memory, storage, temperature, links; a missing
+sensor is null, never a number). `GET /metrics` is Prometheus text: queue, cards, kill-switch sentinels,
+journal ages; read-only, it never touches a sentinel. These three are the **read scope**: the full token
+or the separate `--metrics-token` opens them, and that token opens nothing else. Opened as a file,
+Port.os fetches nothing and labels its device readings as samples.
+
 Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 
 ## Audit trail (docs/compliance/AUDIT_SCOPE.md)
