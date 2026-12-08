@@ -17,8 +17,10 @@ on:
       - "config/*.example.yaml"
       - "pyproject.toml"
       - "uv.lock"
-      - "deploy/pins/**"
-      - ".github/workflows/test.yml"
+      - "deploy/**"
+      - ".dockerignore"
+      - "OS-InvestmentIntelligenceDashboard/Port.os Desktop.html"
+      - ".github/workflows/**"
   pull_request:
     paths:
       - "src/trading_live_claude/**"
@@ -28,8 +30,10 @@ on:
       - "config/*.example.yaml"
       - "pyproject.toml"
       - "uv.lock"
-      - "deploy/pins/**"
-      - ".github/workflows/test.yml"
+      - "deploy/**"
+      - ".dockerignore"
+      - "OS-InvestmentIntelligenceDashboard/Port.os Desktop.html"
+      - ".github/workflows/**"
 
 concurrency:
   group: tradecard-tests-${{ github.ref }}
@@ -65,6 +69,9 @@ jobs:
             tests/test_vs_engine.py \
             tests/test_approval_shim.py \
             tests/test_approval_sqlite.py \
+            tests/test_shim_telemetry.py \
+            tests/test_deploy_pins.py \
+            tests/test_pin_actions.py \
             -v --no-cov --tb=short
 
       - name: Run risk and wiring tests

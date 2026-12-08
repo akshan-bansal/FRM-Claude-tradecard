@@ -68,6 +68,11 @@ WORKDIR /app
 
 # The Port.os page the shim serves at /hud (its device card reads /v1/device once served).
 COPY ["OS-InvestmentIntelligenceDashboard/Port.os Desktop.html", "/app/pages/portos.html"]
+# The paper runners deploy/compose.yaml starts from this same image (entrypoint overridden there).
+# /work is their working directory: logs and the candle cache land there, the state goes to /data.
+# World-writable with the sticky bit, because compose runs them as the host user that owns state/.
+COPY scripts/paper_kraken.py scripts/paper_ib.py /app/scripts/
+RUN mkdir -p /work && chmod 1777 /work
 
 # State volume — SQLite db + writeups live here across restarts.
 RUN mkdir -p /data && chown -R tradecard:tradecard /data

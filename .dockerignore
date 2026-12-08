@@ -7,5 +7,7 @@
 !src
 !deploy/pins
 !OS-InvestmentIntelligenceDashboard/Port.os Desktop.html
+!scripts/paper_kraken.py
+!scripts/paper_ib.py
 **/__pycache__
 **/*.pyc

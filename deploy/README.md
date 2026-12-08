@@ -1,7 +1,7 @@
 # Deployment — TradeCard approval shim
 
 Three supported ways to run the shim outside a paper-script daemon
-thread. All three run the same open-source Python code; the vendor
+thread, and a fourth that runs it with the paper runners and the telemetry stack. All three run the same open-source Python code; the vendor
 operates none of them (see `NEXT_SESSION.md` §11: zero-vendor-infra).
 
 ## 1. `pipx install` — the developer path
@@ -62,6 +62,51 @@ The unit hardens the process — no new privs, no writable-executable
 memory, private tmp, kernel-tunables locked, capability bounding set
 empty. Break-glass edits go in your distro's override drop-in, never
 in the shipped unit.
+
+## 4. Compose — the whole desk on one box
+
+```
+deploy/mint-secrets.sh                                         # once: two shim tokens, Grafana's password
+export TRADECARD_UID=$(id -u) TRADECARD_GID=$(id -g)           # the containers write ../state as you
+docker compose -f deploy/compose.yaml up -d --build            # shim + Prometheus + node_exporter + Grafana
+docker compose -f deploy/compose.yaml --profile paper up -d    # + the Kraken paper runner
+docker compose -f deploy/compose.yaml --profile ib up -d       # + IB Gateway (IBC) and the IB paper runner
+```
+
+| Service | What | Reach it at |
+|---|---|---|
+| `shim` | this image: card wire, `/desk`, `/hud`, `/metrics` | `127.0.0.1:8787` |
+| `kraken-paper` (profile `paper`) | `scripts/paper_kraken.py`, same image | — |
+| `ib-gateway`, `ib-paper` (profile `ib`) | IB Gateway with IBC, paper login, read-only API; `scripts/paper_ib.py --transport socket` | — |
+| `prometheus` | scrapes the shim (read-only token) and node_exporter; 30 days kept | `127.0.0.1:9090` |
+| `node-exporter` | host CPU, memory, filesystems, sensors | — |
+| `grafana` | the TradeCard desk dashboard, provisioned; user `admin`, password in `deploy/secrets/grafana_admin` | `127.0.0.1:3000` |
+
+- **One state directory.** The repo's `state/` (or `TRADECARD_STATE`) is `/data` in the shim and every
+  runner, and the shim's database is `/data/approval.db`. The host's `trading kill` stops every
+  container; `trading status` on the host reads the same journals. Prometheus and Grafana keep their own
+  volumes. Set `TRADECARD_UID`/`TRADECARD_GID`, or the containers (uid 10001) cannot write your `state/`.
+- **Paper only.** No service sets `EXECUTION_MODE`; the runners' PaperBroker simulates every fill; the
+  gateway is fixed to `TRADING_MODE=paper` with `READ_ONLY_API=yes`. The autonomous daemon is not part of
+  the stack. `tests/test_deploy_pins.py` holds these, and every image's digest, in place.
+- **Tokens.** The HUD and Prometheus hold `deploy/secrets/metrics_token` (read scope only); the card and
+  the desk hold `deploy/secrets/shim_token`. Both reach the shim as files, never as flags.
+- **The card.** Runners start without it. Add it with
+  `KRAKEN_PAPER_ARGS="--interval 60 --require-card --card-attach"` (the shim owns the port and the
+  store). Known and unfixed: an attached runner releases an ACCEPTed order when the prompt's TTL runs
+  out (90 s by default), not when the card answers.
+- **IB.** `TWS_USERID` from your shell; the paper password in `deploy/secrets/ib_password` (mode 0644,
+  the directory stays 0700). The gateway image is a community build, pinned by digest; it receives your
+  login, so read it first or set `IB_GATEWAY_IMAGE` to one you build. `IB_HOST`/`IB_PAPER_PORT` reach the
+  runner as environment, which `config/trading.yaml` overrides if it sets them.
+
+Verified 2026-12-08 on this stack (paper, a scratch state directory): the default services start and
+stay healthy; Prometheus scrapes the shim and node_exporter; a sentinel written on the host appears in
+`/metrics` and on the dashboard within one scrape; the Grafana password works and `admin:admin` does
+not; the dashboard page asks no outside host for anything. Not verified there: the Kraken runner past
+its pre-flight (the sandbox had no route to Kraken, and the runner refused to start without candles, as
+it should) and the `ib` profile (the gateway image's registry was not reachable; its configuration was
+validated with `docker compose config`).
 
 ## Choosing among the three
 
