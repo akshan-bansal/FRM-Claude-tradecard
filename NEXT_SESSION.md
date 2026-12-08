@@ -213,6 +213,17 @@ The accrual clock restarted at zero: the journals did not survive the repo recon
   estimates, microprice / OFI gating, depth-scaled sizing).
 - **Spectral post-GBM queue, WTI:** a two-factor Schwartz–Smith model needs daily front-month futures,
   which FRED doesn't carry.
+- **Eigentensor collector** (`analysis/tensor_collector.py`, `scripts/tensor_collect.py`, built 2026-11-05, run by
+  hand, nothing scheduled). The eigen-against-tensor test (`reports/eigen_vs_tensor_2026-11-04/`,
+  `BSM_Spectral/bsm_eigentensor.py`) found nothing in coskew or cokurt that survives its nulls on five names and 1,224
+  bars, and 252 bars cannot tell a stable tensor direction from noise (0.08 of the way from chance to a perfect match
+  with dates shuffled). More history is the only way past that. Where signal was being lost: same-date pairing across
+  time zones (US-Sydney correlation 0.05 same-date against 0.27 aligned; the collector pairs each US session with the
+  next Sydney one and keeps the same-date figure beside it), the calendar join (3%), and rank truncation (little to
+  lose). Up to eight names; the universe is SPY GLD TLT and STW.AX BHP.AX on the IB connector (log in once with
+  `scripts/ib_connector_login.py`) and BTC/USD ETH/USD on Kraken's public feed. Eigenfidelity and eigenpersistence
+  stay (user, 2026-11-05) until the rows can judge them. Unmeasured: bars a feed never delivered, and how each feed
+  stamps a Sydney session.
 
 ---
 
@@ -266,6 +277,14 @@ The accrual clock restarted at zero: the journals did not survive the repo recon
   `intel/{apply,chart,worldmonitor}.py`, several scripts.
 - **Type checks:** `mypy --strict` has not run on recent work (mypy isn't installed); repo-wide it was
   116 errors in 21 files. `uv.lock` lacks the `graph` extra (`networkx`, `scipy`): run `uv lock`.
+- **Shadow VaR stage** (`analysis/shadow_var.py`, `scripts/var_shadow.py`, built 2026-11-05, not recording). The
+  tensor methods stay off the trade path and earn a place by forward record: each run forecasts a runner's book one
+  day ahead under every method in `bsm_eigentensor.fit_methods`, beside the live gate's per-name figure summed, and
+  writes `SHADOW_VAR` rows to the shared `var-shadow` stream. Nothing on the order path imports it (tested by import
+  and by source). Run by hand after the runner's cache refreshes: `python scripts/var_shadow.py record --stream ib
+  --stream kraken`, then `python scripts/var_shadow.py score`. A row counts only if written on a UTC day before its
+  outcome bar. On 2026-11-05 nothing could record: the equity book was empty on its last cached bar, and Kraken's four
+  names shared 272 returns against the 312 needed. The gate's own figure needs 500 returns a name.
 
 ---
 
