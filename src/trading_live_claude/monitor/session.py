@@ -214,6 +214,7 @@ class SessionPlan:
     risk_per_trade: float
     risk_model: str
     heat_aggregation: str
+    corr_lead_lag: int
     entry_diversification: float
     holdings_rebalance: bool
     holdings_band: float
@@ -387,6 +388,7 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         stale_quote={"frozen_s": settings.stale_quote_frozen_s, "max_trade_age_s": settings.stale_quote_max_trade_age_s,
                      "on_stale": settings.on_stale_quote},
         risk_model=policy["risk_model"], heat_aggregation=policy["heat_aggregation"],
+        corr_lead_lag=int(policy["corr_lead_lag"]),
         entry_diversification=float(policy["entry_diversification"]),
         holdings_rebalance=bool(policy["holdings_rebalance"]), holdings_band=float(policy["holdings_band"]),
         respect_market_hours=settings.respect_market_hours,
@@ -925,6 +927,8 @@ def _announce(plan: SessionPlan, session_id: str | None, state_dir: Path, emit: 
          "Canada's daily rate. A fill keeps its own currency.")
     emit(f"allocator weights: {'every ' + format(plan.allocator_refresh_seconds, 'g') + 's' if plan.allocator_refresh_seconds else 'once at startup'}.")
     emit(f"sizing: {'parallel (joint allocation per poll)' if plan.parallel_sizing else 'sequential'}.")
+    emit(f"heat gate: {plan.heat_aggregation}, Dimson lead-lag {plan.corr_lead_lag} "
+         f"({'same-day correlation' if plan.corr_lead_lag == 0 else 'cross-venue closes credited'}).")
     if plan.holdings_rebalance:
         emit(f"holdings rebalance ON (trim only): a held name more than {plan.holdings_band:.0%} past its per-name cap "
              "is sold back to the cap. Never buys; an exit that fires wins.")

@@ -140,7 +140,7 @@ def test_only_the_closed_symbol_is_skipped(tmp_path: Path) -> None:
 
 def test_policy_reads_the_yaml_knobs() -> None:
     from trading_live_claude.analysis.venue_calendar import symbol_is_open
-    risk = {"risk_model": "atr", "heat_aggregation": "sum", "entry_diversification": 0.0,
+    risk = {"risk_model": "atr", "heat_aggregation": "sum", "corr_lead_lag": 1, "entry_diversification": 0.0,
             "holdings_rebalance": False, "holdings_band": 0.2}
     on = monitor_policy(SimpleNamespace(respect_market_hours=True, skip_closed_venues=True, entry_triggers={"A": "both"},
                                         forced_exits=True, **risk))

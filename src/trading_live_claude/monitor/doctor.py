@@ -76,6 +76,8 @@ def wiring_rows(settings: Any) -> list[Row]:
         Row("data", "on_stale_quote", settings.on_stale_quote, "every runner: raise skips a frozen symbol"),
         Row("sizing", "parallel_sizing / sizing_v2", f"{settings.parallel_sizing} / {settings.sizing_v2}",
             "sizing_v2 is Kraken's lot rules"),
+        Row("risk", "heat_aggregation / corr_lead_lag", f"{settings.heat_aggregation} / {settings.corr_lead_lag}",
+            "every runner; lag 0 reads venues that close hours apart as near-independent"),
         Row("sizing", "holdings_rebalance / holdings_band", f"{settings.holdings_rebalance} / {settings.holdings_band:g}",
             "trim-only: sells a name back to its cap once past the band; off unless set"),
         Row("sizing", "entry_diversification", f"{settings.entry_diversification:g}",

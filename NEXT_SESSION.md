@@ -3757,8 +3757,10 @@ Mechanics are easy; both open questions are about trust, so they are yours.
   nearly independent. On 501 random books (trailing 90 bars, scored against the next 120 bars' risk
   on weekly returns), lag 1 raises combined heat by a median 11%, cuts the forecast error from 26.4
   to 18.8, and turns a -21.8 bias (heat understated) into +6.4; lag 1 is closer in 60% of books
-  (62% of books spanning Tokyo and New York, or equities and crypto). The user approved wiring it
-  2026-12-09 on condition of a measurement and a second ask before it is turned on.
+  (62% of books spanning Tokyo and New York, or equities and crypto). **Wired 2026-12-09 (user
+  decision, default 1):** `corr_lead_lag` now goes through `monitor_policy` and `SessionPlan`
+  (fingerprinted, banner line, doctor row), so every runner, paper and money, uses it. Heat on
+  cross-venue books rises about 11%, so their new entries size smaller.
 
 - **Intel thesis layer — fix the inputs and the gates before adding theses (user decision
   2026-09-22, not started).** Question raised: only 2 of the 8 theses fire consistently, so should

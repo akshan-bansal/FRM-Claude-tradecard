@@ -72,7 +72,7 @@ def test_a_money_plan_differs_from_paper_only_where_it_must(venue: str) -> None:
     {"portfolio_heat_cap": 0.02}, {"max_drawdown_kill_switch": 0.05}, {"daily_loss_limit_pct": 0.01},
     {"max_open_positions": 2}, {"min_ticket_usd": 500.0}, {"max_gross_leverage": 0.5},
     {"max_position_notional_pct": 0.1}, {"force_exit_atr_mult": 2.0}, {"on_size_cap_breach": "reject"},
-    {"risk_pct_per_trade": 0.005}, {"risk_model": "atr"}, {"heat_aggregation": "sum"},
+    {"risk_pct_per_trade": 0.005}, {"risk_model": "atr"}, {"heat_aggregation": "sum"}, {"corr_lead_lag": 0},
     {"respect_market_hours": False}, {"entry_triggers": {"AAA": "both"}},
     {"poll_interval_seconds": 60}, {"intel_overlay": False}, {"intel_refresh_seconds": 120.0},
     {"require_card": True}, {"card_ttl_seconds": 30.0}, {"require_basket": True}, {"spectral_var_cap": 0.005},
@@ -319,6 +319,7 @@ def test_a_paper_session_is_built_and_runs_with_every_layer_wired(tmp_path: Path
     assert isinstance(session.exec_broker, PaperBroker) and session.exec_broker._fill_model == "touch"
     assert m.persistence_for is not None and m.market_open_for is not None
     assert m.risk_model == "cvar" and m.heat_aggregation == "corr"
+    assert m.corr_lead_lag == 1            # the Dimson lag reaches every runner, not only paper_global.py
     assert session.router.mode == "paper" and session.router.max_gross_leverage == 1.0
     session.run(1)
     rows = _ledger_rows(tmp_path)

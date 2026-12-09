@@ -90,6 +90,7 @@ def monitor_policy(settings: Any) -> dict[str, Any]:
             "forced_exits": settings.forced_exits,
             "risk_model": settings.risk_model,
             "heat_aggregation": settings.heat_aggregation,
+            "corr_lead_lag": settings.corr_lead_lag,
             "entry_diversification": settings.entry_diversification,
             "holdings_rebalance": settings.holdings_rebalance,
             "holdings_band": settings.holdings_band}
