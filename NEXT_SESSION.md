@@ -3751,6 +3751,14 @@ Mechanics are easy; both open questions are about trust, so they are yours.
   only by `scripts/paper_global.py`. `start_session` and `SessionPlan` do not carry it, so the
   Kraken and IB runners, paper and money alike, run the heat gate with `lead_lag=0`. Wiring it
   changes live heat and so sizing; measure before adopting.
+  **Measured 2026-12-09** (`scripts/lead_lag_measure.py`, FRED NIKKEI225 / SP500 / NASDAQCOM from
+  2018 plus the Kraken daily panel): Nikkei vs S&P 500 over 2,100 shared days is 0.20 same-day,
+  0.66 with one Dimson lag, 0.63 on weekly returns, so lag 0 reads two venues that move together as
+  nearly independent. On 501 random books (trailing 90 bars, scored against the next 120 bars' risk
+  on weekly returns), lag 1 raises combined heat by a median 11%, cuts the forecast error from 26.4
+  to 18.8, and turns a -21.8 bias (heat understated) into +6.4; lag 1 is closer in 60% of books
+  (62% of books spanning Tokyo and New York, or equities and crypto). The user approved wiring it
+  2026-12-09 on condition of a measurement and a second ask before it is turned on.
 
 - **Intel thesis layer — fix the inputs and the gates before adding theses (user decision
   2026-09-22, not started).** Question raised: only 2 of the 8 theses fire consistently, so should
