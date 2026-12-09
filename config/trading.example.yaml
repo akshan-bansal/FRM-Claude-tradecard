@@ -84,6 +84,8 @@ overbought_exit_exempt: ""
 oversold_entry: false
 oversold_entry_only: ts_momentum
 parallel_sizing: true             # each poll's entries sized jointly
+holdings_rebalance: false         # trim-only: sell a held name back to its per-name cap once it is past the band
+holdings_band: 0.20               # a fraction of the cap; inside it nothing trades. Never buys.
 entry_diversification: 0.0        # 0 = off. 0..1: with more new entries than free slots, discount a name's
                                   # conviction by its denoised correlation to the held/picked names
 mute_alerts: ""                   # comma-separated symbols: still traded and journaled

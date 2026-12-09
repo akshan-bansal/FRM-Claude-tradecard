@@ -3154,7 +3154,31 @@ validation now catches that class of failure at launch.
   equity-migration item below — the same feed swap, cost model and contract resolution serve both.
 
 - **Dynamic portfolio holdings, managed every poll instead of only at entry (user direction
-  2026-09-25, not started).** Today the book's weights are decided ONCE and then left alone:
+  2026-09-25; trim-only half BUILT 2026-12-09, off by default, not adopted).**
+
+  **Status 2026-12-09.** `holdings_rebalance: true` (default false) with `holdings_band` (default
+  0.20): every poll, after exits and entries and on the marks that poll already took (no extra
+  quote), each held name's weight at market is compared with the Router's own per-name cap
+  (`_position_cap_pct`, so the vol-scaled cap and the flat ceiling both apply). Past
+  `cap * (1 + band)` it is sold back to `cap` through `Router.submit` as a `holding_trim` SELL.
+  Pure planner in `risk/holdings.py` (`plan_trims`), loop in `LiveMonitor._rebalance_holdings`.
+  Never buys; skips a name whose exit fired this poll; skips the hedge sleeve; skips a leg that
+  fails the round-trip-cost bar an entry must clear (`max_round_trip_cost_ratio`, when it is on);
+  skips a closed venue. Every name past the band gets a `HOLDING_REBALANCE` ledger row (new event)
+  with target, held weight, band, decision and reason, joinable to the order by `intent_id`; a name
+  inside the band gets none. Reaches every runner through `monitor_policy` and `SessionPlan`
+  (fingerprinted, banner line, doctor row). **Not built:** the adding half, and target weights
+  from score + covariance bias (the ceiling is the cap alone). **Measured on the mechanism only**
+  (`scripts/holdings_drift_measure.py`, Kraken daily closes, equal-weight buy-and-hold books of
+  2-4 names, 120 bars, 26 bps per sale): at a 50% cap it fires only on 2-name books (41% of
+  trials, max weight 0.60 -> 0.58); a 3-name book never reaches 60%. At a 35% cap it fires on 58%
+  of 3-name books, max weight 0.44 -> 0.42, drawdown -36.6% -> -35.5%, net return +0.6% after
+  costs. In this window trimming winners did not cost return, but that is one two-year crypto
+  sample and a stand-in book. **The spec's A/B (two paper books on the same strategy map,
+  `sortino_over_dd` net of fills, max single-name weight, turnover) still has to be run on the
+  desk** before it is turned on. Original text follows.
+
+  Today the book's weights are decided ONCE and then left alone:
   `weight_bias_for` is "computed ONCE at startup from the local candle cache" (`cli.py`), the
   per-name cap is evaluated only on a BUY, and `trim_to_slots` is a one-shot at launch. Between
   polls nothing re-weights: a name that drifts from 20% to 63% of the book keeps its shares until a

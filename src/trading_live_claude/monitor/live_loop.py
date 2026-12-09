@@ -37,6 +37,7 @@ from ..models.strategy_risk import scalar_from_signals
 from ..risk.entry_allocation import EntryCandidate, allocate_entries, crowding_matrix
 from ..risk.equity_watch import EquityWatch
 from ..risk.hedge import HedgePolicy, hedge_shares, hedge_weight, rebalance_delta
+from ..risk.holdings import HoldingDecision, plan_trims
 from ..risk.quantity import WHOLE_UNITS, QuantityRule
 from ..risk.risk_model import HeatAggregation, RiskModel, per_trade_risk, portfolio_risk
 from ..risk.sizing import PositionSizer, SizingResult
@@ -89,7 +90,9 @@ def monitor_policy(settings: Any) -> dict[str, Any]:
             "forced_exits": settings.forced_exits,
             "risk_model": settings.risk_model,
             "heat_aggregation": settings.heat_aggregation,
-            "entry_diversification": settings.entry_diversification}
+            "entry_diversification": settings.entry_diversification,
+            "holdings_rebalance": settings.holdings_rebalance,
+            "holdings_band": settings.holdings_band}
 
 
 @dataclass
@@ -151,6 +154,8 @@ class LiveMonitor:
         oversold_entry_only: frozenset[str] | set[str] | None = None,
         parallel_sizing: bool = False,
         entry_diversification: float = 0.0,
+        holdings_rebalance: bool = False,
+        holdings_band: float = 0.20,
         mute_symbols: frozenset[str] | set[str] | None = None,
         disaster_watch: DisasterWatch | None = None,
         ledger: Ledger | None = None,
@@ -207,6 +212,10 @@ class LiveMonitor:
         # Opt-in (risk.entry_allocation): discount the conviction of a new entry that is correlated with
         # the book when slots are scarce. 0 = plain conviction ranking.
         self.entry_diversification = float(entry_diversification)
+        # Opt-in, trim-only (risk.holdings): a held name past its per-name cap by more than the band is
+        # sold back to the cap. Never buys. Off = the book's weights are only ever checked on a BUY.
+        self.holdings_rebalance = bool(holdings_rebalance)
+        self.holdings_band = float(holdings_band)
         # Symbols whose alerts are muted. Signals, sizing, routing and journals are unchanged;
         # only the ``on_event`` notification is skipped (logged as monitor.alert_muted).
         self.mute_symbols = frozenset(s.upper() for s in (mute_symbols or ()))
@@ -508,6 +517,7 @@ class LiveMonitor:
         pos_rets: dict[str, pd.Series | None] = {}
         # What the book holds at market: the gross-leverage gate adds each new intent to this.
         open_notional = 0.0
+        held_px: dict[str, float] = {}               # the marks this loop already took, reused by the rebalancer
         for sym, qty in open_positions.items():
             # A zero price would drop a position out of the heat gate; when the venue is closed
             # or the quote is stale, count it at its last mark instead.
@@ -520,6 +530,7 @@ class LiveMonitor:
                 except StaleQuote:
                     px = self._last_mark(sym)
             open_notional += abs(qty) * px
+            held_px[sym] = px
             rets: pd.Series | None = None
             if self.risk_model != "atr" or self.heat_aggregation in ("corr", "corr_mp"):
                 try:
@@ -954,6 +965,10 @@ class LiveMonitor:
                 continue
             self.on_event(ev)
 
+        if self.holdings_rebalance:
+            self._rebalance_holdings(equity=equity, held=open_positions, prices=held_px, book=book,
+                                     exiting={e.symbol for e in events if e.kind == "exit"})
+
         # Dynamic dollar-hedge overlay: size the hedge sleeve from the book's drawdown and
         # heat, and surface a rebalance when the target position drifts past the no-trade
         # band. A rebalance is an action (not a persistent state), so it bypasses the
@@ -990,6 +1005,79 @@ class LiveMonitor:
                         {"weight": round(target_w, 3), "target": target, "delta": delta,
                          "drawdown": round(drawdown, 3)}))
         return events
+
+    def _rebalance_holdings(self, *, equity: float, held: Mapping[str, float], prices: Mapping[str, float],
+                            book: dict[str, float], exiting: set[str]) -> list[HoldingDecision]:
+        """Trim-only: sell a held name back to its cap once it is past the cap by more than the band.
+
+        Runs after the poll's exits and entries, on the marks this poll already took (no extra quote).
+        A name that exited this poll is left to that exit. Each trim is an ordinary SELL through the
+        Router. A name past the band is journaled whatever came of it; one inside the band is not.
+        """
+        inner = getattr(self.router, "inner", self.router)     # the card wrapper holds the real router
+        cap_for = getattr(inner, "_position_cap_pct", None)
+        if not callable(cap_for) or equity <= 0:
+            return []
+        cost_model = getattr(inner, "cost_model", None)
+        max_cost = float(getattr(inner, "max_round_trip_cost_ratio", 0.0) or 0.0)
+        rule_for = getattr(inner, "quantity_rule_for", None)
+        def leg_cost(_s: str, shares: float, px: float) -> float:
+            return float(cost_model.round_trip_cost_ratio(shares=shares, price=px)) if cost_model is not None else 0.0
+        priced = {s: (float(q), float(prices.get(s, 0.0))) for s, q in held.items() if q > 0}
+        decisions = plan_trims(
+            priced, equity=equity, cap_for=cap_for, band=self.holdings_band, exiting=exiting,
+            leg_cost_ratio=leg_cost, max_cost_ratio=max_cost,
+            rule_for=rule_for if callable(rule_for) else None,
+            skip={self.hedge_symbol} if self.hedge_symbol else (),
+        )
+        for d in decisions:
+            if not d.over_band:
+                continue
+            accepted: bool | None = None
+            intent_id: str | None = None
+            reason = d.reason
+            if d.action == "trim" and not self._is_open(d.symbol):
+                reason = "venue closed"
+            elif d.action == "trim":
+                intent = OrderIntent(
+                    symbol=d.symbol, action=OrderAction.SELL, shares=d.sell_shares, entry=d.price,
+                    stop=d.price * 1.10, target=None, strategy="holding_trim", risk_dollars=0.0,
+                    account_number=self.account_number,
+                )
+                intent_id = intent.intent_id
+                try:
+                    order = self.router.submit(intent, equity=equity, existing_risk=book["existing_risk"],
+                                               open_positions=int(book["open_count"]),
+                                               current_open_notional=book["open_notional"])
+                except Exception as e:                  # one name's failure must not stop the others
+                    log.warning("monitor.holdings.route_failed", symbol=d.symbol, error=str(e))
+                    order, reason = None, f"router raised: {e}"
+                accepted = order is not None
+                if order is not None:
+                    book["open_notional"] -= d.sell_shares * d.price
+                    self.on_event(MonitorEvent(
+                        datetime.now(UTC), d.symbol, "exit", d.price,
+                        {"shares": d.sell_shares, "reason": "holding_trim", "weight": round(d.held_weight, 4),
+                         "cap": round(d.cap_weight, 4), "band": d.band}))
+                elif not reason:
+                    reason = "the Router refused the sell"
+            log.info("monitor.holdings", symbol=d.symbol, action=d.action, weight=round(d.held_weight, 4),
+                     cap=round(d.cap_weight, 4), sell=d.sell_shares, accepted=accepted, reason=reason)
+            self._ledger_holding(d, accepted=accepted, reason=reason, intent_id=intent_id)
+        return decisions
+
+    def _ledger_holding(self, d: HoldingDecision, *, accepted: bool | None, reason: str,
+                        intent_id: str | None) -> None:
+        if self.ledger is None:
+            return
+        try:
+            self.ledger.append("HOLDING_REBALANCE", {
+                "symbol": d.symbol, "decision": d.action, "held_shares": d.held_shares, "price": d.price,
+                "held_weight": round(d.held_weight, 6), "cap_weight": round(d.cap_weight, 6), "band": d.band,
+                "sell_shares": d.sell_shares, "accepted": accepted, "reason": reason or None,
+            }, intent_id=intent_id)
+        except Exception as e:                    # never let the audit path break a poll
+            log.warning("monitor.ledger_holding_failed", symbol=d.symbol, error=str(e))
 
     def _mark_v4_signal(self, symbol: str) -> None:
         """Start the V4 cooldown from this poll's signal bar, whether or not the add was filled."""

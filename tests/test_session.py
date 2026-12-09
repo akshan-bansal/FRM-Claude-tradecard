@@ -80,7 +80,7 @@ def test_a_money_plan_differs_from_paper_only_where_it_must(venue: str) -> None:
     {"hedge_symbol": "UUP"},
     {"profit_lock": True}, {"profit_lock_exempt": ""}, {"candle_exit": True}, {"candle_exit_exempt": "bollinger"},
     {"overbought_exit": True}, {"overbought_exit_exempt": "bollinger"}, {"oversold_entry": True},
-    {"oversold_entry_only": "bollinger"}, {"parallel_sizing": False}, {"entry_diversification": 0.5}, {"sizing_v2": False}, {"mute_alerts": "AAA"},
+    {"oversold_entry_only": "bollinger"}, {"parallel_sizing": False}, {"entry_diversification": 0.5}, {"holdings_rebalance": True}, {"holdings_band": 0.5}, {"sizing_v2": False}, {"mute_alerts": "AAA"},
     {"max_round_trip_cost_ratio": 0.02}, {"warmup_interval_seconds": 60}, {"warmup_minutes": 30.0},
     {"card_shim_host": "10.0.0.2"}, {"card_attach": True}, {"position_cap_mode": "static"},
     {"position_cap_ref_vol": 0.3}, {"stale_quote_frozen_s": 60.0}, {"on_stale_quote": "warn"}, {"params": "wf"},

@@ -171,6 +171,10 @@ class Settings(BaseSettings):
     # candidate's conviction by its Marchenko-Pastur-denoised correlation to the names already held
     # or picked (conviction * (1 - this * rho)), so slots go to names that add a new direction.
     entry_diversification: float = Field(default=0.0, ge=0.0, le=1.0)
+    # Off by default. Trim-only: a held name whose weight at market passes its per-name cap by more than
+    # holdings_band (a fraction of the cap) is sold back to the cap. Never buys, never fights an exit.
+    holdings_rebalance: bool = False
+    holdings_band: float = Field(default=0.20, ge=0.0, le=1.0)
     mute_alerts: str = ""                    # comma-separated symbols: still traded and journaled
     # Shadow layer (intel/disaster_watch.py): alerts, and writes a RISK_ALERT row, when disaster activity is elevated and
     # long positions are held in catastrophe-exposed names, so a human can review them for exit. It orders nothing.
@@ -357,6 +361,8 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "oversold_entry_only",
     "parallel_sizing",
     "entry_diversification",
+    "holdings_rebalance",
+    "holdings_band",
     "mute_alerts",
     "disaster_watch",
     "max_round_trip_cost_ratio",

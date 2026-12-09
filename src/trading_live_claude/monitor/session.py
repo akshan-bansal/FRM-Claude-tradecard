@@ -215,6 +215,8 @@ class SessionPlan:
     risk_model: str
     heat_aggregation: str
     entry_diversification: float
+    holdings_rebalance: bool
+    holdings_band: float
     respect_market_hours: bool
     forced_exits: bool
     entry_triggers: dict[str, str]
@@ -386,6 +388,7 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
                      "on_stale": settings.on_stale_quote},
         risk_model=policy["risk_model"], heat_aggregation=policy["heat_aggregation"],
         entry_diversification=float(policy["entry_diversification"]),
+        holdings_rebalance=bool(policy["holdings_rebalance"]), holdings_band=float(policy["holdings_band"]),
         respect_market_hours=settings.respect_market_hours,
         forced_exits=bool(settings.forced_exits_money if money else settings.forced_exits),
         entry_triggers=dict(policy["entry_triggers"]),
@@ -922,6 +925,9 @@ def _announce(plan: SessionPlan, session_id: str | None, state_dir: Path, emit: 
          "Canada's daily rate. A fill keeps its own currency.")
     emit(f"allocator weights: {'every ' + format(plan.allocator_refresh_seconds, 'g') + 's' if plan.allocator_refresh_seconds else 'once at startup'}.")
     emit(f"sizing: {'parallel (joint allocation per poll)' if plan.parallel_sizing else 'sequential'}.")
+    if plan.holdings_rebalance:
+        emit(f"holdings rebalance ON (trim only): a held name more than {plan.holdings_band:.0%} past its per-name cap "
+             "is sold back to the cap. Never buys; an exit that fires wins.")
     if plan.entry_diversification > 0:
         emit(f"entry diversification {plan.entry_diversification:g}: when slots are scarce, conviction is discounted by "
              "denoised correlation to the held and picked names"
