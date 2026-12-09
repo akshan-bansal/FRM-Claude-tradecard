@@ -428,6 +428,10 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   captive-portal handling, shim handoff or card→shim health telemetry; no scripted remote path.
 - Sequencing: firmware → secure element once firmware signs via I²C → strategy `MarketContext` adoption →
   UX and connectivity once the card is physical.
+- Port.os bridge (v1 read-only landed 2026-12-09, `docs/PORTOS_BRIDGE.md`): device-side writes (hold,
+  cancel; each a scoped token plus a `LedgerEvent` first); a bridge token in `deploy/compose.yaml` and
+  `mint-secrets.sh`; the card reporting its own screen; one telemetry and token story across the shim and
+  the agent; the EmergentExtraction adapter, once its code is in reach.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
 
 ### Parked (revisit only on a reason)

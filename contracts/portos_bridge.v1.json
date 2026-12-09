@@ -1,0 +1,64 @@
+{
+  "name": "portos-bridge",
+  "version": "1",
+  "summary": "Read-only view of the TradeCard approval queue for the Port.os device agent and any other screen that sits beside the card. It shows what the card is being asked to sign, so a person can compare the card's screen with an independent display. It approves nothing and changes nothing.",
+  "route": {
+    "method": "GET",
+    "path": "/v1/bridge/prompts",
+    "query": {
+      "since": "the cursor from the previous response; only prompts published after it come back",
+      "limit": "1 to 500; at most this many prompts, oldest first"
+    },
+    "auth": "Authorization: Bearer <token>. The shim's full token or its bridge token. The bridge token opens this route and no other; the metrics token does not open it."
+  },
+  "response": {
+    "bridge_version": "string, always \"1\" for this contract",
+    "prompts": "array of PromptView, oldest first",
+    "cursor": "string or null; send back as `since`",
+    "more": "boolean; true when `limit` held prompts back",
+    "unrenderable": "array of intent_id strings whose signed bytes do not split into the nine fields the card parses; the card cannot show them"
+  },
+  "prompt_view": {
+    "intent_id": "string",
+    "fingerprint": "string, `7F3A...91C2`: head and tail of the SHA-256 of the exact bytes the card signs. For comparing by eye, never for verifying",
+    "broker": "string, as signed",
+    "action": "string, as signed",
+    "symbol": "string, as signed",
+    "shares": "string, as signed and as the card shows it",
+    "entry": "string, as signed (4 decimal places) and as the card shows it",
+    "notional": "string, as signed (2 decimal places) and as the card shows it",
+    "account": "string, as signed",
+    "mode": "string: paper, dry-run, live or autonomous. Not signed",
+    "issued_at": "string, ISO 8601",
+    "expires_at": "string, ISO 8601"
+  },
+  "screen_fields": ["broker", "action", "symbol", "shares", "entry", "notional"],
+  "never_carried": ["canonical", "nonce", "signature", "thesis", "intel_ref", "stop", "target", "risk_dollars", "strategy"],
+  "rules": [
+    "The six screen fields and the account are cut from the bytes the card signs, not recomputed from the order, so the view and the signature cannot drift apart.",
+    "A consumer rejects a response whose bridge_version it does not know, and a PromptView with a missing or extra field.",
+    "A mismatch between the card's screen and this view is an alarm for a person. A consumer never answers a prompt, and v1 gives it no route that could."
+  ],
+  "example": {
+    "bridge_version": "1",
+    "prompts": [
+      {
+        "intent_id": "01J0EXAMPLE0000000000000000",
+        "fingerprint": "7F3A...91C2",
+        "broker": "kraken",
+        "action": "Buy",
+        "symbol": "XBTCAD",
+        "shares": "0.015",
+        "entry": "98250.0000",
+        "notional": "1473.75",
+        "account": "paper-kraken",
+        "mode": "paper",
+        "issued_at": "2026-12-09T15:04:05+00:00",
+        "expires_at": "2026-12-09T15:05:35+00:00"
+      }
+    ],
+    "cursor": "4",
+    "more": false,
+    "unrenderable": []
+  }
+}

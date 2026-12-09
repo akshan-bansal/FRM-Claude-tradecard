@@ -135,7 +135,7 @@ opt-in per-run via `--require-card` on any runner but the daemon, or `require_ca
   (overlay risk clauses have priority over user-supplied notes during truncation) and
   persists a full writeup to `state/intel_writeups/{intel_ref}.json`. Framing is
   research not advice — clauses describe observed signal state, never issue directives.
-- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.1.0).
+- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.2.0).
   `/healthz` and `/openapi.json` stay unversioned so a fresh client can bootstrap.
   Legacy unversioned paths still work during the deprecation window; the shim logs a
   warning on every hit.
@@ -183,6 +183,13 @@ sensor is null, never a number). `GET /metrics` is Prometheus text: queue, cards
 journal ages; read-only, it never touches a sentinel. These three are the **read scope**: the full token
 or the separate `--metrics-token` opens them, and that token opens nothing else. Opened as a file,
 Port.os fetches nothing and labels its device readings as samples.
+
+**The Port.os bridge is read-only.** `GET /v1/bridge/prompts` shows the queue as the card shows it, cut
+from the signed bytes, to the Port.os agent (`portos_agent/bridge.py`, `card_check.py`), which holds a
+third, separate `--bridge-token` that opens nothing else. Both sides test against
+`contracts/portos_bridge.v1.json`; change it there first and bump its version for anything not additive.
+Nothing that reads the bridge may answer, hold or publish a prompt: a write needs its own scoped token
+and a `LedgerEvent` first. See `docs/PORTOS_BRIDGE.md`.
 
 Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 

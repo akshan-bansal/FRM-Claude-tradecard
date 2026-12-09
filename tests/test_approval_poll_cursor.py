@@ -297,4 +297,6 @@ def test_a_store_without_cursors_is_still_served(app_kit) -> None:
 
 
 def test_spec_version_names_the_cursor_contract() -> None:
-    assert SPEC_VERSION == "1.1.0"
+    # The cursor contract arrived in 1.1.0; later minor versions only add to it.
+    major, minor, _ = (int(x) for x in SPEC_VERSION.split("."))
+    assert major == 1 and minor >= 1

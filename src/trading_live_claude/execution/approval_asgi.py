@@ -30,15 +30,18 @@ Route surface (same as before this port):
     GET    /v1/desk/page        (desk: the built QuantPort.io page)
     GET    /v1/device           (HUD: this host's CPU, memory, storage, temperature, links; read scope)
     GET    /v1/hud/page         (HUD: the Port.os page; read scope)
+    GET    /v1/bridge/prompts   (Port.os bridge: the queue as the card shows it; bridge scope)
   Scrape target (unversioned by Prometheus convention; read scope):
     GET    /metrics
   Public shells (unversioned, carry no data):
     GET    /desk
     GET    /hud
 
-Two scopes when ``auth_token`` is set. The full token opens every route. The optional
+Three scopes when ``auth_token`` is set. The full token opens every route. The optional
 ``metrics_token`` opens only the read scope (/metrics, /v1/device, /v1/hud/page): what Prometheus and
 a wall-mounted HUD hold, so neither carries a token that can register a card or answer a prompt.
+The optional ``bridge_token`` opens only /v1/bridge/prompts: what the Port.os device agent holds to show
+the queue beside the card (contracts/portos_bridge.v1.json). Neither narrow token opens the other's routes.
 
 Legacy (unversioned) callers of the /v1 routes still resolve during the
 deprecation window; a middleware rewrites the scope path and logs a
@@ -64,11 +67,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..brokers.models import OrderAction
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
+from .portos_bridge import PromptViews, prompt_views
 from .router import OrderIntent
 
 # 1.1.0 (2026-12-04): GET /v1/intents/pending takes optional `since` and `limit` and answers with
 # `cursor` and `more` beside `prompts`. Additive: a 1.0 client sends neither and is served as before.
-SPEC_VERSION = "1.1.0"
+# 1.2.0 (2026-12-09): GET /v1/bridge/prompts, the read-only queue view for the Port.os agent, behind its own
+# bridge token (contracts/portos_bridge.v1.json). Additive: no existing route or body changes.
+SPEC_VERSION = "1.2.0"
 DEFAULT_DESK_PAGE = Path(__file__).resolve().parents[3] / "pwa" / "desk.html"
 DEFAULT_HUD_PAGE = Path(__file__).resolve().parents[3] / "OS-InvestmentIntelligenceDashboard" / "Port.os Desktop.html"
 
@@ -353,6 +359,7 @@ def create_app(
     router=None,                 # Optional Router for metrics
     metrics_token: str | None = None,   # read scope only: /metrics, /v1/device, /v1/hud/page
     hud_page: Path | None = None,       # Port.os page; None -> DEFAULT_HUD_PAGE
+    bridge_token: str | None = None,    # bridge scope only: /v1/bridge/prompts
 ) -> FastAPI:
     """Build the FastAPI app. Store + registry are injected so tests (and
     the ``wire_card_approval`` helper) can swap in the SQLite variants."""
@@ -414,6 +421,20 @@ def create_app(
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "auth required")
 
     ReadAuth = Depends(require_read)
+
+    def require_bridge(authorization: Annotated[str | None, Header()] = None) -> None:
+        """Bridge scope: the full token, or the bridge token. The bridge token opens nothing else."""
+        if auth_token is None:
+            return
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "auth required")
+        presented = authorization[len("Bearer "):].strip()
+        full = hmac.compare_digest(presented, auth_token)
+        bridge = bridge_token is not None and hmac.compare_digest(presented, bridge_token)
+        if not (full or bridge):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "auth required")
+
+    BridgeAuth = Depends(require_bridge)
 
     # ------------------------------------------------------------------ #
     # legacy-path rewrite (deprecation window)                           #
@@ -541,6 +562,25 @@ def create_app(
         page = paged(since=since, limit=limit)
         return {"prompts": [p.to_dict() for p in page.prompts], "cursor": page.cursor,
                 "more": page.more}
+
+    @app.get("/v1/bridge/prompts", response_model=PromptViews,
+             responses={401: {"model": ErrorBody}}, dependencies=[BridgeAuth],
+             tags=["bridge"])
+    def bridge_prompts(
+        since: str | None = Query(default=None, max_length=64, description=(
+            "The `cursor` from the previous poll: only prompts published since come back.")),
+        limit: int | None = Query(default=None, ge=1, le=500, description=(
+            "At most this many prompts, oldest first; `more` says whether others wait.")),
+    ) -> PromptViews:
+        """What the card is being asked to sign, cut from the signed bytes, for a screen beside the card.
+
+        Read-only: no canonical string, no nonce, no thesis or risk figures (contracts/portos_bridge.v1.json).
+        """
+        paged = getattr(store, "pending_page", None)
+        if paged is None:
+            return prompt_views(store.pending())
+        page = paged(since=since, limit=limit)
+        return prompt_views(page.prompts, cursor=page.cursor, more=page.more)
 
     @app.get("/v1/intents/{intent_id}", response_model=PromptOut,
              responses={404: {"model": ErrorBody}, 401: {"model": ErrorBody}},

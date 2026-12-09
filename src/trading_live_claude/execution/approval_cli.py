@@ -49,6 +49,11 @@ def _build_parser() -> argparse.ArgumentParser:
                          "nothing else. For Prometheus and a wall HUD. [TRADECARD_METRICS_TOKEN]")
     ap.add_argument("--metrics-token-file", type=Path, default=_env("TRADECARD_METRICS_TOKEN_FILE"),
                     help="Read the metrics token from this file instead. [TRADECARD_METRICS_TOKEN_FILE]")
+    ap.add_argument("--bridge-token", default=_env("TRADECARD_BRIDGE_TOKEN"),
+                    help="A third token for the Port.os device agent: opens /v1/bridge/prompts, the queue as "
+                         "the card shows it, and nothing else. [TRADECARD_BRIDGE_TOKEN]")
+    ap.add_argument("--bridge-token-file", type=Path, default=_env("TRADECARD_BRIDGE_TOKEN_FILE"),
+                    help="Read the bridge token from this file instead. [TRADECARD_BRIDGE_TOKEN_FILE]")
     ap.add_argument("--db", type=Path, default=_env("TRADECARD_DB"),
                     help="Path to a SQLite database for persistent store + "
                          "registry. When omitted, the shim runs with an "
@@ -90,6 +95,13 @@ def main(argv: list[str] | None = None) -> None:
         sys.stderr.write("[approval-shim] metrics token ignored: with no auth token every route is open\n")
     if metrics_token and metrics_token == auth_token:
         ap.error("the metrics token must differ from the auth token, or it opens every route")
+    bridge_token = _token(ap, args.bridge_token, args.bridge_token_file, "bridge")
+    if bridge_token and not auth_token:
+        sys.stderr.write("[approval-shim] bridge token ignored: with no auth token every route is open\n")
+    if bridge_token and bridge_token == auth_token:
+        ap.error("the bridge token must differ from the auth token, or it opens every route")
+    if bridge_token and bridge_token == metrics_token:
+        ap.error("the bridge token must differ from the metrics token, or each opens the other's routes")
 
     if args.db is not None:
         # Local import so the module stays importable without SQLite deps
@@ -107,6 +119,7 @@ def main(argv: list[str] | None = None) -> None:
         writeup_dir=args.writeup_dir or DEFAULT_WRITEUP_DIR,
         auth_token=auth_token,
         metrics_token=metrics_token,
+        bridge_token=bridge_token,
         desk_page=args.desk_page,
         hud_page=args.hud_page,
         state_dir=args.state_dir,

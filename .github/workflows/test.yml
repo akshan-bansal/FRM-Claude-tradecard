@@ -20,6 +20,8 @@ on:
       - "deploy/**"
       - ".dockerignore"
       - "OS-InvestmentIntelligenceDashboard/Port.os Desktop.html"
+      - "OS-InvestmentIntelligenceDashboard/Port.os/agent/**"
+      - "contracts/**"
       - ".github/workflows/**"
   pull_request:
     paths:
@@ -33,6 +35,8 @@ on:
       - "deploy/**"
       - ".dockerignore"
       - "OS-InvestmentIntelligenceDashboard/Port.os Desktop.html"
+      - "OS-InvestmentIntelligenceDashboard/Port.os/agent/**"
+      - "contracts/**"
       - ".github/workflows/**"
 
 concurrency:
@@ -70,9 +74,16 @@ jobs:
             tests/test_approval_shim.py \
             tests/test_approval_sqlite.py \
             tests/test_shim_telemetry.py \
+            tests/test_portos_bridge.py \
             tests/test_deploy_pins.py \
             tests/test_pin_actions.py \
             -v --no-cov --tb=short
+
+      - name: Run the Port.os agent tests
+        # The device agent is stdlib only and has its own pyproject; its tests include the bridge client
+        # against contracts/portos_bridge.v1.json. --project keeps uv on this repo's locked environment.
+        working-directory: OS-InvestmentIntelligenceDashboard/Port.os/agent
+        run: uv run --project ../../.. --frozen --no-sync python -m pytest -q -p no:cacheprovider
 
       - name: Run risk and wiring tests
         run: |

@@ -123,18 +123,21 @@ unit above, so the customer plugs USB and pairs a card, nothing else.
 
 ## Telemetry and the HUD
 
-The shim serves three read-only surfaces beside the card wire:
+The shim serves four read-only surfaces beside the card wire:
 
 | Route | What | Auth |
 |---|---|---|
 | `GET /metrics` | Prometheus text: pending prompts, registered cards, the kill-switch sentinels (`HALTED`, `HALTED_PAPER`) and how long since each journal was written | read scope |
 | `GET /v1/device` | This host's CPU, memory, storage, temperature and links, for the Port.os device card | read scope |
 | `GET /hud` | Public shell that loads the Port.os page (`/v1/hud/page`) and keeps the token in the tab | shell public, page read scope |
+| `GET /v1/bridge/prompts` | The queue as the card shows it, for the Port.os agent (`docs/PORTOS_BRIDGE.md`) | bridge scope |
 
 The **read scope** opens with the full token or with a second, read-only `--metrics-token`
 (`TRADECARD_METRICS_TOKEN`, or `--metrics-token-file`). That token opens nothing else: it cannot
 register a card, read the queue or the desk, or answer a prompt. Give it to Prometheus and to a
-wall-mounted HUD; keep the full token for the card and the desk. Host figures for Prometheus come from
+wall-mounted HUD; keep the full token for the card and the desk. The **bridge scope** opens with the full
+token or a third `--bridge-token` (`TRADECARD_BRIDGE_TOKEN[_FILE]`), which opens only `/v1/bridge/prompts`;
+give it to the Port.os agent. This stack does not mint one yet. Host figures for Prometheus come from
 node_exporter (`deploy/compose.yaml`), so the shim's `/metrics` does not repeat them.
 
 Every flag of `tradecard-shim` also reads a `TRADECARD_*` variable, and both tokens read a file

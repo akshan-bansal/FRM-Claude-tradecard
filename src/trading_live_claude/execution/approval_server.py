@@ -40,6 +40,7 @@ def run_shim(
     router=None,                 # Optional Router for metrics
     metrics_token: str | None = None,   # read scope: /metrics, /v1/device, /v1/hud/page
     hud_page: Path | None = None,       # Port.os page served at /hud
+    bridge_token: str | None = None,    # bridge scope: /v1/bridge/prompts (contracts/portos_bridge.v1.json)
 ) -> None:
     """Blocking uvicorn.run() — call from the main thread only."""
     import uvicorn
@@ -48,7 +49,7 @@ def run_shim(
                      desk_page=desk_page, state_dir=state_dir, session_id=session_id,
                      session_started_at=session_started_at,
                      account_currency=account_currency, books=books, journal=journal, router=router,
-                     metrics_token=metrics_token, hud_page=hud_page)
+                     metrics_token=metrics_token, hud_page=hud_page, bridge_token=bridge_token)
     sys.stderr.write(
         f"approval shim listening on http://{host}:{port}"
         f"{' (auth required)' if auth_token else ' (OPEN — loopback only)'}\n"
@@ -74,6 +75,7 @@ def start_shim_thread(
     router=None,                 # Optional Router for metrics
     metrics_token: str | None = None,   # read scope: /metrics, /v1/device, /v1/hud/page
     hud_page: Path | None = None,       # Port.os page served at /hud
+    bridge_token: str | None = None,    # bridge scope: /v1/bridge/prompts (contracts/portos_bridge.v1.json)
 ) -> threading.Thread:
     """Daemon-thread wrapper. Runs uvicorn.Server on its own event loop so
     it doesn't compete with the main thread's signal handling.
@@ -88,7 +90,7 @@ def start_shim_thread(
                      desk_page=desk_page, state_dir=state_dir, session_id=session_id,
                      session_started_at=session_started_at,
                      account_currency=account_currency, books=books, journal=journal, router=router,
-                     metrics_token=metrics_token, hud_page=hud_page)
+                     metrics_token=metrics_token, hud_page=hud_page, bridge_token=bridge_token)
     config = uvicorn.Config(app, host=host, port=port,
                             log_level="warning", access_log=False,
                             lifespan="off")
