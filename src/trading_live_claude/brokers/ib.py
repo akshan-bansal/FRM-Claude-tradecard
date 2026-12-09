@@ -377,7 +377,11 @@ class IBBroker(Broker):
     def candles(self, symbol: str, start: datetime, end: datetime,
                 interval: str = "OneDay") -> list[Candle]:
         """Historical bars via reqHistoricalData. ``interval`` accepts the project's canonical
-        strings; translates to IB's ``barSizeSetting`` at call time."""
+        strings; translates to IB's ``barSizeSetting`` at call time.
+
+        A ``^`` prefix names a CBOE index (``^VIX``, ``^VIX3M``): read-only bars of a level that
+        has no listing, so it skips the stock-details lookup and is never a tradeable symbol.
+        """
         ib = self._require_ib()
         from ib_async import Stock
         duration_days = max(1, (end - start).days)
@@ -386,10 +390,14 @@ class IBBroker(Broker):
             from ib_async import ContFuture
             _con_id, root, exchange, currency, trading_class = self._futures_resolution(symbol)
             contract: Any = ContFuture(root, exchange, currency=currency, tradingClass=trading_class)
+        elif symbol.startswith("^"):
+            from ib_async import Index
+            contract = Index(symbol[1:].upper(), "CBOE", "USD")
         else:
             contract = Stock(*_infer_stock_venue(symbol))
-        # Bars share the quote's units (pence for GBX listings); futures are rescaled elsewhere.
-        k = 1.0 if symbol.startswith("/") else self.stock_details(symbol).price_magnifier
+        # Bars share the quote's units (pence for GBX listings); futures are rescaled elsewhere,
+        # and an index level has no magnifier.
+        k = 1.0 if symbol[:1] in ("/", "^") else self.stock_details(symbol).price_magnifier
         bars = ib.reqHistoricalData(
             contract, endDateTime=end.strftime("%Y%m%d %H:%M:%S"),
             durationStr=f"{duration_days} D", barSizeSetting=bar_size,
@@ -400,7 +408,8 @@ class IBBroker(Broker):
             ts = b.date if isinstance(b.date, datetime) else datetime.combine(b.date, datetime.min.time())
             out.append(Candle(
                 start=ts, end=ts, open=float(b.open) / k, high=float(b.high) / k,
-                low=float(b.low) / k, close=float(b.close) / k, volume=int(b.volume or 0),
+                low=float(b.low) / k, close=float(b.close) / k,
+                volume=max(0, int(b.volume or 0)),      # an index reports -1: no volume
             ))
         return out
 

@@ -252,6 +252,44 @@ def test_quotes_and_candles_route_to_the_listing_venue(monkeypatch: pytest.Monke
                                           ("7203", "TSEJ", "JPY")]
 
 
+def test_a_caret_symbol_reads_cboe_index_bars_without_stock_details(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """``^VIX`` and ``^VIX3M`` are CBOE Index contracts: no Stock is built, no details fetched."""
+    built: list[tuple[str, str, str]] = []
+    requests: list[dict[str, object]] = []
+
+    class _FakeIndex:
+        def __init__(self, symbol, exchange, currency):
+            built.append((symbol, exchange, currency))
+
+    class _FakeStock:
+        def __init__(self, *a):
+            raise AssertionError("an index must not be built as a Stock")
+
+    class _FakeIB:
+        def reqHistoricalData(self, contract, **kw):
+            requests.append(kw)
+            from datetime import date
+            return [SimpleNamespace(date=date(2026, 12, 8), open=15.0, high=16.0, low=14.5,
+                                    close=15.5, volume=-1)]
+
+        def reqContractDetails(self, contract):
+            raise AssertionError("an index level has no stock details")
+
+    monkeypatch.setitem(sys.modules, "ib_async",
+                        SimpleNamespace(Stock=_FakeStock, Index=_FakeIndex))
+    b = IBBroker()
+    monkeypatch.setattr(b, "_require_ib", lambda: _FakeIB())
+    from datetime import UTC, datetime, timedelta
+    now = datetime.now(UTC)
+    vix = b.candles("^VIX", now - timedelta(days=30), now)
+    b.candles("^vix3m", now - timedelta(days=30), now)
+    assert built == [("VIX", "CBOE", "USD"), ("VIX3M", "CBOE", "USD")]
+    assert [c.close for c in vix] == [15.5]          # unscaled: an index has no magnifier
+    assert [c.volume for c in vix] == [0]            # IB's -1 'no volume' is not a count
+    assert requests[0]["whatToShow"] == "TRADES"
+
+
 class _DetailsIB:
     """Fake IB returning per-symbol contract details, quotes and bars in IB's quoted units."""
 
