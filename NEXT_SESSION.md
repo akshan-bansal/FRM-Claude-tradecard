@@ -292,7 +292,15 @@ and ETH, tests cover it, and `BSM_Spectral/RECONSTRUCTION.md` records k and the 
 
 **Then the post-GBM queue:** (1) vol-index dynamics: log-OU for VXN/VXD, a 3/2-type model for VIX/OVX,
 dropping the floor; (2) an operational-time clock (crypto weekends carry 0.54–0.66 of a weekday's
-variance); (3) long memory (multi-timescale OU, multifractal, rough vol); (4) WTI (section 2).
+variance); (3) long memory (multi-timescale OU, multifractal, rough vol); (4) WTI (section 2). (0) Regime
+shocks landed 2026-12-09 as `BSM_Spectral/bsm_hmm.py`: a four-variable Gaussian HMM (r, dlogV, GJR z,
+vrp), with up to 10 atoms, each kept only for its held-out log-likelihood contribution. It is fed by the
+engine's walk-forward GJR and feeds `spectral_var`. `bsm_event.py` is unchanged and no gate reads it.
+Synthetic only (FRED is blocked here):
+- in a regime world it brings 5-day coverage back where GJR fails Kupiec (95%: 4.3% vs 8.4%);
+- in a GJR world it is wider, and its pinball is worse.
+
+Next: `--data data` on the eight underlyings, gauss and fhs. See `BSM_Spectral/RECONSTRUCTION.md`.
 
 ### Order types: minimise spread and slippage
 Every order is a market order (`Router.submit` hard-codes `OrderType.MARKET`); `PaperBroker` ignores

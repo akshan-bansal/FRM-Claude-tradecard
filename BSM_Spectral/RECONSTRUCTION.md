@@ -124,6 +124,48 @@ The h-day forecasts rescaled one 1-day draw by √`horizon_variance`. That keeps
 
 The path forecasts therefore enter the forward journal as challengers (`gpd-path`, `fhs-path`, `spectral-path`; cross `gpd-path`, `fhs-path`), by dated amendment. They do not replace the pre-registered models.
 
+## Regime shocks: a four-variable HMM (2026-12-09)
+
+`bsm_hmm.py` is the first item past GBM: the state shocks come from a regime-switching model instead of one Gaussian circle or one GJR law. It is a separate module. `bsm_event.py` is untouched, so the live gate's `risk_check_version` does not move, and no gate reads the new module.
+
+- **Fed by the engine.** Each day gives four observed variables, all point in time: the return r, the vol index's log change dlogV, the return standardised by the walk-forward GJR forecast made before it (z), and log implied vol minus log GJR forecast vol at the open (vrp).
+- **Why the forecast made before the day.** The first version used the forecast made after the day (σ²[t+1]). Through the γ term that is a kinked function of the day's return, and the Gaussian atoms split up days from down days, each lasting about 2 days. Levels such as the vol level, used as change-free variables, were tiled by short atoms for the same reason.
+- **Atoms (regimes), at most 10.** They are added one at a time on a chronological 70/30 split. An addition is kept only if:
+  - the held-out per-day predictive log density beats the last kept K by 0.005 nats and by two block-bootstrap standard errors (`paired_power`);
+  - every atom earns at least 0.005 nats per day held out (the cost of `drop_atom`);
+  - every atom holds at least 2% of the days.
+
+  The first addition that fails ends the search. The kept K is chosen once, on the first training window, and refit with a warm start every 252 rows on rows before each origin only.
+- **Feeding the engine.** The simulated h-day (dS, dv) are whitened by their own covariance and given to `spectral_var`, beside Gaussian shocks with the same covariance. The series-trust gate, the Taylor-4 P&L and the exact repricing all see the regime mixture.
+- **Self-test** (`--selftest`):
+  - the likelihood matches enumeration;
+  - a known three-regime model is recovered: 3 of 3 atoms kept, vols within 15%, persistence within 0.04 of the sample path, decoded regimes agree on more than 85% of days;
+  - simulation reproduces the chain;
+  - features and filters never see ahead;
+  - the spectral feed is whitened.
+
+  `tests/test_bsm_hmm.py` pins the same, plus that the gate still hashes only `bsm_event.py`.
+
+**Walk-forward evidence: synthetic only.** FRED is blocked from this container and `data/` holds no prices, so nothing here says anything about real markets. The setup is `python bsm_hmm.py --demo`: 5-day VaR of a long unit position, the same 347 non-overlapping windows the engine's `run_horizon_backtest` scores (2016-11-08 .. 2023-07-03), and Gaussian shocks within regimes.
+
+| World | Model | Breach % at 95 / 97.5 / 99 | Kupiec p at 95 / 97.5 | Pinball vs path |
+|---|---|---|---|---|
+| GJR, skew-t (`synthetic_market`), no regimes | GJR path | 5.48 / 2.88 / 0.86 | 0.69 / 0.66 | — |
+| | HMM, 3 atoms | 3.17 / 2.02 / 0.86 | 0.09 / 0.55 | worse at every level, by 1.5–1.9 se |
+| Three persistent regimes (`regime_market`) | GJR path | 8.36 / 4.90 / 0.86 | 0.009 / 0.011 | — |
+| | HMM, 5 atoms | 4.32 / 2.02 / 1.15 | 0.55 / 0.55 | 95%: −4.0e-5 ± 1.4e-4; 99%: +5.1e-5 ± 3.1e-5 |
+
+- **Where GJR is true, GJR wins.** The HMM covers but is wider, and its pinball is worse. Its atoms there are a mixture for skew-t shocks rather than regimes: one lasts a day (a −0.90 r/dV correlation down-day atom).
+- **Where the regimes are true, the HMM fixes coverage that GJR fails.** GJR breaches 8.4% at 95% (Kupiec p 0.009) and 4.9% at 97.5% (p 0.011). Pinball is a draw at 95% and 97.5%, and slightly worse at 99%.
+- **Atoms in the regime world:**
+  - three regimes lasting 25, 12 and 8 days, at 8.7%, 12.6% and 28.7% annual vol (the truth is 10%, 18% and 45%, lasting 67, 29 and 14 days);
+  - two one- to two-day atoms on the days the vol index jumps with a switch (dlogV sd 0.46–0.49). That is how `regime_market` builds V, not a fault of the fit.
+- **Residual bootstrap (`--shocks fhs`)** changes little: in the regime world it breaches 4.03 / 1.44 / 0.58% (pinball −6.3e-5 ± 1.4e-4 at 95%), and in the GJR world it is a little wider again (2.88% at 95%, Kupiec p 0.050).
+- **Christoffersen.** At 99% in the regime world the HMM's breaches cluster (cc p 0.090). With 4 breaches in 347 windows, that is too few to read.
+- **The spectral feed.** Its series-trust gate chose exact repricing in both worlds, and the HMM and Gaussian VaRs of a 21-day ATM digital stay close (0.297 against 0.317 at 95% in the GJR world). At a 5-day horizon the digital's P&L is dominated by where S lands, so the shape of the shocks matters less than for the return itself.
+
+Open: run it on the eight FRED underlyings when the data is reachable (`--data data --underlying SPX`), with `--shocks fhs` beside `gauss`. If it covers where GJR does not, it would enter the forward journal as a challenger by dated amendment, like the path forecasts, never by replacing a pre-registered model.
+
 ## Choices made where the paper is silent
 
 - **Skew sign.** The smile is σ_K = v − β ln(F/K), exactly as the paper writes it, so equity skew needs β < 0. The default is −0.3.
