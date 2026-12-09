@@ -187,6 +187,42 @@ def meters_snapshot(state_dir: Path, root: Path = REPO_ROOT, *, session_id: str 
                     now=now)
 
 
+def meter_bindings(root: Path = REPO_ROOT) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+    """(catalogue hash, rows, bindings): every desk meter bound to its chart and BI function.
+
+    Limits a meter's headroom is read against (the kill-switch drawdown, the heat cap, the card TTL) come
+    from the settings this process runs with, so the desk measures against the limits the Router enforces.
+    """
+    from ..atlas.meter_bi import bindings, limits_from_settings
+    from ..config.settings import get_settings
+    cat_id, rows = catalog_rows(root)
+    return cat_id, rows, bindings(rows, limits_from_settings(get_settings()))
+
+
+def meter_chart(state_dir: Path | None, meter_id: str, root: Path = REPO_ROOT, *,
+                session_id: str | None = None, since: datetime | None = None,
+                now: datetime | None = None) -> dict[str, Any] | None:
+    """One meter's chart series and BI figures from the journals; None for an id the atlas lacks."""
+    from ..atlas.meter_bi import meter_report
+    _, rows, binds = meter_bindings(root)
+    b = binds.get(meter_id)
+    if b is None:
+        return None
+    support = next((str(r["support"]) for r in rows if r["id"] == meter_id), "")
+    now = now or datetime.now(UTC)
+    return meter_report(b, Path(state_dir) if state_dir is not None else None, session_id=session_id,
+                        since=since, until=now, support=support, now=now)
+
+
+def chart_query(state_dir: Path | None, text: str, root: Path = REPO_ROOT, *,
+                session_id: str | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """A plain-words chart request drawn from the journals. Raises ``QueryRefused`` rather than guess."""
+    from ..atlas.chart_query import parse, run
+    _, rows, binds = meter_bindings(root)
+    q = parse(text, rows, now=now or datetime.now(UTC))
+    return run(q, rows, binds, Path(state_dir) if state_dir is not None else None, session_id=session_id)
+
+
 # --------------------------------------------------------------------------- IB access
 
 

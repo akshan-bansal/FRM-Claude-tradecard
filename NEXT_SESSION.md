@@ -432,6 +432,12 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   cancel; each a scoped token plus a `LedgerEvent` first); a bridge token in `deploy/compose.yaml` and
   `mint-secrets.sh`; the card reporting its own screen; one telemetry and token story across the shim and
   the agent; the EmergentExtraction adapter, once its code is in reach.
+- Desk panel ATLAS (landed 2026-12-09, SPEC_VERSION 1.3.0): every meter bound to a chart and a BI function,
+  `/v1/atlas/{bindings,meters/{id},query}`, the Port.os Desk Panel rows run (400/400). Open: 13 of 120 meters
+  have a journal behind them, the rest draw empty until heat, VaR, IB access and the device are journaled;
+  the panel's full token also reaches `POST /v1/basket/propose` (queues a proposal, approves nothing), so a
+  desk scope belongs with the token-scope fix; the Desk Assistant could answer from `/v1/atlas/query` with
+  the rows, once a read-scoped token opens the atlas routes.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
 
 ### Parked (revisit only on a reason)

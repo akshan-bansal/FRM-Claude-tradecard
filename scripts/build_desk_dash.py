@@ -591,6 +591,29 @@ def atlas(state: Path) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, 
     return meters, snaps, pin
 
 
+def atlas_bi(state: Path, meters: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Every meter's chart binding, and its chart series and BI figures over the newest session.
+
+    The same functions the shim serves live (atlas/meter_bi.py), run once over ``state/`` so a page
+    opened as a file still shows each meter's chart. A contradictory journal bakes no figures at all.
+    """
+    if not meters:
+        return [], {}
+    from trading_live_claude.atlas.meter_bi import meter_report
+    from trading_live_claude.execution.desk_feed import meter_bindings
+    _, rows, binds = meter_bindings(ROOT)
+    now = datetime.now(UTC)
+    support = {r["id"]: r["support"] for r in rows}
+    out: dict[str, Any] = {}
+    try:
+        for mid, b in binds.items():
+            out[mid] = meter_report(b, state, until=now, support=support.get(mid, ""), now=now, max_points=240)
+    except Exception as exc:           # a contradictory journal is reported, not rounded off
+        print(f"[dash] atlas BI: no figures baked, {type(exc).__name__}: {exc}")
+        out = {}
+    return [b.to_dict() for b in binds.values()], out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--state-dir", type=Path, default=ROOT / "state")
@@ -600,6 +623,7 @@ def main() -> int:
 
     data = build(args.state_dir)
     data["meters"], data["meter_snapshots"], data["meters_pin"] = atlas(args.state_dir)
+    data["meter_bindings"], data["meter_bi"] = atlas_bi(args.state_dir, data["meters"])
     data["built_at"] = datetime.now(UTC).isoformat()
     page = args.template.read_text(encoding="utf-8")
     if "__DATA__" not in page:
@@ -614,6 +638,9 @@ def main() -> int:
     a, t, sc, g = data["approvals"], data["trades"], data["scope"], data["graph"]
     print(f"[dash] atlas: {len(data['meters'])} defined meters · snapshots: "
           f"{', '.join(data['meter_snapshots']) or 'none'}")
+    observed = sum(1 for r in data["meter_bi"].values() if r["status"] == "OBSERVED")
+    print(f"[dash] atlas BI: {len(data['meter_bindings'])} meters bound to a chart and a BI function · "
+          f"{observed} with journal readings")
     print(f"[dash] {data['fill_count']} fills · {sc['sessions_used']} of {sc['sessions_seen']} "
           f"sessions fit to aggregate · {len(data['symbols'])} symbols")
     for reason, n in sc["excluded"]:

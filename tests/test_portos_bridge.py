@@ -169,7 +169,8 @@ def test_without_a_bridge_token_only_the_full_token_opens_it(tmp_path: Path) -> 
 def test_the_route_is_in_the_published_spec(tmp_path: Path) -> None:
     client, _ = _app(tmp_path)
     spec = client.get("/openapi.json").json()
-    assert spec["info"]["version"] == SPEC_VERSION == "1.2.0"       # the bridge arrived in 1.2.0
+    assert spec["info"]["version"] == SPEC_VERSION                   # the bridge arrived in 1.2.0
+    assert tuple(int(x) for x in SPEC_VERSION.split(".")) >= (1, 2, 0)
     assert "get" in spec["paths"]["/v1/bridge/prompts"]
     assert set(spec["paths"]["/v1/bridge/prompts"]) == {"get"}
 

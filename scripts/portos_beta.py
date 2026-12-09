@@ -559,13 +559,349 @@ def panel_no_link(rng: random.Random, _: Path, i: int) -> Case:
     return c
 
 
+# ----------------------------------------------------------------------------------------------- #
+# Realm 4 · Desk Panel · the ATLAS tab's charts, BI functions and chart query                     #
+# ----------------------------------------------------------------------------------------------- #
+# Journals come from paper sessions the engine records itself (scripts/desk_session.py: a PaperBroker
+# traded only through a paper Router, an approval.db answered by an Ed25519 card), on a simulated clock.
+# The oracle reads the catalogue CSV and those journals directly: it never asks atlas/ what a meter is.
+
+DESK_CATALOG = ROOT / "OS-InvestmentIntelligenceDashboard" / "meter_catalog.csv"
+DESK_HOURS = (6.0, 2.0, 30.0, 1.5)            # one session spans two UTC days, one is barely an hour
+_DESK: dict[str, Any] = {}
+
+# How a person names the meters a journal carries (written from the catalogue's definitions).
+SAY = {"001": ["nav", "equity"], "002": ["cash"], "003": ["p&l", "pnl"], "006": ["net exposure"],
+       "009": ["drawdown"], "010": ["recovery"], "081": ["intents"], "084": ["pending prompts"],
+       "085": ["accepted"], "086": ["declined"], "088": ["fills"], "100": ["passbook"], "112": ["queue"]}
+CUMULATIVE = {"081", "085", "086", "088", "100"}                   # counts that only grow
+JUNK = ["banana", "weather", "moonshot", "zebra crossing", "qwzx", "horoscope"]
+
+
+def _desk() -> dict[str, Any]:
+    if not _DESK:
+        from fastapi.testclient import TestClient
+        if str(ROOT / "scripts") not in sys.path:
+            sys.path.insert(0, str(ROOT / "scripts"))
+        from desk_session import record
+
+        from trading_live_claude.execution import desk_feed
+        desk_feed.ib_access = lambda: {"checked_at": "", "configured_socket_port": None, "ports": [],
+                                       "stub": "portos_beta: no probe"}
+        root = Path(tempfile.mkdtemp(prefix="desk-sessions-"))
+        recs = [record(root / f"s{k}", seed=f"beta{k}", hours=h) for k, h in enumerate(DESK_HOURS)]
+        with DESK_CATALOG.open(newline="", encoding="utf-8") as fh:
+            cat = {r["id"]: r for r in csv.DictReader(fh)}
+        token = "desk-" + os.urandom(8).hex()
+        clients = []
+        for rec in recs:
+            reg = CardRegistry()
+            app = create_app(InMemoryApprovalStore(reg), reg, auth_token=token, state_dir=rec.state_dir,
+                             session_id=rec.session_id, account_currency="CAD",
+                             writeup_dir=Path(tempfile.mkdtemp()))
+            clients.append(TestClient(app))
+        _DESK.update(recs=recs, cat=cat, token=token, clients=clients, root=root)
+    return _DESK
+
+
+def _iso(raw: str) -> datetime:
+    return datetime.fromisoformat(str(raw).replace("Z", "+00:00")).astimezone(UTC)
+
+
+def _truth(rec: Any, mid: str, until: datetime) -> list[tuple[datetime, float]]:
+    """The meter's readings, worked out from the journal files and the catalogue's definition alone."""
+    st, sid = rec.state_dir, rec.session_id
+    out: list[tuple[datetime, float]] = []
+    if mid in ("001", "002", "003", "006", "009", "010"):
+        with (st / "paper_equity.csv").open(newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                if r["session_id"] != sid:
+                    continue
+                eq, pv, peak = float(r["equity"]), float(r["positions_value"]), float(r["peak_equity"])
+                v = {"001": eq, "002": float(r["cash"]),
+                     "003": float(r["realized_pnl"]) + float(r["unrealized_pnl"]),
+                     "006": 100 * pv / eq if eq > 0 else None, "009": 100 * float(r["drawdown_pct"]),
+                     "010": 100 * eq / peak if peak > 0 else None}[mid]
+                if v is not None:
+                    out.append((_iso(r["ts"]), v))
+    elif mid == "088":
+        times = sorted(_iso(json.loads(x)["fill_time"]) for x in (st / "paper_fills.jsonl").read_text().splitlines()
+                       if x.strip() and json.loads(x).get("session_id") == sid and json.loads(x).get("fill_time"))
+        out = [(t, float(n)) for n, t in enumerate(times, 1)]
+    else:
+        import sqlite3
+        con = sqlite3.connect(f"file:{st / 'approval.db'}?mode=ro", uri=True)
+        rows = con.execute("SELECT intent_id, issued_at, expires_at, resolved_at, verdict FROM intents").fetchall()
+        con.close()
+        if mid in CUMULATIVE:
+            want = {"081": None, "085": "ACCEPT", "086": "DECLINE", "100": "any"}[mid]
+            ts = sorted(_iso(r[1]) if mid == "081" else _iso(r[3]) for r in rows
+                        if mid == "081" or (r[3] and r[4] and (want == "any" or r[4] == want)))
+            out = [(t, float(n)) for n, t in enumerate(ts, 1)]
+        else:                                   # 084 / 112: unresolved, unexpired prompts at each change
+            spans = [(_iso(r[1]), min(_iso(r[2]), _iso(r[3])) if r[3] and r[4] else _iso(r[2])) for r in rows]
+            moments = sorted({s for s, _ in spans} | {e for _, e in spans})
+            out = [(t, float(sum(1 for s, e in spans if s <= t < e))) for t in moments]
+    return [(t, v) for t, v in sorted(out, key=lambda p: p[0]) if t <= until]
+
+
+def _close(a: Any, b: Any) -> bool:
+    return isinstance(a, (int, float)) and isinstance(b, (int, float)) and abs(float(a) - float(b)) <= 1e-6 * max(1.0, abs(float(b)))
+
+
+def _check_series(c: Case, rec: Any, s: dict[str, Any], since: datetime | None, until: datetime) -> None:
+    """One series in an answer against the journals: points, readings and BI figures."""
+    mid = s["meter"]
+    truth = [(t, v) for t, v in _truth(rec, mid, until) if since is None or t >= since] if mid in SAY else []
+    if not truth:
+        c.check(s["status"] == "NO DATA", f"{mid} has no journal reading in the window but answered {s['status']}")
+        c.check(s["points"] == [] and s["kpis"] == [] and s.get("figure") is None,
+                f"{mid} with no data still carries points or figures")
+        return
+    c.check(s["status"] == "OBSERVED", f"{mid} has {len(truth)} journal readings but answered {s['status']}")
+    if s["status"] != "OBSERVED":
+        return
+    c.check(s["n"] == len(truth), f"{mid}: n {s['n']} != {len(truth)} journal readings in the window")
+    for p in s["points"]:
+        t = _iso(p[0])
+        c.check((since is None or t >= since) and t <= until, f"{mid}: point {p[0]} outside the window")
+        c.check(bool(p[2]) and p[2].get("journal") in ("paper_equity.csv", "paper_fills.jsonl", "approval.db"),
+                f"{mid}: point without a journal reference")
+    if s["shown"] == s["n"]:
+        got = [(_iso(p[0]), p[1]) for p in s["points"]]
+        c.check(len(got) == len(truth) and all(a[0] == b[0] and _close(a[1], b[1]) for a, b in zip(got, truth, strict=True)),
+                f"{mid}: points differ from the journal")
+    k = {x["key"]: x["value"] for x in s["kpis"]}
+    vals = [v for _, v in truth]
+    if mid in CUMULATIVE:
+        before = [v for t, v in _truth(rec, mid, until) if since is not None and t < since]
+        c.check(_close(k.get("total"), vals[-1]), f"{mid}: total {k.get('total')} != {vals[-1]}")
+        c.check(_close(k.get("added"), vals[-1] - (before[-1] if before else 0.0)),
+                f"{mid}: added {k.get('added')} != events in the window")
+    else:
+        c.check(_close(k.get("latest"), vals[-1]), f"{mid}: latest {k.get('latest')} != journal {vals[-1]}")
+        if len(vals) >= 2:
+            c.check(_close(k.get("high"), max(vals)) and _close(k.get("low"), min(vals)),
+                    f"{mid}: high/low differ from the journal")
+            c.check(_close(k.get("mean"), sum(vals) / len(vals)), f"{mid}: mean differs from the journal")
+
+
+def _request(rng: random.Random, cat: dict[str, Any], until: datetime) -> tuple[str, dict[str, Any]]:
+    """A plain-words chart request, and what it must be read as (from the catalogue, not the parser)."""
+    want: dict[str, Any] = {"junk": False, "win": (None, 0), "agg": None, "table": False}
+    n = rng.choice([1, 1, 1, 2, 2, 3, 5])
+    pool = list(SAY) if rng.random() < 0.7 else list(cat)
+    ids = [rng.choice(pool) for _ in range(n)]
+    words = []
+    for mid in ids:
+        form = rng.random()
+        if form < 0.35 and mid in SAY:
+            words.append(rng.choice(SAY[mid]))
+        elif form < 0.55:
+            words.append(rng.choice([f"meter {int(mid)}", f"#{mid}", mid]))
+        else:
+            words.append(cat[mid]["label"].lower())
+    want["meters"] = list(dict.fromkeys(ids))
+    text = words[0] + "".join(rng.choice([" and ", " vs ", ", "]) + w for w in words[1:])
+    win = rng.choice(["", "", "hours", "minutes", "today", "days", "since"])
+    if win == "hours":
+        h = rng.randint(1, 8)
+        text += f" over the last {h} hours"
+        want["win"] = ("hours", h)
+    elif win == "minutes":
+        m = rng.choice([15, 30, 45, 90])
+        text += f" in the past {m} minutes"
+        want["win"] = ("minutes", m)
+    elif win == "today":
+        text += " today"
+        want["win"] = ("today", 0)
+    elif win == "days":
+        d = rng.randint(1, 3)
+        text += f" last {d} days"
+        want["win"] = ("days", d)
+    elif win == "since":
+        day = (until - timedelta(days=rng.randint(0, 2))).date()
+        text += f" since {day.isoformat()}"
+        want["win"] = ("since", day)
+    agg = rng.choice([None, None, "mean", "max", "min", "added", "latest", "per_hour"])
+    lead = {"mean": "average ", "max": "max ", "min": "lowest ", "added": "how many ", "latest": "latest "}
+    if agg == "per_hour":
+        text += " per hour"
+    elif agg:
+        text = lead[agg] + text
+    want["agg"] = agg
+    if rng.random() < 0.08:
+        text += " as a table"
+        want["table"] = True
+    elif not agg:
+        text = rng.choice(["", "", "show me ", "plot ", "chart ", "what is "]) + text
+    if rng.random() < 0.15:
+        want["junk"] = True
+        text = rng.choice([text + " and " + rng.choice(JUNK), rng.choice(JUNK),
+                           f"meter {rng.randint(121, 999)}", text + " " + rng.choice(JUNK)])
+    return text, want
+
+
+def _since(win: tuple[str | None, Any], until: datetime) -> datetime | None:
+    """The window's start, from the request's words and the answer's own clock."""
+    kind, n = win
+    if kind is None:
+        return None
+    if kind == "today":
+        return until.replace(hour=0, minute=0, second=0, microsecond=0)
+    if kind == "since":
+        return datetime(n.year, n.month, n.day, tzinfo=UTC)
+    return until - timedelta(**{kind: n})
+
+
+def desk_chart_query(rng: random.Random, _: Path, i: int) -> Case:
+    d = _desk()
+    k = i % len(d["recs"])
+    rec, cl = d["recs"][k], d["clients"][k]
+    text, want = _request(rng, d["cat"], datetime.now(UTC))
+    r = cl.get("/v1/atlas/query", params={"q": text}, headers={"Authorization": f"Bearer {d['token']}"})
+    c = Case({"q": text, "session": k})
+    if want["junk"]:
+        body = r.json()
+        c.check(r.status_code == 422, f"unreadable request charted anyway ({r.status_code})")
+        c.check(isinstance(body.get("refused"), str) and body["refused"], "refusal without a reason")
+        c.check(all(x["meter"] in d["cat"] for x in body.get("candidates", [])), "candidate outside the catalogue")
+        return c
+    c.check(r.status_code == 200, f"readable request refused ({r.status_code}: {r.text[:120]})")
+    if r.status_code != 200:
+        return c
+    ans = r.json()
+    q = ans["query"]
+    until = _iso(q["until"])
+    c.check(q["meters"] == want["meters"], f"read meters {q['meters']}, asked for {want['meters']}")
+    exp = _since(want["win"], until)
+    if exp is None:
+        c.check(q["since"] is None, f"no window asked, read since {q['since']}")
+    else:
+        c.check(q["since"] is not None and abs((_iso(q["since"]) - exp).total_seconds()) < 1e-3,
+                f"window since {q['since']}, expected {exp.isoformat()}")
+    c.check(q["agg"] == want["agg"], f"figure read as {q['agg']}, asked for {want['agg']}")
+    units = {d["cat"][m]["unit"] for m in q["meters"]}
+    charts = {s["chart"] for s in ans["series"]}
+    if want["table"]:
+        c.check(ans["layout"] == "table", f"asked for a table, got {ans['layout']}")
+    elif len(units) > 1 or len(q["meters"]) > 4 or len(charts) > 1:
+        c.check(ans["layout"] == "multiples", f"{len(units)} units / {len(q['meters'])} meters drawn as {ans['layout']}")
+    else:
+        c.check(ans["layout"] == "overlay", f"one unit, {len(q['meters'])} meters drawn as {ans['layout']}")
+    since = _iso(q["since"]) if q["since"] else None
+    for s in ans["series"]:
+        _check_series(c, rec, s, since, until)
+        if want["agg"] and s["status"] == "OBSERVED" and s.get("figure") is not None:
+            c.check(s["figure"] in s["kpis"], f"{s['meter']}: the asked figure is not one of its BI figures")
+    return c
+
+
+def desk_traced(rng: random.Random, _: Path, i: int) -> Case:
+    d = _desk()
+    k = i % len(d["recs"])
+    rec, cl = d["recs"][k], d["clients"][k]
+    hdr = {"Authorization": f"Bearer {d['token']}"}
+    journaled = sorted(SAY)
+    mid = journaled[i % len(journaled)] if i % 5 else rng.choice(sorted(set(d["cat"]) - set(SAY)))
+    window = rng.choice([None, None, 3600, 3 * 3600, 86400])
+    snap = cl.get("/v1/meters/snapshot", headers=hdr).json()
+    r = cl.get(f"/v1/atlas/meters/{mid}", params={"window_s": window} if window else {}, headers=hdr)
+    c = Case({"meter": mid, "window_s": window, "session": k})
+    c.check(r.status_code == 200, f"/v1/atlas/meters/{mid} -> {r.status_code}")
+    if r.status_code != 200:
+        return c
+    rep = r.json()
+    until = _iso(rep["window"]["until"])
+    since = _iso(rep["window"]["since"]) if rep["window"]["since"] else None
+    _check_series(c, rec, rep, since, until)
+    reading = snap["readings"].get(mid)
+    if mid not in SAY:
+        c.check(reading is None, f"{mid}: the snapshot has a reading no journal carries")
+        return c
+    # Every point names its row, and the row says the same thing.
+    rows = list(csv.DictReader((rec.state_dir / "paper_equity.csv").open(newline="", encoding="utf-8")))
+    fills = (rec.state_dir / "paper_fills.jsonl").read_text().splitlines()
+    for p in rep["points"]:
+        ref = p[2]
+        if ref["journal"] == "paper_equity.csv":
+            row = rows[ref["row"] - 1]
+            c.check(row["ts"] == ref["ts"] and _iso(row["ts"]) == _iso(p[0]), f"{mid}: row {ref['row']} is not the point's row")
+        elif ref["journal"] == "paper_fills.jsonl":
+            line = json.loads(fills[ref["line"] - 1])
+            c.check(line["fill_time"] == ref["fill_time"] and line["session_id"] == rec.session_id,
+                    f"{mid}: line {ref['line']} is not the point's fill")
+        else:
+            c.check(bool(ref.get("intent_id") or "waiting" in ref), f"{mid}: approval point names no intent")
+    if window is None and rep["status"] == "OBSERVED":
+        c.check(reading is not None and _close(rep["points"][-1][1], reading["value"]),
+                f"{mid}: newest point {rep['points'][-1][1]} != snapshot {reading and reading['value']}")
+    return c
+
+
+# Read-only: a real shim thread, the built panel in headless Chromium, every request recorded.
+DESK_RO_ALLOWED = {("POST", "/v1/basket/analyze"), ("POST", "/v1/basket/propose")}
+
+
+def _desk_browser() -> dict[str, Any]:
+    if "ro" not in _DESK:
+        import hashlib
+        import socket as _socket
+        import subprocess
+
+        from trading_live_claude.execution.approval_server import start_shim_thread
+        d = _desk()
+        rec = d["recs"][0]
+        page = Path(tempfile.mkdtemp()) / "desk.html"
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "build_desk_dash.py"), "--state-dir",
+                        str(rec.state_dir), "--out", str(page)], check=True, capture_output=True, timeout=300)
+        with _socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        reg = CardRegistry()
+        store = InMemoryApprovalStore(reg)
+        start_shim_thread(store, reg, "127.0.0.1", port, auth_token=d["token"], desk_page=page,
+                          state_dir=rec.state_dir, session_id=rec.session_id, account_currency="CAD",
+                          writeup_dir=Path(tempfile.mkdtemp()))
+        watched = ["paper_equity.csv", "paper_fills.jsonl", "orders.jsonl", "approval.db"]
+        digest = lambda: {f: hashlib.sha256((rec.state_dir / f).read_bytes()).hexdigest() for f in watched}  # noqa: E731
+        before = digest()
+        import time
+        for _ in range(100):                       # the thread binds within a moment
+            try:
+                with _socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                    break
+            except OSError:
+                time.sleep(0.05)
+        out = subprocess.run(["node", str(ROOT / "scripts" / "desk_readonly.cjs"), f"http://127.0.0.1:{port}",
+                              d["token"], "60", "20261209"], capture_output=True, text=True, timeout=1500)
+        if out.returncode:
+            raise RuntimeError(f"desk_readonly.cjs failed: {out.stderr[-600:]}")
+        _DESK["ro"] = json.loads(out.stdout)
+        _DESK["ro_changed"] = [f for f, h in digest().items() if before[f] != h]
+    return _DESK["ro"]
+
+
+def desk_read_only(rng: random.Random, _: Path, i: int) -> Case:
+    ro = _desk_browser()
+    rec = ro["cases"][i]
+    c = Case(rec["inputs"])
+    for p in rec["problems"]:
+        c.check(False, p)
+    for m, path in rec["writes"]:
+        c.check((m, path) in DESK_RO_ALLOWED, f"the panel sent {m} {path}")
+    if i == 0:
+        c.check(not _DESK["ro_changed"], f"journals changed while the panel was driven: {_DESK['ro_changed']}")
+    return c
+
+
 def shim_contract(rng: random.Random, _: Path, i: int) -> Case:
     s = shim()
     cl, tok = s["client"], s["token"]
     spec = cl.get("/openapi.json").json()
     v1 = sorted((p, m) for p, ms in spec["paths"].items() for m in ms if p.startswith("/v1/"))
     path, method = v1[i % len(v1)]
-    concrete = path.replace("{intent_id}", "nope").replace("{card_id}", "nope").replace("{ref}", "nope")
+    concrete = path.replace("{intent_id}", "nope").replace("{card_id}", "nope").replace("{ref}", "nope").replace("{meter_id}", "nope")
     legacy = i % 3 == 0
     url = concrete[3:] if legacy else concrete
     r = cl.request(method.upper(), url, json={})
@@ -1038,11 +1374,15 @@ def plan() -> list[tuple[Row, Callable[..., Case] | None]]:
            "Failure modes are documented, not classified by code."), None),
         (R("Thesis & Intel", "Stale intel sources lower confidence", 80, "not_run",
            "intel/reliability.py exists; needs fixtures from a real intel run."), None),
-        (R("Desk Panel", "Request to chart query", 180, "not_built", "No plain-words chart query in the engine."), None),
-        (R("Desk Panel", "Every figure traced to a journal", 100, "not_run", "Needs a recorded session to trace."), None),
+        (R("Desk Panel", "Request to chart query", 180, "run",
+           "Plain words against /v1/atlas/query on four recorded paper sessions; the oracle reads the journals."),
+         desk_chart_query),
+        (R("Desk Panel", "Every figure traced to a journal", 100, "run",
+           "/v1/atlas/meters/{id} and the snapshot on recorded sessions; every point's row is opened."), desk_traced),
         (R("Desk Panel", "No link, no queue", 60, "run", "Against the shim's /desk and /v1 routes."), panel_no_link),
-        (R("Desk Panel", "Read-only: no write route", 60, "not_run",
-           "Needs the built panel in a browser; the token it holds is tested under HUD & Web Application — Access."), None),
+        (R("Desk Panel", "Read-only: no write route", 60, "run",
+           "The built panel in headless Chromium against a live shim thread; every request is recorded."),
+         desk_read_only),
         # Realm 5
         (R(ACCESS, "API contract: /v1 routes, SPEC_VERSION", 120, "run"), shim_contract),
         (R(ACCESS, "Bearer tokens and scopes", 160, "run"), shim_tokens),

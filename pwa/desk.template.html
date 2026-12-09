@@ -175,6 +175,41 @@
   dialog.mt dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   dialog.mt a { color: var(--accent); }
   dialog.mt .close { margin-top: 13px; text-align: right; }
+  dialog.mt { max-height: 92vh; overflow-y: auto; }
+  /* ---- atlas: each meter's bound chart + BI function, and the plain-words chart query ---- */
+  .mt-ask { display: flex; gap: 8px; margin-top: 9px; }
+  .mt-ask input, .mt-ask button, .bi-win button, .bi-cand, .bi-tog {
+           font-family: var(--mono); font-size: 10.5px; color: var(--ink); background: var(--surface-2);
+           border: 1px solid var(--line); border-radius: 2px; padding: 5px 8px; cursor: pointer; }
+  .mt-ask input { flex: 1; min-width: 0; cursor: text; }
+  .mt-ask button { color: var(--accent); letter-spacing: 0.08em; }
+  .mt-eg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .mt-eg button { font-family: var(--mono); font-size: 9.5px; color: var(--muted); background: none;
+           border: 1px dashed var(--line); border-radius: 2px; padding: 3px 7px; cursor: pointer; }
+  .mt-eg button:hover, .bi-cand:hover, .bi-tog:hover, .bi-win button:hover { color: var(--ink); border-color: var(--accent); }
+  .bi-win { display: flex; gap: 4px; margin: 12px 0 0; }
+  .bi-win button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .bi-q { font-size: 11px; color: var(--ink-2); margin: 12px 0 6px; }
+  .bi-q b { font-family: var(--mono); font-size: 9px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted);
+           margin-right: 7px; }
+  .bi-svg svg { display: block; width: 100%; height: auto; touch-action: none; }
+  .bi-none { font-family: var(--mono); font-size: 10.5px; color: var(--muted); border: 1px dashed var(--line);
+           border-radius: 2px; padding: 9px 10px; margin: 6px 0 0; }
+  .bi-kpis { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); margin-top: 8px; }
+  .bi-kpi { border: 1px solid var(--line); border-radius: 2px; padding: 5px 7px; min-width: 0; }
+  .bi-kpi.ask { border-color: var(--accent); }
+  .bi-kpi .l { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.1em; color: var(--muted); }
+  .bi-kpi .v { font-family: var(--mono); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .bi-kpi .u { font-size: 9px; color: var(--muted); }
+  .bi-kpi .h { font-size: 9px; line-height: 1.25; color: var(--muted); margin-top: 2px; }
+  .bi-read { font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin: 0 0 6px; }
+  .bi-read b { color: var(--ink); font-weight: 500; }
+  .bi-mult { display: grid; gap: 9px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .bi-mult section { background: var(--ground); }
+  .bi-tbl { max-height: 240px; overflow: auto; margin-top: 8px; }
+  .bi-cands { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+  .bi-tog { font-size: 9.5px; margin-top: 8px; }
+  #mt-answer { margin-top: 10px; }
 
   /* the atlas kept a print path when it was its own page; printing repaints the tokens light
      and drops the chrome, so whichever tab is open prints as a document. */
@@ -540,6 +575,18 @@
           <p class="note" id="mt-pin"></p>
         </div>
       </section>
+      <section aria-label="Chart query">
+        <div class="head">CHART QUERY · ASK IN PLAIN WORDS<span class="n" id="mt-ask-src"></span></div>
+        <div class="body">
+          <form class="mt-ask" id="mt-ask" role="search" autocomplete="off">
+            <input id="mt-q" maxlength="300" aria-label="Chart request"
+                   placeholder="e.g. drawdown over the last 6 hours · accepted vs declined today · meter 88">
+            <button type="submit">CHART</button>
+          </form>
+          <div class="mt-eg" id="mt-eg"></div>
+          <div id="mt-answer" aria-live="polite"></div>
+        </div>
+      </section>
       <div class="mt-grid" id="mt-grid"></div>
       <section aria-label="What the atlas does not claim">
         <div class="head">WHAT THE ATLAS DOES NOT CLAIM</div>
@@ -549,7 +596,11 @@
           identity and lifecycle meters are status tiles, not percentages. A snapshot is a file, not a
           streaming connection — it is parsed in this page, nothing is uploaded, no broker is contacted, and
           a reading without a source, a scope and a status is rejected along with the whole file. Click any
-          tile for its definition, unit, scale and source journal.</p></div>
+          tile for its definition, unit, scale and source journal.</p>
+          <p class="note">Every meter is bound to one chart (line, band, step or timeline) and one business-intelligence
+          function (level, bounded, flow or state) that answers a fixed question about it. Both are computed from journal
+          rows only, and every point names the row it came from. A meter no journal carries yet keeps its chart and its
+          function, and both answer NO DATA: no axis, no zero, no estimate.</p></div>
       </section>
     </div>
   </div>
@@ -588,6 +639,7 @@
 <dialog class="mt" id="mt-detail" aria-labelledby="mt-dtitle">
   <h3 id="mt-dtitle"></h3>
   <dl id="mt-dbody"></dl>
+  <div id="mt-dbi"></div>
   <div class="close"><button id="mt-close">CLOSE</button></div>
 </dialog>
 
@@ -1406,11 +1458,13 @@ function mtRender() {
       const x = mtReading(r);
       const v = x ? (typeof x.value === "number" ? Number(x.value.toFixed(3)).toLocaleString("en-CA")
                                                  : String(x.value)) : "—";
-      return `<button class="mt-tile" data-mt="${esc(r.id)}" title="${esc(r.label)}">${mtGauge(r, x)}
+      const bd = MT_BIND[r.id];
+      return `<button class="mt-tile" data-mt="${esc(r.id)}" title="${esc(r.label + (bd ? " · " + bd.chart + " · " + bd.family : ""))}">${mtGauge(r, x)}
         <div class="mt-id">${esc(r.id)}</div><div class="mt-label">${esc(r.label)}</div>
         <div class="mt-val ${x ? "has" : ""}">${esc(v)}</div>
         <div class="mt-st">${esc(x ? (x.unit ?? r.unit) : r.unit)}</div>
-        <div class="mt-st">${esc(x ? x.status : "NO DATA")}</div></button>`;
+        <div class="mt-st">${esc(x ? x.status : "NO DATA")}</div>
+        <div class="mt-st">${esc(MT_BIND[r.id] ? MT_BIND[r.id].chart.toUpperCase() : "")}</div></button>`;
     }).join("");
     return `<section aria-label="${esc(g)}"><div class="head">${String(i + 1).padStart(2, "0")} ·
       ${esc(g.toUpperCase())}<span class="n">${rows.length}</span></div>
@@ -1432,12 +1486,15 @@ function mtShow(id) {
     SUPPORT: r.support,
     READING: x ? JSON.stringify(x, null, 2) : "no measurement in the selected snapshot",
     SOURCE: r.source || "not located in production source",
+    CHART: MT_BIND[r.id] ? `${MT_BIND[r.id].chart} · ${MT_BIND[r.id].family} BI` : "no binding in this build",
   };
   $("mt-dbody").innerHTML = Object.entries(rows)
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")
     + (r.url ? `<dt>PINNED</dt><dd><a href="${esc(r.url)}" target="_blank" rel="noopener">`
         + "open the source at the reviewed commit</a></dd>" : "");
+  $("mt-detail").dataset.mt = r.id;
   $("mt-detail").showModal();
+  mtBi(r.id);
 }
 
 $("mt-grid").addEventListener("click", (e) => {
@@ -1518,6 +1575,271 @@ async function mtPollLive() {
     MT_LIVE_NOTE = "live readings unavailable — " + (err.message || "no answer from the shim");
     if (mtSel === "runtime") mtRender();
   }
+}
+/* ---------------- atlas · each meter's chart and BI function; the plain-words chart query ----------------
+   atlas/meter_bi.py binds every meter to one chart (line · band · step · timeline) and one BI function
+   (level · bounded · flow · state). Served from the shim, the dialog reads the meter's journal series and
+   figures live (GET /v1/atlas/meters/{id}); opened as a file, it shows what the build baked with the same
+   functions. A meter no journal carries draws no axis and no number, only its reason. The chart query is
+   parsed and drawn on the shim (GET /v1/atlas/query): it refuses what it cannot read, with candidates,
+   rather than guess a chart. Every request here is a GET; nothing on this tab writes. */
+const MT_BIND = Object.fromEntries((DATA.meter_bindings || []).map((b) => [b.meter, b]));
+const MT_BI = DATA.meter_bi || {};
+const BI_SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+const BI_STATES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s7)", "var(--s8)"];
+const BI_WINDOWS = [[0, "ALL"], [86400, "24 H"], [21600, "6 H"], [3600, "1 H"]];
+let biWindow = 0, biSeq = 0;
+
+async function shimAsk(path) {          /* like shimGet, but a refusal's body is the answer, not an error */
+  let token = null;
+  try { token = sessionStorage.getItem(SHIM_KEY); } catch { /* private mode */ }
+  const r = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store" });
+  let body = null;
+  try { body = await r.json(); } catch { /* not JSON */ }
+  return { status: r.status, body };
+}
+
+function biNum(v, unit) {
+  if (v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v))) return "—";
+  if (typeof v === "object") return Object.entries(v).map(([k, n]) => `${k} ${n}`).join(" · ");
+  if (typeof v === "string") return unit === "time" ? v.slice(0, 19).replace("T", " ") : v;
+  if (unit === "s") return v >= 3600 ? fmt(v / 3600, 1) + " h" : v >= 60 ? fmt(v / 60, 1) + " min" : fmt(v, 0) + " s";
+  const a = Math.abs(v);
+  const n = Number.isInteger(v) ? v.toLocaleString("en-CA") : fmt(v, a >= 1000 ? 0 : a >= 10 ? 2 : 3);
+  return unit === "%" ? n + "%" : unit === "pp" ? n + " pp" : n;
+}
+/* "account currency" is the catalogue's word; the session's own snapshot names the currency. */
+const biCcy = () => ((mtRuntime.readings || {})["001"] || {}).unit || "";
+const biUnit = (u) => (["%", "pp", "s", "time", "state"].includes(u) ? ""
+  : u === "account currency" ? biCcy() || u : u || "");
+const biT = (ms, day) => new Date(ms).toISOString().slice(day ? 5 : 11, 16).replace("T", " ");
+function biRef(ref) {
+  if (!ref) return "";
+  const at = ref.row != null ? `row ${ref.row}` : ref.line != null ? `line ${ref.line}`
+    : ref.intent_id ? `intent ${ref.intent_id}` : ref.waiting ? `${ref.waiting.length} waiting` : "";
+  return [ref.journal, at].filter(Boolean).join(" ") + (ref.column ? ` · ${ref.column}` : "");
+}
+function biSpan(w) {
+  const u = String(w.until).slice(0, 16).replace("T", " ");
+  return w.since ? `${String(w.since).slice(0, 16).replace("T", " ")} → ${u} UTC` : `every reading to ${u} UTC`;
+}
+
+/* One chart for one or more reports of the same chart kind (the shim only overlays like with like). */
+function biChart(reps, opt = {}) {
+  const W = opt.W || 640, H = opt.H || 150, L = 58, R = 72, T = 10, B = 20, id = "bi" + (++biSeq);
+  const S = reps.map((r, k) => ({ r, color: reps.length > 1 ? BI_SERIES[k % 4] : "var(--s1)",
+    p: r.points.map((q) => ({ t: Date.parse(q[0]), v: q[1], ref: q[2] })) }));
+  const all = S.flatMap((s) => s.p);
+  const until = Math.max(...reps.map((r) => Date.parse(r.window.until)));
+  const since = Math.min(...reps.map((r) => (r.window.since ? Date.parse(r.window.since) : Infinity)));
+  const t0 = Math.min(since, ...all.map((p) => p.t)), t1 = Math.max(until, ...all.map((p) => p.t));
+  const span = Math.max(1, t1 - t0), day = span > 20 * 36e5;
+  const x = (t) => L + ((t - t0) / span) * (W - L - R);
+  const kind = reps[0].chart;
+  let plot = "", legend = "";
+  if (kind === "timeline") {
+    const lane = (H - T - B) / S.length;
+    const states = [...new Set(all.map((p) => String(p.v)))];
+    plot = S.map((s, k) => s.p.map((p, i) => {
+      const xa = x(p.t), xb = x(i + 1 < s.p.length ? s.p[i + 1].t : t1);
+      return `<rect x="${xa.toFixed(1)}" y="${(T + k * lane + 2).toFixed(1)}" width="${Math.max(1.5, xb - xa - 2).toFixed(1)}"
+        height="${Math.max(4, lane - 4).toFixed(1)}" rx="2" fill="${BI_STATES[states.indexOf(String(p.v)) % BI_STATES.length]}"/>`;
+    }).join("") + `<text class="tick" x="${L - 6}" y="${(T + k * lane + lane / 2 + 3).toFixed(1)}" text-anchor="end">${esc(s.r.meter)}</text>`).join("");
+    legend = `<div class="legend">${states.map((st, i) => `<span><i style="background:${BI_STATES[i % BI_STATES.length]}"></i>${esc(st)}</span>`).join("")}</div>`;
+  } else {
+    const nums = all.map((p) => p.v).filter((v) => typeof v === "number");
+    const lim = reps.length === 1 && Number.isFinite(reps[0].limit) ? reps[0].limit : null;
+    const ext = lim === null ? nums : nums.concat([lim]);
+    let lo = Math.min(...ext), hi = Math.max(...ext);
+    if (kind === "step") lo = Math.min(0, lo);
+    const pad = (hi - lo) * 0.1 || Math.abs(hi) * 0.01 || 1;
+    if (kind !== "step") lo -= pad;
+    hi += pad;
+    const bd = reps.length === 1 ? reps[0].bounds : null;
+    if (bd) { lo = Math.max(lo, bd[0]); hi = Math.min(hi, bd[1]); }
+    const y = (v) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B);
+    const unit = reps[0].unit;
+    plot = [lo, (lo + hi) / 2, hi].map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>
+      <text class="tick" x="${L - 6}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${esc(biNum(v, unit))}</text>`).join("");
+    if (lim !== null) {
+      plot += `<line x1="${L}" x2="${W - R}" y1="${y(lim).toFixed(1)}" y2="${y(lim).toFixed(1)}" stroke="var(--muted)"
+        stroke-width="1" stroke-dasharray="4 3"/><text class="tick" x="${L + 4}" y="${(y(lim) - 4).toFixed(1)}">${esc(reps[0].limit_label)} ${esc(biNum(lim, unit))}</text>`;
+    }
+    const ends = [];
+    plot += S.map((s) => {
+      const p = s.p.filter((q) => typeof q.v === "number");
+      if (!p.length) return "";
+      let d = `M${x(p[0].t).toFixed(1)},${y(p[0].v).toFixed(1)}`;
+      for (let i = 1; i < p.length; i++) {
+        d += kind === "step" ? `H${x(p[i].t).toFixed(1)}V${y(p[i].v).toFixed(1)}` : `L${x(p[i].t).toFixed(1)},${y(p[i].v).toFixed(1)}`;
+      }
+      const ex = kind === "step" ? x(t1) : x(p.at(-1).t), ey = y(p.at(-1).v);
+      if (kind === "step") d += `H${ex.toFixed(1)}`;
+      ends.push({ ex, ey, text: biNum(p.at(-1).v, unit), color: s.color });
+      return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
+    }).join("");
+    ends.sort((a, b) => a.ey - b.ey);
+    for (let i = 1; i < ends.length; i++) ends[i].ey = Math.max(ends[i].ey, ends[i - 1].ey + 11);
+    plot += ends.map((e) => `<text class="dlabel" x="${(e.ex + 8).toFixed(1)}" y="${(e.ey + 3).toFixed(1)}">${esc(e.text)}</text>`).join("");
+    if (reps.length > 1) {
+      legend = `<div class="legend">${S.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.r.meter)} ${esc(s.r.label)}</span>`).join("")}</div>`;
+    }
+  }
+  const html = `${legend}<svg viewBox="0 0 ${W} ${H}" role="img" data-bi="${id}"
+    aria-label="${esc(reps.map((r) => r.label).join(", "))}, ${esc(kind)} chart">${plot}
+    <text class="tick" x="${L}" y="${H - 4}">${biT(t0, day)}</text>
+    <text class="tick" x="${W - R}" y="${H - 4}" text-anchor="end">${biT(t1, day)} UTC</text>
+    <line class="xh" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" stroke="var(--accent)" stroke-width="1" visibility="hidden"/>
+    <rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
+  const wire = (svg) => {
+    const xh = svg.querySelector(".xh"), hit = svg.querySelector(".hit");
+    hit.addEventListener("pointermove", (e) => {
+      const box = svg.getBoundingClientRect();
+      const t = t0 + (((e.clientX - box.left) / box.width) * W - L) / (W - L - R) * span;
+      const lines = [biT(t, true) + " UTC"];
+      let at = null;
+      for (const s of S) {
+        let q = null;
+        for (const p of s.p) { if (p.t <= t) q = p; else break; }
+        if (kind === "line" || kind === "band") {
+          q = s.p.reduce((best, p) => (best === null || Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best), null);
+        }
+        if (!q) { lines.push(`${s.r.meter} ${s.r.label}  no reading yet`); continue; }
+        at = at ?? q.t;
+        lines.push(`${s.r.meter} ${s.r.label}  ${biNum(q.v, s.r.unit)} ${biUnit(s.r.unit)}`.trimEnd()
+          + `\n  ${new Date(q.t).toISOString().slice(0, 19).replace("T", " ")} · ${biRef(q.ref)}`);
+      }
+      const gx = x(at ?? t);
+      xh.setAttribute("x1", gx); xh.setAttribute("x2", gx); xh.setAttribute("visibility", "visible");
+      showTip(lines.join("\n"), e.clientX, e.clientY);
+    });
+    hit.addEventListener("pointerleave", () => { hideTip(); xh.setAttribute("visibility", "hidden"); });
+  };
+  return { html, wire: [id, wire] };
+}
+
+function biKpis(rep, ask) {
+  if (!rep.kpis || !rep.kpis.length) return "";
+  return `<div class="bi-kpis">${rep.kpis.map((k) => `<div class="bi-kpi${ask && ask.key === k.key ? " ask" : ""}">
+    <div class="l">${esc(k.label.toUpperCase())}${ask && ask.key === k.key ? " · ASKED" : ""}</div>
+    <div class="v">${esc(biNum(k.value, k.unit))} <span class="u">${esc(biUnit(k.unit))}</span></div>
+    <div class="h">${esc(k.how)}${k.at ? " · " + esc(String(k.at).slice(0, 19).replace("T", " ")) : ""}</div></div>`).join("")}</div>`;
+}
+
+function biTable(reps, open) {
+  const rows = reps.flatMap((r) => r.points.map((p) => `<tr><td>${esc(String(p[0]).slice(0, 19).replace("T", " "))}</td>
+    <td>${esc(r.meter)}</td><td class="num">${esc(biNum(p[1], r.unit))}</td><td>${esc(biRef(p[2]))}</td></tr>`));
+  if (!rows.length) return "";
+  return `${open ? "" : '<button class="bi-tog" type="button">TABLE VIEW</button>'}<div class="bi-tbl"${open ? "" : " hidden"}>
+    <table><thead><tr><th>TIME (UTC)</th><th>METER</th><th class="num">VALUE</th><th>JOURNAL ROW</th></tr></thead>
+    <tbody>${rows.join("")}</tbody></table></div>`;
+}
+
+function biReport(rep, opt = {}) {
+  const head = `<p class="bi-q"><b>${esc(String(rep.chart).toUpperCase())} · ${esc(String(rep.family).toUpperCase())}</b>${esc(rep.question)}</p>`;
+  if (rep.status !== "OBSERVED") {
+    return { html: head + `<p class="bi-none">NO DATA · ${esc(rep.reason)}</p>`, wires: [] };
+  }
+  const c = biChart([rep], opt);
+  const drawn = rep.shown < rep.n ? `, ${rep.shown} drawn` : "";
+  return { wires: [c.wire], html: head + `<div class="bi-svg">${c.html}</div>`
+    + `<p class="note">${rep.n} readings${drawn} · ${esc(biSpan(rep.window))}${rep.source ? " · " + esc(rep.source) : ""}.
+       Hover the chart for the journal row behind each reading.</p>` + biKpis(rep, opt.ask) };
+}
+
+function biMount(el, html, wires) {
+  hideTip();                       /* a tip from the chart being replaced must not outlive it */
+  el.innerHTML = html;
+  for (const [id, fn] of wires) { const svg = el.querySelector(`[data-bi="${id}"]`); if (svg) fn(svg); }
+}
+
+async function mtBi(id) {
+  const el = $("mt-dbi"), b = MT_BIND[id];
+  if (!b) { el.innerHTML = '<p class="bi-none">No chart binding was baked into this build.</p>'; return; }
+  const win = SHIM ? `<div class="bi-win" role="group" aria-label="Window">${BI_WINDOWS.map(([s, l]) =>
+    `<button type="button" data-win="${s}" aria-pressed="${s === biWindow}">${l}</button>`).join("")}</div>` : "";
+  let rep = null, from = "";
+  if (SHIM) {
+    el.innerHTML = win + '<p class="note">reading the journals…</p>';
+    const { status, body } = await shimAsk(`/v1/atlas/meters/${encodeURIComponent(id)}${biWindow ? "?window_s=" + biWindow : ""}`);
+    if (status === 200 && body) { rep = body; from = "Live from the session's journals."; }
+    else from = `Live read refused (${status}${body && (body.reason || body.detail) ? ": " + (body.reason || body.detail) : ""}).`;
+  }
+  if (!rep && MT_BI[id] && !biWindow) { rep = MT_BI[id]; from += (from ? " " : "") + "Baked at build time from state/."; }
+  if ($("mt-detail").dataset.mt !== id) return;            /* the dialog has moved on */
+  if (!rep) { el.innerHTML = win + `<p class="bi-none">${esc(from || "No report for this meter in this build.")}</p>`; return; }
+  const r = biReport(rep);
+  biMount(el, win + r.html + biTable([rep]) + `<p class="note">${esc(from)}</p>`, r.wires);
+}
+$("mt-dbi").addEventListener("click", (e) => {
+  const w = e.target.closest("[data-win]");
+  if (w) { biWindow = Number(w.dataset.win); mtBi($("mt-detail").dataset.mt); return; }
+  const t = e.target.closest(".bi-tog");
+  if (t) { const tb = t.nextElementSibling; tb.hidden = !tb.hidden; t.textContent = tb.hidden ? "TABLE VIEW" : "HIDE TABLE"; }
+});
+
+function mtAnswer(ans) {
+  const q = ans.query, S = ans.series, wires = [];
+  const figs = q.agg ? S.map((s) => s.figure
+      ? `${s.meter} ${s.label}: <b>${esc(biNum(s.figure.value, s.figure.unit))} ${esc(biUnit(s.figure.unit))}</b> (${esc(s.figure.how)})`
+      : `${s.meter} ${s.label}: no '${esc(q.agg.replace("_", " "))}' figure in this window`).join(" · ") : "";
+  let html = `<p class="bi-read">READ AS <b>${S.map((s) => esc(s.meter + " " + s.label)).join(", ")}</b> · ${esc(q.window)}`
+    + `${q.agg ? " · figure " + esc(q.agg.replace("_", " ")) : ""} · ${esc(ans.layout)}</p>`
+    + (figs ? `<p class="bi-read">${figs}</p>` : "");
+  const obs = S.filter((s) => s.status === "OBSERVED");
+  if (ans.layout === "overlay" && obs.length) {
+    const c = biChart(obs);
+    wires.push(c.wire);
+    html += `<div class="bi-svg">${c.html}</div>` + S.map((s) => `<p class="bi-q"><b>${esc(s.meter)} · ${esc(String(s.chart).toUpperCase())} · ${esc(String(s.family).toUpperCase())}</b>${esc(s.question)}</p>`
+      + (s.status === "OBSERVED" ? biKpis(s, s.figure) : `<p class="bi-none">NO DATA · ${esc(s.reason)}</p>`)).join("")
+      + biTable(obs);
+  } else if (ans.layout === "table") {
+    html += biTable(obs, true) + S.map((s) => (s.status === "OBSERVED" ? biKpis(s, s.figure) : `<p class="bi-none">${esc(s.meter)} NO DATA · ${esc(s.reason)}</p>`)).join("");
+  } else {
+    html += `<div class="bi-mult">${S.map((s) => {
+      const r = biReport(s, { W: 440, H: 128, ask: s.figure });
+      wires.push(...r.wires);
+      return `<section><div class="head">${esc(s.meter)} · ${esc(String(s.label).toUpperCase())}<span class="n">${esc(biUnit(s.unit) || s.unit)}</span></div>
+        <div class="body">${r.html}</div></section>`;
+    }).join("")}</div>` + biTable(obs);
+  }
+  html += ans.notes.map((n) => `<p class="note">${esc(n)}</p>`).join("");
+  biMount($("mt-answer"), html, wires);
+}
+
+async function mtAsk(text) {
+  const out = $("mt-answer");
+  if (!text.trim()) return;
+  if (!SHIM) {
+    out.innerHTML = '<p class="bi-none">The chart query reads the running session\'s journals through the shim. '
+      + "Opened as a file this page has no session to ask: open it from the shim's /desk. Each meter's own chart "
+      + "and figures, baked at build time, are on its tile.</p>";
+    return;
+  }
+  out.innerHTML = '<p class="note">reading the journals…</p>';
+  let res;
+  try { res = await shimAsk("/v1/atlas/query?q=" + encodeURIComponent(text)); }
+  catch (err) { out.innerHTML = `<p class="bi-none">No answer from the shim: ${esc(err.message)}</p>`; return; }
+  const { status, body } = res;
+  if (status === 200 && body && body.series) return mtAnswer(body);
+  const why = body && (body.refused || body.detail) ? (body.refused || JSON.stringify(body.detail)) : "HTTP " + status;
+  const cands = body && body.candidates && body.candidates.length
+    ? `<div class="bi-cands">${body.candidates.map((c) => `<button class="bi-cand" type="button" data-q="${esc(c.label)}">${esc(c.meter)} ${esc(c.label)} · ${esc(c.group)}</button>`).join("")}</div>` : "";
+  out.innerHTML = `<p class="bi-none">NOT CHARTED · ${esc(why)}</p>${cands}`;
+}
+const MT_EXAMPLES = ["drawdown over the last 6 hours", "accepted vs declined today", "fills per hour",
+                     "nav and cash", "max exposure last 3 hours", "risk controls"];
+$("mt-eg").innerHTML = MT_EXAMPLES.map((t) => `<button type="button" data-q="${esc(t)}">${esc(t)}</button>`).join("");
+$("mt-ask-src").textContent = SHIM ? "drawn from the session's journals" : "needs the running session";
+$("mt-ask").addEventListener("submit", (e) => { e.preventDefault(); mtAsk($("mt-q").value); });
+for (const id of ["mt-eg", "mt-answer"]) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("[data-q]");
+    if (b) { $("mt-q").value = b.dataset.q; mtAsk(b.dataset.q); return; }
+    const t = e.target.closest(".bi-tog");
+    if (t) { const tb = t.nextElementSibling; tb.hidden = !tb.hidden; t.textContent = tb.hidden ? "TABLE VIEW" : "HIDE TABLE"; }
+  });
 }
 const MT_PIN = DATA.meters_pin || {};
 $("mt-pin").textContent = MT.length ? (MT_PIN.text || "") : "";

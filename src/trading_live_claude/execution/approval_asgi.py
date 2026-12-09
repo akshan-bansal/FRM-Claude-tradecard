@@ -27,6 +27,9 @@ Route surface (same as before this port):
     POST   /v1/basket/propose   (desk: queue a basket for the card; approves nothing)
     GET    /v1/ib/access        (desk: which IB ports answer right now)
     GET    /v1/meters/snapshot  (desk: atlas readings from the journals)
+    GET    /v1/atlas/bindings   (desk: each meter's chart kind and BI function)
+    GET    /v1/atlas/meters/{meter_id} (desk: one meter's journal series and BI figures)
+    GET    /v1/atlas/query      (desk: a plain-words chart request; 422 with candidates when unread)
     GET    /v1/desk/page        (desk: the built QuantPort.io page)
     GET    /v1/device           (HUD: this host's CPU, memory, storage, temperature, links; read scope)
     GET    /v1/hud/page         (HUD: the Port.os page; read scope)
@@ -57,7 +60,7 @@ import secrets
 import socket
 import sys
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -74,7 +77,9 @@ from .router import OrderIntent
 # `cursor` and `more` beside `prompts`. Additive: a 1.0 client sends neither and is served as before.
 # 1.2.0 (2026-12-09): GET /v1/bridge/prompts, the read-only queue view for the Port.os agent, behind its own
 # bridge token (contracts/portos_bridge.v1.json). Additive: no existing route or body changes.
-SPEC_VERSION = "1.2.0"
+# 1.3.0 (2026-12-09): GET /v1/atlas/bindings, /v1/atlas/meters/{meter_id} and /v1/atlas/query, the ATLAS
+# tab's per-meter charts and BI and its plain-words chart query. Additive and read-only.
+SPEC_VERSION = "1.3.0"
 DEFAULT_DESK_PAGE = Path(__file__).resolve().parents[3] / "pwa" / "desk.html"
 DEFAULT_HUD_PAGE = Path(__file__).resolve().parents[3] / "OS-InvestmentIntelligenceDashboard" / "Port.os Desktop.html"
 
@@ -760,6 +765,57 @@ def create_app(
         except Exception as exc:       # a contradictory journal is reported, not rounded off
             return JSONResponse({"schema_version": 1, "mode": "UNREADABLE", "readings": {},
                                  "notes": [f"{type(exc).__name__}: {exc}"]}, status_code=409)
+
+    # Each meter's bound chart and BI function, and the plain-words chart query, over the same journals.
+    # Read-only like the snapshot: they read state/ and approval.db (read-only URI) and write nothing.
+    def _journals() -> Path | None:
+        return Path(state_dir) if state_dir is not None else None
+
+    @app.get("/v1/atlas/bindings", dependencies=[Auth], tags=["desk"])
+    def atlas_bindings():
+        from .desk_feed import meter_bindings
+        cat_id, _, binds = meter_bindings()
+        return {"catalog": cat_id, "bindings": [b.to_dict() for b in binds.values()]}
+
+    @app.get("/v1/atlas/meters/{meter_id}", dependencies=[Auth], tags=["desk"])
+    def atlas_meter(meter_id: str, since: str | None = None,
+                    window_s: Annotated[float | None, Query(gt=0, le=366 * 86400)] = None):
+        """One meter's chart series (every point carries its journal row) and its BI figures."""
+        from ..atlas.meter_bi import JournalError
+        from .desk_feed import meter_chart
+        now = datetime.now(UTC)
+        start = None
+        if since is not None:
+            try:
+                start = datetime.fromisoformat(since.replace("Z", "+00:00"))
+            except ValueError:
+                raise HTTPException(422, "since is not an ISO time") from None
+            start = start.replace(tzinfo=UTC) if start.tzinfo is None else start
+            if start > now:
+                raise HTTPException(422, "since is in the future")
+        elif window_s is not None:
+            start = now - timedelta(seconds=window_s)
+        try:
+            out = meter_chart(_journals(), meter_id, session_id=session_id, since=start, now=now)
+        except JournalError as exc:
+            return JSONResponse({"meter": meter_id, "status": "UNREADABLE", "reason": str(exc)}, status_code=409)
+        if out is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"the atlas has no meter {meter_id!r}")
+        return out
+
+    @app.get("/v1/atlas/query", dependencies=[Auth], tags=["desk"])
+    def atlas_query(q: Annotated[str, Query(min_length=1, max_length=300)]):
+        """A plain-words chart request. Refused with candidates (422) rather than guessed."""
+        from ..atlas.chart_query import QueryRefused
+        from ..atlas.meter_bi import JournalError
+        from .desk_feed import chart_query
+        try:
+            return chart_query(_journals(), q, session_id=session_id)
+        except QueryRefused as exc:
+            return JSONResponse(exc.to_dict(), status_code=422)
+        except JournalError as exc:
+            return JSONResponse({"refused": f"a journal could not be read: {exc}", "candidates": []},
+                                status_code=409)
 
     # Serving the built panel from the shim is what makes it live: its fetches become same-origin,
     # so no CORS hole is opened and the token never travels in a URL. The split is deliberate:

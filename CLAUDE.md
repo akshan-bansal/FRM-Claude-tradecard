@@ -135,7 +135,7 @@ opt-in per-run via `--require-card` on any runner but the daemon, or `require_ca
   (overlay risk clauses have priority over user-supplied notes during truncation) and
   persists a full writeup to `state/intel_writeups/{intel_ref}.json`. Framing is
   research not advice — clauses describe observed signal state, never issue directives.
-- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.2.0).
+- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.3.0).
   `/healthz` and `/openapi.json` stay unversioned so a fresh client can bootstrap.
   Legacy unversioned paths still work during the deprecation window; the shim logs a
   warning on every hit.
@@ -176,6 +176,15 @@ prompt and its fingerprint for comparison against the card's screen; the ACCEPT 
 signature made on the device. Without a link it shows no queue at all rather than a specimen one.
 Rebuild the page with `python scripts/build_desk_dash.py` (writes `pwa/desk.html` and the copy in
 `OS-InvestmentIntelligenceDashboard/`).
+
+**The ATLAS tab charts every meter from the journals.** `atlas/meter_bi.py` binds each of the 120 catalogue
+meters to a chart kind and a BI function by its catalogue columns (status → timeline, bounded → band, counts →
+step, the rest → line) and measures headroom against the limits the Router reads. `GET /v1/atlas/meters/{id}`
+draws one from the journals, every point naming its row; a meter no journal carries is drawn empty, never as
+zero. `GET /v1/atlas/query?q=` reads a request in plain words (`atlas/chart_query.py`) or refuses it with 422
+and candidates, never guessing; mixed units become small multiples, never a second axis. Both are read-only
+and behind the full token. `scripts/desk_session.py` records a paper session to try them on (never into the
+repo's `state/`); the Port.os beta's Desk Panel rows run on such recordings and drive the built page in Chromium.
 
 **So do the Port.os HUD and the scrape target.** `GET /hud` (public shell) loads `/v1/hud/page`, whose
 device card polls `GET /v1/device` (this host's CPU, memory, storage, temperature, links; a missing
