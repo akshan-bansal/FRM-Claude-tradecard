@@ -66,7 +66,9 @@ idf.py build flash monitor
   `TRADECARD_SHIM_TOKEN` in menuconfig to the token the shim prints at startup.
   Without it the default shim answers 401 to register, poll and respond.
 - Register: `POST /v1/card/register` with `{card_id, pubkey_pem}` — Ed25519 SPKI PEM.
-- Poll: `GET /v1/intents/pending` → `{prompts: [Prompt]}`.
+- Poll: `GET /v1/intents/pending` → `{prompts: [Prompt]}`, with `X-Card-Id: <card_id>`. The shim records
+  the first fetch of each prompt by a registered card as `INTENT_DISPLAYED` (added 2026-12-09, not compiled:
+  run `idf.py build`). The desk panel sends no `X-Card-Id`, so its fetches record nothing.
 - Sign: exactly the `canonical` string field of the prompt, as bytes.
   Canonical order is `broker|action|symbol|shares|entry|notional|account|intent_id|nonce`;
   `shares` is `12` for whole quantities and e.g. `0.05` for fractional crypto.

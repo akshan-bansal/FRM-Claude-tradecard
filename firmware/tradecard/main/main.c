@@ -15,7 +15,9 @@
  * Loop:
  *   1. Bring up Wi-Fi from NVS-stored SSID/PSK.
  *   2. Load Ed25519 keypair from NVS; on first boot, generate + register.
- *   3. Long-poll GET /v1/intents/pending every POLL_INTERVAL_MS.
+ *   3. Long-poll GET /v1/intents/pending every POLL_INTERVAL_MS, naming this
+ *      card in X-Card-Id so the shim can record the first fetch of each prompt
+ *      (INTENT_DISPLAYED). The desk panel shares the route and sends none.
  *   4. On a new prompt: enter MODE_PROMPT, render (broker, action, symbol,
  *      shares, $notional, thesis), wait up to TTL for RIGHT/LEFT/CENTER.
  *   5. Sign the prompt's `canonical` bytes with Ed25519 (libsodium).
@@ -391,6 +393,9 @@ static int http_get(const char *url, rx_t *rx) {
     };
     esp_http_client_handle_t h = esp_http_client_init(&c);
     set_auth_header(h);
+    /* The card's only GET is the pending poll. The shim counts a fetch as INTENT_DISPLAYED only when this
+     * names a registered, unrevoked card; it is a claim, not a signature, and the ledger row says so. */
+    esp_http_client_set_header(h, "X-Card-Id", CARD_ID);
     esp_err_t err = esp_http_client_perform(h);
     int s = (err == ESP_OK) ? esp_http_client_get_status_code(h) : -1;
     esp_http_client_cleanup(h);
