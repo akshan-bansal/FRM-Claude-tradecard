@@ -21,6 +21,8 @@ Callers stay dumb: the storytelling logic lives here.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 # ---- helpers ------------------------------------------------------------------------------------
@@ -320,10 +322,82 @@ def format_wash(*, before: int, after: int, pruned: int,
     return title, "\n".join(lines)
 
 
+# Descriptive labels for the shadow market inputs. They name an observed state; no gate reads them.
+VIX_CURVE_INVERTED = 1.0          # VIX above VIX3M
+CREDIT_LAGGING_Z = -2.0           # credit ETF / IEF this many standard deviations under its year
+NAMES_TOGETHER_PCT = 0.90         # lambda1/N in the top tenth of its year
+MARKET_INPUTS_STALE_HOURS = 24.0  # daily bars: a day without a refresh is stale
+
+
+def _age(seconds: float) -> str:
+    if seconds < 2 * 3600:
+        return f"{max(seconds, 0) / 60:.0f} min"
+    if seconds < 48 * 3600:
+        return f"{seconds / 3600:.1f} h"
+    return f"{seconds / 86400:.1f} days"
+
+
+def format_market_inputs(payload: Mapping[str, Any] | None, *, now: datetime | None = None,
+                         stale_hours: float = MARKET_INPUTS_STALE_HOURS) -> list[str]:
+    """Heartbeat lines for the newest shadow market inputs, with their age; research context, read by no gate.
+
+    ``payload`` is a journal ``market_inputs`` value (``monitor.market_inputs_feed.latest_market_inputs``), or
+    ``None`` when no session has recorded one. A missing reading shows its reason; a label is added only where
+    the reading crosses a descriptive line, and it describes, never directs.
+    """
+    if not payload:
+        return ["none recorded: no session has journaled the market inputs yet."]
+    inputs: Mapping[str, Any] = payload.get("inputs") or {}
+
+    def _pct(row: Mapping[str, Any]) -> str:
+        p = row.get("percentile")
+        return f" (pct {p:.2f})" if isinstance(p, (int, float)) else ""
+
+    def _row(name: str, label: str, body: Any) -> str:
+        row = inputs.get(name) or {}
+        value = row.get("value")
+        if not isinstance(value, (int, float)):
+            return f"{label} n/a: {row.get('reason') or 'not recorded'}"
+        return str(body(row, float(value)))
+
+    def _vix(row: Mapping[str, Any], v: float) -> str:
+        return f"VIX/VIX3M {v:.2f}{_pct(row)}" + (" — VIX curve inverted" if v > VIX_CURVE_INVERTED else "")
+
+    def _credit(label: str) -> Any:
+        def _f(_row: Mapping[str, Any], v: float) -> str:
+            return f"{label} z {v:+.1f}" + (" — credit lagging treasuries" if v <= CREDIT_LAGGING_Z else "")
+        return _f
+
+    def _corr(row: Mapping[str, Any], v: float) -> str:
+        n = len((row.get("detail") or {}).get("names") or [])
+        p = row.get("percentile")
+        together = isinstance(p, (int, float)) and p >= NAMES_TOGETHER_PCT
+        return f"λ1/N {v:.2f} over {n} names{_pct(row)}" + (" — names moving as one" if together else "")
+
+    lines = [_row("vix_term", "VIX/VIX3M", _vix), _row("hyg_ief_z", "HYG/IEF", _credit("HYG/IEF")),
+             _row("lqd_ief_z", "LQD/IEF", _credit("LQD/IEF")), _row("corr_lambda1", "λ1/N", _corr)]
+    bars = sorted({str(r.get("as_of")) for r in inputs.values() if isinstance(r, Mapping) and r.get("as_of")})
+    when = "computed at an unknown time"
+    stale = ""
+    try:
+        computed = datetime.fromisoformat(str(payload["as_of"]))
+        age = ((now or datetime.now(UTC)) - computed).total_seconds()
+        when = f"computed {_age(age)} ago"
+        if age > stale_hours * 3600:
+            stale = f"STALE: no session has refreshed them in {_age(age)}."
+    except (KeyError, ValueError, TypeError):
+        pass
+    span = "" if not bars else f", bars to {bars[0]}" if len(bars) == 1 else f", bars to {bars[0]}..{bars[-1]}"
+    lines.append(when + span)
+    if stale:
+        lines.append(stale)
+    return lines
+
+
 def format_heartbeat(
     *, snapshot: Any, theses: list[Any], poll: int, polls_total: int, edges: int,
     strategic_risk_gate: float, conflict_gate: int, interval_hours: float,
-    intensities: dict[str, Any] | None = None,
+    intensities: dict[str, Any] | None = None, market_inputs_lines: Sequence[str] | None = None,
 ) -> tuple[str, str]:
     """Periodic liveness read — lets a silent thesis channel be told apart from a broken pipeline.
 
@@ -370,5 +444,9 @@ def format_heartbeat(
     lines.append(_bullet(rows))
     lines.append("")
     lines.append("These are the inputs the interpret layer reads — research context, not a signal.")
+    if market_inputs_lines is not None:
+        lines.append("")
+        lines.append("Market inputs (shadow; recorded for measurement, read by no gate):")
+        lines.append(_bullet(list(market_inputs_lines)))
     lines.append(f"Next heartbeat in ~{interval_hours:g}h.")
     return title, "\n".join(lines)

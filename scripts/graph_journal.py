@@ -66,6 +66,7 @@ from trading_live_claude.intel.graph import (
     wash_due,
     wash_journal_file,
 )
+from trading_live_claude.intel.history import default_overlay_journal
 from trading_live_claude.intel.interpret import (
     CONFLICT_EVENTS_ELEVATED,
     STRATEGIC_RISK_STRESSED,
@@ -74,6 +75,7 @@ from trading_live_claude.intel.interpret import (
 )
 from trading_live_claude.intel.notification import (
     format_heartbeat,
+    format_market_inputs,
     format_persistence,
     format_thesis,
     format_wash,
@@ -85,6 +87,8 @@ from trading_live_claude.intel.thesis_intensity import load_history
 from trading_live_claude.intel.worldmonitor import WorldMonitorClient
 from trading_live_claude.monitor import Alerter
 from trading_live_claude.monitor.alerter import AlertConfig
+from trading_live_claude.monitor.market_inputs_feed import JOURNAL_NAME as MARKET_INPUTS_JOURNAL
+from trading_live_claude.monitor.market_inputs_feed import latest_market_inputs
 
 
 # Domains we watch for elevated_in persistence — matches interpret.py's convention.
@@ -368,6 +372,8 @@ def main() -> None:
                             hb_history = load_history()
                             graded_hb = {t.name: thesis_intensity(t.name, snap_hb, hb_history)
                                          for t in named}
+                            inputs_hb = latest_market_inputs(
+                                [default_overlay_journal(), Path(get_settings().state_dir) / MARKET_INPUTS_JOURNAL])
                             title, body = format_heartbeat(
                                 snapshot=snap_hb, theses=named, poll=i,
                                 polls_total=args.iterations,
@@ -376,6 +382,7 @@ def main() -> None:
                                 conflict_gate=CONFLICT_EVENTS_ELEVATED,
                                 interval_hours=args.heartbeat_hours,
                                 intensities={k: v for k, v in graded_hb.items() if v is not None},
+                                market_inputs_lines=format_market_inputs(inputs_hb),
                             )
                             alerter.send(title, body)
                             last_heartbeat_ts = time.time()

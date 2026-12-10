@@ -3817,7 +3817,9 @@ Mechanics are easy; both open questions are about trust, so they are yours.
        overlay row, or in `state/market_inputs.jsonl` with the overlay off. `market_inputs` (default
        on) and `market_inputs_ib_client_id` (43: a Kraken session's read-only IB connection) are plan
        knobs. Needs the CBOE index subscription on the desk; never run against IB from the container.
-       Next: the heartbeat reads them; then the coverage and percentile record above, before any thesis.
+       The `graph_journal.py` heartbeat prints the newest of them from either journal with its age and
+       bar date, a plain state word past a descriptive line (VIX above VIX3M, credit z <= -2, lambda1/N
+       pct >= 0.9), and STALE past 24h. Next: the coverage and percentile record above, before any thesis.
     4. **Score the layer before expanding it.** Nothing has ever measured whether a thesis trim
        helped. Replay the corpus, tag each thesis ONSET (not each firing read — the de-duplicated
        alert stream is what acts), and compare forward returns of that thesis's `THEME_EXEMPLARS`

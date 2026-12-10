@@ -49,6 +49,33 @@ def append_market_inputs(payload: Mapping[str, Any], path: str | Path) -> None:
         log.warning("market_inputs.journal_failed", error=str(e))
 
 
+def latest_market_inputs(paths: Sequence[str | Path]) -> dict[str, Any] | None:
+    """The newest ``market_inputs`` payload across journals (the overlay's and this module's), by its own ``as_of``.
+
+    Each journal is read from its newest row back and stops at the first row that carries the key, so the
+    cost is one file read per journal per call; a missing or unreadable file, or a torn line, is skipped.
+    ``None`` when no session has recorded any.
+    """
+    best: dict[str, Any] | None = None
+    for path in paths:
+        try:
+            lines = Path(path).read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in reversed(lines):
+            if '"market_inputs"' not in line:
+                continue
+            try:
+                payload = json.loads(line).get("market_inputs")
+            except (ValueError, AttributeError):
+                continue
+            if isinstance(payload, dict) and isinstance(payload.get("inputs"), dict):
+                if best is None or str(payload.get("as_of", "")) > str(best.get("as_of", "")):
+                    best = payload
+                break
+    return best
+
+
 def _closes(df: pd.DataFrame) -> pd.Series | None:
     if df is None or df.empty or "close" not in df.columns:
         return None
