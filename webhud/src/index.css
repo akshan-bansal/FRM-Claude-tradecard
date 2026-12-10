@@ -1,0 +1,143 @@
+/* VOICE work: a trading desk's instrument panel, read by one operator for hours
+   IDEA the cockpit of a self-hosted engine: every figure names the journal row it came from
+   PICTURE the live meter charts and the approval queue, drawn large on each page
+   COLOUR carbon ground, cool slate ink, electric blue for action, cyan for the instrument trace
+   TYPE Sora for headings, IBM Plex Sans for the interface, Plex Mono for ids and fingerprints
+   LAYOUT laptop: module rail, page header with its question, a grid of panels; phone: one column */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Each colour is "r g b" so Tailwind can add alpha. Contrast was checked at 4.5:1 or better on the
+   ground, the surface and the raised surface, in both themes. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --carbon: 17 19 24;
+  --surface: 26 32 43;
+  --raised: 34 43 58;
+  --sunk: 21 25 34;
+  --line: 46 56 72;
+  --ink: 249 250 251;
+  --muted: 160 174 195;
+  --faint: 134 147 168;
+  --electric: 37 99 235;
+  --electric-text: 147 197 253;
+  --tele: 34 211 238;
+  --good: 52 211 153;
+  --bad: 231 44 35;
+  --bad-text: 252 165 165;
+  --caution: 255 204 0;
+  --ground-glow: 37 64 143;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --carbon: 244 246 249;
+  --surface: 255 255 255;
+  --raised: 237 241 246;
+  --sunk: 241 244 248;
+  --line: 214 221 231;
+  --ink: 15 23 42;
+  --muted: 71 85 105;
+  --faint: 91 107 128;
+  --electric: 37 99 235;
+  --electric-text: 29 78 216;
+  --tele: 14 116 144;
+  --good: 4 120 87;
+  --bad: 200 30 30;
+  --bad-text: 185 28 28;
+  --caution: 138 90 0;
+  --ground-glow: 191 219 254;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="light"]) {
+    color-scheme: light;
+    --carbon: 244 246 249;
+    --surface: 255 255 255;
+    --raised: 237 241 246;
+    --sunk: 241 244 248;
+    --line: 214 221 231;
+    --ink: 15 23 42;
+    --muted: 71 85 105;
+    --faint: 91 107 128;
+    --electric: 37 99 235;
+    --electric-text: 29 78 216;
+    --tele: 14 116 144;
+    --good: 4 120 87;
+    --bad: 200 30 30;
+    --bad-text: 185 28 28;
+    --caution: 138 90 0;
+    --ground-glow: 191 219 254;
+  }
+}
+
+html, body, #root { min-height: 100%; }
+
+body {
+  margin: 0;
+  background-color: rgb(var(--carbon));
+  background-image: radial-gradient(ellipse 70% 40% at 80% -10%, rgb(var(--ground-glow) / 0.28), transparent 70%);
+  background-attachment: fixed;
+  color: rgb(var(--ink));
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: rgb(var(--tele) / 0.3); }
+
+@layer components {
+  .panel {
+    @apply relative min-w-0 rounded-[10px] border border-line bg-surface;
+  }
+  /* The QuantPort corner ticks, kept for the panels that carry the page's main picture. */
+  .hud-corners::before, .hud-corners::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-color: rgb(var(--tele) / 0.6);
+    pointer-events: none;
+  }
+  /* A saved panel width applies on the 12-column desktop grid only; under lg every panel takes the full row. */
+  .hud-cell { grid-column: 1 / -1; }
+  @media (min-width: 1024px) { .hud-cell { grid-column: span var(--span, 12) / span var(--span, 12); } }
+  .hud-corners::before { top: -1px; left: -1px; border-top: 1px solid; border-left: 1px solid; border-top-left-radius: 8px; }
+  .hud-corners::after { bottom: -1px; right: -1px; border-bottom: 1px solid; border-right: 1px solid; border-bottom-right-radius: 8px; }
+
+  .field {
+    @apply min-h-[44px] w-full rounded-md border border-line bg-surface-sunk px-3 text-sm text-ink placeholder:text-ink-faint;
+  }
+  .field:hover { border-color: rgb(var(--muted) / 0.6); }
+  .field:focus { outline: none; border-color: rgb(var(--tele)); box-shadow: 0 0 0 1px rgb(var(--tele) / 0.4); }
+  .field[aria-invalid="true"] { border-color: rgb(var(--bad)); }
+
+  .focus-ring { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tele focus-visible:ring-offset-2 focus-visible:ring-offset-carbon; }
+
+  .meta { @apply text-xs text-ink-muted; }
+  .mono { @apply font-mono text-xs; }
+
+  .table-wrap { @apply min-w-0 overflow-x-auto; }
+  .data-table { @apply w-full border-collapse text-sm; }
+  .data-table th { @apply whitespace-nowrap border-b border-line px-3 py-2 text-left text-xs font-medium text-ink-muted; }
+  .data-table td { @apply border-b border-line/60 px-3 py-2 align-top; }
+  .data-table tbody tr:hover td { background: rgb(var(--raised) / 0.5); }
+  .data-table td.num, .data-table th.num { @apply text-right tabular-nums; }
+}
+
+.scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 3px; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 200ms cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes slide-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.slide-in { animation: slide-in 200ms cubic-bezier(.2, .7, .2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

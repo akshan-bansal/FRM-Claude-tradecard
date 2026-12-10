@@ -244,13 +244,13 @@ def test_unresolved_prompt_survives_restart(db_path, keypair):
     del store
     del reg
 
-    # Simulate a shim restart.
+    # Simulate a WebHUD restart.
     reg2 = SqliteCardRegistry(db_path)
     store2 = SqliteApprovalStore(reg2, db_path)
     pending_ids = {p.intent_id for p in store2.pending()}
     assert prompt.intent_id in pending_ids
 
-    # The card can still resolve it against the resurrected shim.
+    # The card can still resolve it against the resurrected WebHUD.
     sig = key.sign(prompt.canonical.encode())
     assert store2.respond(prompt.intent_id, decision="DECLINE", card_id="c1",
                           signature=sig) is True
@@ -301,7 +301,7 @@ def test_pending_prompt_round_trips_fractional_shares(db_path, keypair, shares):
     published = store.publish(_crypto_intent(shares), mode="paper", broker="paper",
                               ttl_seconds=30)
     assert published.shares == shares
-    # Read back through the row decoder — this is the path a restarted shim serves from.
+    # Read back through the row decoder — this is the path a restarted WebHUD serves from.
     assert store.pending()[0].shares == shares
 
 
@@ -508,7 +508,7 @@ def test_a_closed_instance_does_not_leak_the_file_handle(db_path, keypair, tmp_p
 
 
 def test_an_answer_written_through_another_store_on_the_same_file_is_seen_promptly(db_path, keypair):
-    # A standalone shim (`--card-attach`) records the card's answer in its own process. The waiting
+    # A standalone WebHUD (`--card-attach`) records the card's answer in its own process. The waiting
     # loop shares only the file, so no in-process event fires; it must still see the ACCEPT long
     # before the prompt's TTL runs out.
     import time
@@ -517,7 +517,7 @@ def test_an_answer_written_through_another_store_on_the_same_file_is_seen_prompt
     reg = SqliteCardRegistry(db_path)
     reg.register("c1", pem)
     waiter = SqliteApprovalStore(reg, db_path)
-    shim = SqliteApprovalStore(SqliteCardRegistry(db_path), db_path)
+    webhud = SqliteApprovalStore(SqliteCardRegistry(db_path), db_path)
     prompt = waiter.publish(_intent(), mode="paper", broker="ib", ttl_seconds=30)
 
     holder: dict = {}
@@ -526,7 +526,7 @@ def test_an_answer_written_through_another_store_on_the_same_file_is_seen_prompt
     t.start()
     threading.Event().wait(0.1)
     sig = key.sign(prompt.canonical.encode())
-    assert shim.respond(prompt.intent_id, decision="ACCEPT", card_id="c1", signature=sig)
+    assert webhud.respond(prompt.intent_id, decision="ACCEPT", card_id="c1", signature=sig)
     t.join(timeout=5)
     assert holder.get("v") == "ACCEPT"
     assert time.monotonic() - started < 3.0

@@ -9,7 +9,7 @@
       "since": "the cursor from the previous response; only prompts published after it come back",
       "limit": "1 to 500; at most this many prompts, oldest first"
     },
-    "auth": "Authorization: Bearer <token>. The shim's full token or its bridge token. The bridge token opens this route and no other; the metrics token does not open it."
+    "auth": "Authorization: Bearer <token>. The WebHUD's full token or its bridge token. The bridge token opens this route and no other; the metrics token does not open it."
   },
   "response": {
     "bridge_version": "string, always \"1\" for this contract",

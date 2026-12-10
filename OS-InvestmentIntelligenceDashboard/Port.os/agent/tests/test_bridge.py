@@ -1,7 +1,7 @@
-"""The TradeCard bridge from the device's side: the shim client, the card-screen check, the agent routes and the CLI.
+"""The TradeCard bridge from the device's side: the WebHUD client, the card-screen check, the agent routes and the CLI.
 
-A fake shim on a loopback socket stands in for the real one. The trading repository runs the agent's client against
-the real shim (tests/test_portos_bridge.py there); here the contract file, when present, pins the field lists.
+A fake WebHUD on a loopback socket stands in for the real one. The trading repository runs the agent's client against
+the real WebHUD (tests/test_portos_bridge.py there); here the contract file, when present, pins the field lists.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from portos_agent import __main__ as cli
 from portos_agent import bridge
-from portos_agent.bridge import BridgeError, ShimClient, check_url, parse_page
+from portos_agent.bridge import BridgeError, WebHUDClient, check_url, parse_page
 from portos_agent.card_check import CardReading, ReadingError, check_card, differences
 from portos_agent.server import Agent, make_server
 from portos_agent.state import DeviceState
@@ -40,7 +40,7 @@ def _view(**over):
     return {**VIEW, **over}
 
 
-class FakeShim:
+class FakeWebHUD:
     """Serves GET /v1/bridge/prompts from a list of pages keyed by `since`; records every request."""
 
     def __init__(self):
@@ -89,8 +89,8 @@ class FakeShim:
 
 
 @pytest.fixture
-def shim():
-    fake = FakeShim()
+def webhud():
+    fake = FakeWebHUD()
     yield fake
     fake.close()
 
@@ -150,47 +150,47 @@ def test_check_url(url, ok):
 
 # ── the client ───────────────────────────────────────────────────────────────
 
-def test_client_reads_the_queue_with_the_bridge_token(shim):
-    client = ShimClient(shim.url, TOKEN)
+def test_client_reads_the_queue_with_the_bridge_token(webhud):
+    client = WebHUDClient(webhud.url, TOKEN)
     page = client.prompts(limit=10)
     assert [p.intent_id for p in page.prompts] == ["a-1"]
-    assert shim.requests[-1] == {"path": "/v1/bridge/prompts?limit=10", "auth": f"Bearer {TOKEN}"}
+    assert webhud.requests[-1] == {"path": "/v1/bridge/prompts?limit=10", "auth": f"Bearer {TOKEN}"}
     assert TOKEN not in repr(client)
 
 
-def test_client_follows_the_cursor_to_the_end_of_the_queue(shim):
-    shim.pages = {None: _page(VIEW, cursor="c1", more=True),
+def test_client_follows_the_cursor_to_the_end_of_the_queue(webhud):
+    webhud.pages = {None: _page(VIEW, cursor="c1", more=True),
                   "c1": _page(_view(intent_id="a-2"), cursor="c2", more=True),
                   "c2": _page(_view(intent_id="a-3"), cursor="c3")}
-    assert [p.intent_id for p in ShimClient(shim.url, TOKEN).pending()] == ["a-1", "a-2", "a-3"]
-    shim.pages = {None: _page(VIEW, cursor=None, more=True)}
+    assert [p.intent_id for p in WebHUDClient(webhud.url, TOKEN).pending()] == ["a-1", "a-2", "a-3"]
+    webhud.pages = {None: _page(VIEW, cursor=None, more=True)}
     with pytest.raises(BridgeError, match="no cursor"):
-        ShimClient(shim.url, TOKEN).pending()
+        WebHUDClient(webhud.url, TOKEN).pending()
 
 
-def test_client_errors(shim):
+def test_client_errors(webhud):
     with pytest.raises(BridgeError, match="refused the bridge token"):
-        ShimClient(shim.url, "wrong").prompts()
-    shim.status, shim.raw = 500, b"oops"
+        WebHUDClient(webhud.url, "wrong").prompts()
+    webhud.status, webhud.raw = 500, b"oops"
     with pytest.raises(BridgeError, match="500"):
-        ShimClient(shim.url, TOKEN).prompts()
-    shim.status, shim.raw = 200, b"not json"
+        WebHUDClient(webhud.url, TOKEN).prompts()
+    webhud.status, webhud.raw = 200, b"not json"
     with pytest.raises(BridgeError, match="not JSON"):
-        ShimClient(shim.url, TOKEN).prompts()
+        WebHUDClient(webhud.url, TOKEN).prompts()
     with pytest.raises(BridgeError):
-        ShimClient(shim.url, "  ")
-    dead = FakeShim()
+        WebHUDClient(webhud.url, "  ")
+    dead = FakeWebHUD()
     dead.close()
     with pytest.raises(BridgeError, match="unreachable"):
-        ShimClient(dead.url, TOKEN, timeout=1).prompts()
+        WebHUDClient(dead.url, TOKEN, timeout=1).prompts()
 
 
-def test_client_never_follows_a_redirect(shim):
-    elsewhere = FakeShim()
+def test_client_never_follows_a_redirect(webhud):
+    elsewhere = FakeWebHUD()
     try:
-        shim.redirect_to = elsewhere.url + "/v1/bridge/prompts"
+        webhud.redirect_to = elsewhere.url + "/v1/bridge/prompts"
         with pytest.raises(BridgeError, match="redirect"):
-            ShimClient(shim.url, TOKEN).prompts()
+            WebHUDClient(webhud.url, TOKEN).prompts()
         assert elsewhere.requests == []          # the token went nowhere else
     finally:
         elsewhere.close()
@@ -208,7 +208,7 @@ def _reading(**over):
     return CardReading.from_dict({**base, **over})
 
 
-def test_the_card_matches_what_the_shim_queued():
+def test_the_card_matches_what_the_webhud_queued():
     result = check_card(_reading(), _views({}))
     assert result.ok and result.matches == ("a-1",) and result.pending == 1
 
@@ -258,13 +258,13 @@ def test_a_bad_reading_is_refused(body):
 # ── the agent's routes ───────────────────────────────────────────────────────
 
 @pytest.fixture
-def agent_api(tmp_path, shim):
+def agent_api(tmp_path, webhud):
     servers = []
 
     def start(configured=True):
         tokens = Tokens(TEST_SECRET)
-        client = ShimClient(shim.url, TOKEN) if configured else None
-        agent = Agent(DeviceState(tmp_path / f"state{len(servers)}"), tokens, Actuator(False), shim=client)
+        client = WebHUDClient(webhud.url, TOKEN) if configured else None
+        agent = Agent(DeviceState(tmp_path / f"state{len(servers)}"), tokens, Actuator(False), webhud=client)
         server = make_server(agent, "127.0.0.1", 0)
         servers.append(server)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -289,11 +289,11 @@ def agent_api(tmp_path, shim):
         server.server_close()
 
 
-def test_the_agent_shows_the_queue_to_a_viewer(agent_api, shim):
+def test_the_agent_shows_the_queue_to_a_viewer(agent_api, webhud):
     api = agent_api()
     status, body = api("GET", "/v1/bridge/prompts?limit=5")
-    assert status == 200 and body["prompts"][0]["intent_id"] == "a-1" and body["shim"] == shim.url
-    assert shim.requests[-1]["path"] == "/v1/bridge/prompts?limit=5"
+    assert status == 200 and body["prompts"][0]["intent_id"] == "a-1" and body["webhud"] == webhud.url == body["shim"]
+    assert webhud.requests[-1]["path"] == "/v1/bridge/prompts?limit=5"
     assert api("GET", "/v1/bridge/prompts", scope=None)[0] == 401
     assert api("POST", "/v1/bridge/prompts", {})[0] == 405
     assert api("GET", "/v1/bridge/prompts?limit=0")[0] == 400
@@ -311,15 +311,15 @@ def test_the_agent_checks_a_card_reading(agent_api):
     assert api("POST", "/v1/bridge/check", {"broker": "kraken"})[0] == 400
 
 
-def test_the_agent_without_a_shim_says_so(agent_api):
+def test_the_agent_without_a_webhud_says_so(agent_api):
     api = agent_api(configured=False)
     status, body = api("GET", "/v1/bridge/prompts")
-    assert status == 503 and "--shim-url" in body["error"]
+    assert status == 503 and "--webhud-url" in body["error"]
 
 
-def test_the_agent_reports_a_shim_it_cannot_read(agent_api, shim):
+def test_the_agent_reports_a_webhud_it_cannot_read(agent_api, webhud):
     api = agent_api()
-    shim.status, shim.raw = 200, json.dumps({**_page(VIEW), "bridge_version": "9"}).encode()
+    webhud.status, webhud.raw = 200, json.dumps({**_page(VIEW), "bridge_version": "9"}).encode()
     status, body = api("GET", "/v1/bridge/prompts")
     assert status == 502 and "version" in body["error"]
 
@@ -327,7 +327,7 @@ def test_the_agent_reports_a_shim_it_cannot_read(agent_api, shim):
 # ── the CLI ──────────────────────────────────────────────────────────────────
 
 def _cli(monkeypatch, argv, env=None):
-    for key in (cli.SHIM_URL_ENV, cli.SHIM_TOKEN_ENV, cli.SHIM_TOKEN_FILE_ENV):
+    for key in (cli.WEBHUD_URL_ENV, cli.WEBHUD_TOKEN_ENV, cli.WEBHUD_TOKEN_FILE_ENV):
         monkeypatch.delenv(key, raising=False)
     for key, value in (env or {}).items():
         monkeypatch.setenv(key, value)
@@ -338,25 +338,25 @@ CHECK = ["--broker", "kraken", "--action", "Buy", "--symbol", "XBTCAD", "--share
          "--notional", "1473.75"]
 
 
-def test_cli_check_exit_codes(monkeypatch, shim, tmp_path, capsys):
-    env = {cli.SHIM_TOKEN_ENV: TOKEN}
-    assert _cli(monkeypatch, ["bridge", "check", "--shim-url", shim.url, *CHECK], env) == 0
+def test_cli_check_exit_codes(monkeypatch, webhud, tmp_path, capsys):
+    env = {cli.WEBHUD_TOKEN_ENV: TOKEN}
+    assert _cli(monkeypatch, ["bridge", "check", "--webhud-url", webhud.url, *CHECK], env) == 0
     assert json.loads(capsys.readouterr().out)["matches"] == ["a-1"]
     wrong = [*CHECK[:-1], "9999"]
-    assert _cli(monkeypatch, ["bridge", "check", "--shim-url", shim.url, *wrong], env) == 1
+    assert _cli(monkeypatch, ["bridge", "check", "--webhud-url", webhud.url, *wrong], env) == 1
     assert json.loads(capsys.readouterr().out)["mismatches"] == ["notional"]
-    assert _cli(monkeypatch, ["bridge", "check", "--shim-url", shim.url, *CHECK]) == 2       # no token
+    assert _cli(monkeypatch, ["bridge", "check", "--webhud-url", webhud.url, *CHECK]) == 2       # no token
     assert "bridge token" in capsys.readouterr().err
     (tmp_path / "tok").write_text(TOKEN + "\n")
-    assert _cli(monkeypatch, ["bridge", "prompts", "--shim-token-file", str(tmp_path / "tok")],
-                {cli.SHIM_URL_ENV: shim.url}) == 0
+    assert _cli(monkeypatch, ["bridge", "prompts", "--webhud-token-file", str(tmp_path / "tok")],
+                {cli.WEBHUD_URL_ENV: webhud.url}) == 0
     assert json.loads(capsys.readouterr().out)["prompts"][0]["symbol"] == "XBTCAD"
-    both = {cli.SHIM_TOKEN_ENV: TOKEN, cli.SHIM_TOKEN_FILE_ENV: str(tmp_path / "tok")}
-    assert _cli(monkeypatch, ["bridge", "prompts", "--shim-url", shim.url], both) == 2
-    assert _cli(monkeypatch, ["bridge", "prompts", "--shim-url", "http://10.0.0.9:8787"], env) == 2
+    both = {cli.WEBHUD_TOKEN_ENV: TOKEN, cli.WEBHUD_TOKEN_FILE_ENV: str(tmp_path / "tok")}
+    assert _cli(monkeypatch, ["bridge", "prompts", "--webhud-url", webhud.url], both) == 2
+    assert _cli(monkeypatch, ["bridge", "prompts", "--webhud-url", "http://10.0.0.9:8787"], env) == 2
 
 
-def test_serve_refuses_a_shim_url_without_a_token(monkeypatch, tmp_path):
+def test_serve_refuses_a_webhud_url_without_a_token(monkeypatch, tmp_path):
     with pytest.raises(SystemExit, match="bridge token"):
         _cli(monkeypatch, ["serve", "--test-secret", "--state-dir", str(tmp_path), "--port", "0",
-                           "--shim-url", "http://127.0.0.1:8787"])
+                           "--webhud-url", "http://127.0.0.1:8787"])

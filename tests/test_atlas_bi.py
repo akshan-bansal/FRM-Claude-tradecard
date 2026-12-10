@@ -8,7 +8,7 @@ In the order the desk uses them:
    the snapshot's reading. A meter no journal carries is drawn as absence: no points, no figures.
 3. A plain-words request is read as meters, a window and a figure, or refused with candidates. Mixed
    units become small multiples, never a second axis.
-4. The shim serves the three routes behind its token; the page builder bakes the same figures.
+4. The WebHUD serves the three routes behind its token; the page builder bakes the same figures.
 
 The recording is a paper session the engine journals itself (scripts/desk_session.py): a PaperBroker
 traded only through a paper Router, an approval.db answered by an Ed25519 card, on a simulated clock.
@@ -220,7 +220,7 @@ def test_unreadable_requests_are_refused(rows: list[dict[str, Any]], text: str) 
 
 @pytest.mark.parametrize("text", ["meter 88", "drawdown over the last 6 hours"])
 def test_a_host_without_the_catalogue_refuses_rather_than_fails(text: str) -> None:
-    """The shim image once had no catalogue: 'meter 88' raised max() of nothing, a 500."""
+    """The WebHUD image once had no catalogue: 'meter 88' raised max() of nothing, a 500."""
     with pytest.raises(QueryRefused) as exc:
         parse(text, [], now=NOW)
     assert "no meter catalogue" in exc.value.to_dict()["refused"]

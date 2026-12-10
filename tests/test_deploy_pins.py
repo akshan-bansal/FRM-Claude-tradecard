@@ -14,7 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = yaml.safe_load((ROOT / "deploy/compose.yaml").read_text())
 SERVICES: dict = COMPOSE["services"]
-TRADING = ("shim", "kraken-paper", "ib-paper")
+TRADING = ("webhud", "kraken-paper", "ib-paper")
 DIGEST = re.compile(r"^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$")
 
 
@@ -30,6 +30,19 @@ def test_every_pulled_image_is_pinned_by_tag_and_digest() -> None:
     for line in re.findall(r"^FROM (\S+)", dockerfile, re.M):
         ref = args.get(line.strip("${}"), line)
         assert DIGEST.match(ref), f"FROM {line} -> {ref}"
+
+
+def test_postgres_overlay_is_pinned_unpublished_and_keeps_the_password_out_of_the_url() -> None:
+    overlay = yaml.safe_load((ROOT / "deploy/compose.postgres.yaml").read_text())
+    appdb, webhud = overlay["services"]["appdb"], overlay["services"]["webhud"]
+    assert DIGEST.match(re.sub(r"^\$\{[A-Z_]+:-(.*)\}$", r"\1", appdb["image"])), appdb["image"]
+    assert "ports" not in appdb and "ports" not in webhud          # only the WebHUD reaches it, on the network
+    assert appdb["environment"]["POSTGRES_PASSWORD_FILE"].startswith("/run/secrets/")
+    url = webhud["environment"]["TRADECARD_APP_DB_URL"]
+    assert re.match(r"^postgresql\+psycopg://webhud@appdb:5432/webhud$", url), url   # no ':password@'
+    assert webhud["environment"]["PGPASSFILE"].startswith("/run/secrets/")
+    # The overlay replaces the WebHUD's secrets list, so it must still carry the two tokens.
+    assert {"webhud_token", "metrics_token", "appdb_pgpass"} <= set(webhud["secrets"])
 
 
 def test_published_ports_are_loopback_only() -> None:
@@ -65,8 +78,8 @@ def test_one_state_directory_for_every_trading_process() -> None:
     assert "TRADECARD_STATE_DIR=/data" in dockerfile
     # Settings (read by the atlas routes) on the same directory, from a working directory it can write
     assert "STATE_DIR=/data \\" in dockerfile and "\nWORKDIR /work\n" in dockerfile
-    assert SERVICES["shim"]["environment"]["TRADECARD_DESK_PAGE"] == "/app/pwa/desk.html"
-    assert "../pwa:/app/pwa:ro" in SERVICES["shim"]["volumes"]
+    assert SERVICES["webhud"]["environment"]["TRADECARD_DESK_PAGE"] == "/app/pwa/desk.html"
+    assert "../pwa:/app/pwa:ro" in SERVICES["webhud"]["volumes"]
     # the atlas catalogue ships in the image and the package finds it there, not in site-packages
     assert "meter_catalog.csv /app/OS-InvestmentIntelligenceDashboard/meter_catalog.csv" in dockerfile
     assert "TRADECARD_ASSET_ROOT=/app" in dockerfile
@@ -76,13 +89,13 @@ def test_prometheus_holds_only_the_read_token() -> None:
     assert SERVICES["prometheus"]["secrets"] == ["metrics_token"]
     assert SERVICES["grafana"]["secrets"] == ["grafana_admin"]
     prom = yaml.safe_load((ROOT / "deploy/prometheus/prometheus.yml").read_text())
-    shim = next(j for j in prom["scrape_configs"] if j["job_name"] == "tradecard-shim")
-    assert shim["authorization"]["credentials_file"] == "/run/secrets/metrics_token"
-    shim_env = SERVICES["shim"]["environment"]
-    assert shim_env["TRADECARD_AUTH_TOKEN_FILE"].endswith("/shim_token")
-    assert shim_env["TRADECARD_METRICS_TOKEN_FILE"].endswith("/metrics_token")
+    webhud = next(j for j in prom["scrape_configs"] if j["job_name"] == "webhud")
+    assert webhud["authorization"]["credentials_file"] == "/run/secrets/metrics_token"
+    webhud_env = SERVICES["webhud"]["environment"]
+    assert webhud_env["TRADECARD_AUTH_TOKEN_FILE"].endswith("/webhud_token")
+    assert webhud_env["TRADECARD_METRICS_TOKEN_FILE"].endswith("/metrics_token")
     # The entrypoint takes no flags, so a token never lands in argv.
-    assert '\nENTRYPOINT ["tradecard-shim"]' in (ROOT / "deploy/Dockerfile").read_text()
+    assert '\nENTRYPOINT ["webhud"]' in (ROOT / "deploy/Dockerfile").read_text()
 
 
 def test_grafana_does_not_phone_home() -> None:

@@ -1,7 +1,7 @@
-// Desk Panel read-only cases for scripts/portos_beta.py: drives the built panel, served by a running shim,
+// Desk Panel read-only cases for scripts/portos_beta.py: drives the built panel, served by a running WebHUD,
 // in headless Chromium, and records every request it sends.
 //
-//   node scripts/desk_readonly.cjs <shim base url> <token> <cases> <seed>
+//   node scripts/desk_readonly.cjs <WebHUD base url> <token> <cases> <seed>
 //
 // Prints one JSON object: {cases: [{case, inputs, problems, writes}]}. Each case opens a fresh browser
 // context, unlocks /desk with the token, then takes a seeded walk of clicks, typing and keys over every tab:

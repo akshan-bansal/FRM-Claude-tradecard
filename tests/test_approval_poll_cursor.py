@@ -157,7 +157,7 @@ def test_parse_cursor() -> None:
 
 # --------------------------------------------------------------------------- sqlite specifics
 
-def test_sqlite_cursor_survives_a_shim_restart(tmp_path: Path) -> None:
+def test_sqlite_cursor_survives_a_webhud_restart(tmp_path: Path) -> None:
     db = tmp_path / "approval.db"
     store = SqliteApprovalStore(SqliteCardRegistry(db), db)
     store.publish(_intent(0), mode="paper", broker="kraken", ttl_seconds=90)
@@ -170,12 +170,12 @@ def test_sqlite_cursor_survives_a_shim_restart(tmp_path: Path) -> None:
 
 
 def test_sqlite_two_handles_on_one_file_share_numbering(tmp_path: Path) -> None:
-    """--card-attach: trading loops publish through their own handles, the shim reads through its."""
+    """--card-attach: trading loops publish through their own handles, the WebHUD reads through its."""
     db = tmp_path / "approval.db"
     loop_a = SqliteApprovalStore(SqliteCardRegistry(db), db)
     loop_b = SqliteApprovalStore(SqliteCardRegistry(db), db)
-    shim = SqliteApprovalStore(SqliteCardRegistry(db), db)
-    cursor = shim.pending_page().cursor
+    webhud = SqliteApprovalStore(SqliteCardRegistry(db), db)
+    cursor = webhud.pending_page().cursor
     published = []
     threads = [threading.Thread(target=lambda s=s, i=i: published.append(
         s.publish(_intent(i), mode="paper", broker="kraken", ttl_seconds=90)))
@@ -186,7 +186,7 @@ def test_sqlite_two_handles_on_one_file_share_numbering(tmp_path: Path) -> None:
         t.join()
     got = []
     for _ in range(10):                   # bounded: 20 prompts are 5 pages of 4
-        page = shim.pending_page(since=cursor, limit=4)
+        page = webhud.pending_page(since=cursor, limit=4)
         got += _ids(page.prompts)
         cursor = page.cursor
         if not page.more:
@@ -194,7 +194,7 @@ def test_sqlite_two_handles_on_one_file_share_numbering(tmp_path: Path) -> None:
     assert sorted(got) == sorted(_ids(published)) and len(got) == len(set(got)) == 20
     seqs = [r[0] for r in sqlite3.connect(db).execute("SELECT seq FROM intents ORDER BY seq")]
     assert seqs == list(range(1, 21))
-    for s in (loop_a, loop_b, shim):
+    for s in (loop_a, loop_b, webhud):
         s.close()
 
 

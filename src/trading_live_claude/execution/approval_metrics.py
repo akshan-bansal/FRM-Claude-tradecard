@@ -39,7 +39,7 @@ class ApprovalMetrics:
         self.journal = journal
         self.router = router
         # Which book to report on, and where its journals are. Without them the equity fields are
-        # null: a shim that does not know its session has nothing to say about that session's
+        # null: a WebHUD that does not know its session has nothing to say about that session's
         # equity, and saying 100,000 instead is what this replaced.
         self.state_dir = state_dir
         self.session_id = session_id

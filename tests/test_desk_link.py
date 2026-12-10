@@ -1,4 +1,4 @@
-"""The QuantPort.io desk panel: the shim serves it, the page reads the running session, and every figure
+"""The QuantPort.io desk panel: the WebHUD serves it, the page reads the running session, and every figure
 it bakes in comes from this repo's own journals.
 
 In the order the wiring runs:
@@ -82,7 +82,7 @@ def test_page_is_served_only_to_an_authorised_reader(built_page: Path) -> None:
     assert c.get("/v1/desk/page").status_code == 401
     r = c.get("/v1/desk/page", headers={"Authorization": "Bearer tok"})
     assert r.status_code == 200 and r.text == PAGE and r.headers["cache-control"] == "no-store"
-    assert client(built_page).get("/v1/desk/page").status_code == 200      # open shim, open page
+    assert client(built_page).get("/v1/desk/page").status_code == 200      # open WebHUD, open page
 
 
 def test_missing_page_says_how_to_build_it(tmp_path: Path) -> None:
@@ -204,7 +204,7 @@ def test_the_feed_takes_the_newest_session_unless_told_which(tmp_path: Path) -> 
     assert meters_snapshot(tmp_path, ROOT, session_id="older")["session_id"] == "older"
 
 
-def test_the_shim_reads_its_own_session_in_its_own_currency(tmp_path: Path) -> None:
+def test_the_webhud_reads_its_own_session_in_its_own_currency(tmp_path: Path) -> None:
     _marks(tmp_path, SID)
     body = client(None, state_dir=tmp_path, session_id=SID, account_currency="USD").get("/v1/meters/snapshot").json()
     assert body["session_id"] == SID and body["readings"]["001"]["unit"] == "USD"

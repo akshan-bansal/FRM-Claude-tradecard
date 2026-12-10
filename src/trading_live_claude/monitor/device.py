@@ -1,4 +1,4 @@
-"""Host readings for the Port.os device card, served by the shim at ``GET /v1/device``.
+"""Host readings for the Port.os device card, served by the WebHUD at ``GET /v1/device``.
 
 Linux only reads ``/proc`` and ``/sys``; nothing is installed, nothing is shelled out to. Each reading
 is the device's own or ``None``: a missing sensor is reported missing, never filled with a plausible

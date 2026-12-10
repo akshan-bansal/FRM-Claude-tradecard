@@ -4,7 +4,7 @@ The bridge connects three parts that until now ran side by side without talking:
 
 | Part | Where | What it holds |
 |---|---|---|
-| TradeCard shim | `src/trading_live_claude/execution/approval_asgi.py` | The approval queue: the prompts the card is asked to sign |
+| TradeCard WebHUD | `src/trading_live_claude/execution/approval_asgi.py` | The approval queue: the prompts the card is asked to sign |
 | Port.os device agent | `OS-InvestmentIntelligenceDashboard/Port.os/agent` | The GenMachine device's own API, tokens and screens |
 | Contract | `contracts/portos_bridge.v1.json` | The one description both sides are tested against |
 
@@ -17,14 +17,14 @@ state. The card's ACCEPT, a signature made on the card, is still the only approv
 ```
  card screen ──(person or camera reads it)──► agent  POST /v1/bridge/check   (viewer token)
                                                 │
- agent  GET /v1/bridge/prompts (viewer token) ──┤  ShimClient, bridge token, no redirects
+ agent  GET /v1/bridge/prompts (viewer token) ──┤  WebHUDClient, bridge token, no redirects
                                                 ▼
-                         shim  GET /v1/bridge/prompts   (bridge token or full token)
+                         WebHUD  GET /v1/bridge/prompts   (bridge token or full token)
                                                 │
                          the pending queue, cut from the bytes the card signs
 ```
 
-The shim builds each view from the prompt's signed string (`broker|action|symbol|shares|entry|notional|
+The WebHUD builds each view from the prompt's signed string (`broker|action|symbol|shares|entry|notional|
 account|intent_id|nonce`), the same string the firmware parses for its screen. The view keeps the six screen
 fields and the account exactly as signed (`entry` with four decimals, `notional` with two), the fingerprint,
 the mode and the times. It drops the canonical string, the nonce, the thesis, the writeup reference, the stop,
@@ -40,14 +40,14 @@ is listed by id under `unrenderable`, since the card could not show it either.
 | bridge (`--bridge-token`) | `/v1/bridge/prompts` | the Port.os agent |
 
 Each narrow token opens nothing outside its row: the bridge token is refused on the queue's full route,
-the desk, the card routes and the metrics routes, and the metrics token is refused on the bridge. The shim's
+the desk, the card routes and the metrics routes, and the metrics token is refused on the bridge. The WebHUD's
 CLI refuses a bridge token equal to either of the others. Like the others it reads a file
 (`--bridge-token-file`) or `TRADECARD_BRIDGE_TOKEN[_FILE]`; prefer those to the flag, whose value shows in
 the process list. `deploy/compose.yaml` does not mint or pass one yet, so a stack without the agent is
 unchanged.
 
-The agent reads the shim's URL from `--shim-url` or `PORTOS_SHIM_URL` and the bridge token from
-`PORTOS_SHIM_TOKEN` or `--shim-token-file` (`PORTOS_SHIM_TOKEN_FILE`). On the device both go in
+The agent reads the WebHUD's URL from `--webhud-url` or `PORTOS_WEBHUD_URL` and the bridge token from
+`PORTOS_WEBHUD_TOKEN` or `--webhud-token-file` (`PORTOS_WEBHUD_TOKEN_FILE`). On the device both go in
 `/etc/portos/agent.env`, which the unit already loads. It speaks plain HTTP only to this machine
 (127.0.0.1, ::1, localhost) and https anywhere else, never follows a redirect, and refuses a response
 with an unknown version or a missing or extra field.
@@ -55,20 +55,20 @@ with an unknown version or a missing or extra field.
 ## Running it
 
 ```
-# the shim, with the agent's own token
-tradecard-shim --auth-token-file secrets/shim_token --bridge-token-file secrets/bridge_token
+# the WebHUD, with the agent's own token
+webhud --auth-token-file secrets/webhud_token --bridge-token-file secrets/bridge_token
 
 # the agent, pointed at it
-PORTOS_SHIM_URL=http://127.0.0.1:8787 PORTOS_SHIM_TOKEN_FILE=secrets/bridge_token \
+PORTOS_WEBHUD_URL=http://127.0.0.1:8787 PORTOS_WEBHUD_TOKEN_FILE=secrets/bridge_token \
   python -m portos_agent serve --test-secret
 
 # one-shot, from a shell on the device
-python -m portos_agent bridge prompts --shim-url http://127.0.0.1:8787 --shim-token-file secrets/bridge_token
-python -m portos_agent bridge check --shim-url http://127.0.0.1:8787 --shim-token-file secrets/bridge_token \
+python -m portos_agent bridge prompts --webhud-url http://127.0.0.1:8787 --webhud-token-file secrets/bridge_token
+python -m portos_agent bridge check --webhud-url http://127.0.0.1:8787 --webhud-token-file secrets/bridge_token \
   --broker kraken --action Buy --symbol XBTCAD --shares 0.015sh --entry @98250.0000 --notional '$1473.75'
 ```
 
-`bridge check` exits 0 when a queued prompt shows those figures, 1 when none does, and 2 when the shim
+`bridge check` exits 0 when a queued prompt shows those figures, 1 when none does, and 2 when the WebHUD
 cannot be read. Values can be typed as the card writes them (`0.015sh`, `@98,250`, `$1,473.75`). Two
 queued prompts with the same figures both match; the fingerprint from the desk panel tells them apart.
 
@@ -76,7 +76,7 @@ queued prompts with the same figures both match; the fingerprint from the desk p
 
 - `tests/test_portos_bridge.py` (trading repo): the model against the contract, the view against the
   signed bytes, paging, unrenderable prompts, every token's scope, the CLI, and the agent's own client and
-  card check against the real shim on a socket.
+  card check against the real WebHUD on a socket.
 - `agent/tests/test_bridge.py` (Port.os agent): the contract field lists, the strict parser, the URL
   rules, a refused redirect that never reaches its target, paging, the card check, the agent's routes and
   the CLI's exit codes. The contract check skips when the agent is copied out of this repository.
@@ -88,9 +88,9 @@ queued prompts with the same figures both match; the fingerprint from the desk p
 - **Writes.** Hold, cancel or halt from the device. Each needs its own scoped token, a new `LedgerEvent`
   in `audit/ledger.py` before any code, and a decision on whether a device may stop money. A paper halt
   stays paper (CLAUDE.md).
-- **Unified telemetry.** The shim's `/v1/device` and the agent's `/v1/metrics` describe their own hosts
+- **Unified telemetry.** The WebHUD's `/v1/device` and the agent's `/v1/metrics` describe their own hosts
   separately.
-- **Unified tokens.** The shim's bearer tokens and the agent's `gm1` tokens stay separate systems.
+- **Unified tokens.** The WebHUD's bearer tokens and the agent's `gm1` tokens stay separate systems.
 - **A card that reports its own screen.** The check needs a reading typed in or captured by a camera;
   the firmware does not send what it displays.
 - **EmergentExtraction.** Its code was not available to this session, so no adapter was written. It should

@@ -75,9 +75,9 @@ def _text(body: dict, key: str, pattern: re.Pattern | None = None, max_len: int 
 class Agent:
     def __init__(self, state: DeviceState, tokens: Tokens, actuator: system.Actuator,
                  ollama_url: str = "http://127.0.0.1:11434", log_buffer: LogBuffer | None = None,
-                 shim: bridge.ShimClient | None = None):
+                 webhud: bridge.WebHUDClient | None = None):
         self.state, self.tokens, self.actuator = state, tokens, actuator
-        self.shim = shim                  # the TradeCard shim's read-only bridge; None when not configured
+        self.webhud = webhud                  # the TradeCard WebHUD's read-only bridge; None when not configured
         self.ollama_url = ollama_url.rstrip("/")
         self.log_buffer = log_buffer or LogBuffer()
         self.started = time.time()
@@ -414,11 +414,11 @@ class Agent:
         return {"from": current, **verdict, "actuation": run}
 
     # ── TradeCard bridge (read-only) ─────────────────────────────────────────
-    def _shim(self) -> bridge.ShimClient:
-        if self.shim is None:
-            raise ApiError(503, "no TradeCard shim is configured; start the agent with --shim-url and the "
-                                "bridge token in PORTOS_SHIM_TOKEN or --shim-token-file")
-        return self.shim
+    def _webhud(self) -> bridge.WebHUDClient:
+        if self.webhud is None:
+            raise ApiError(503, "no TradeCard WebHUD is configured; start the agent with --webhud-url and the "
+                                "bridge token in PORTOS_WEBHUD_TOKEN or --webhud-token-file")
+        return self.webhud
 
     def bridge_prompts(self, req):
         since = (req.query.get("since") or [None])[0]
@@ -427,28 +427,28 @@ class Agent:
             raise ApiError(400, "since must be a cursor of at most 64 characters")
         if limit is not None and (not limit.isdigit() or not 1 <= int(limit) <= 500):
             raise ApiError(400, "limit must be between 1 and 500")
-        shim = self._shim()
+        webhud = self._webhud()
         try:
-            page = shim.prompts(since=since, limit=int(limit) if limit else None)
+            page = webhud.prompts(since=since, limit=int(limit) if limit else None)
         except bridge.BridgeError as err:
-            raise ApiError(502, str(err), shim=shim.base_url) from None
-        return {**page.to_dict(), "shim": shim.base_url}
+            raise ApiError(502, str(err), webhud=webhud.base_url) from None
+        return {**page.to_dict(), "webhud": webhud.base_url, "shim": webhud.base_url}   # "shim": its key before 2026-12-10
 
     def bridge_check(self, req):
         try:
             reading = card_check.CardReading.from_dict(req.body)
         except card_check.ReadingError as err:
             raise ApiError(400, str(err)) from None
-        shim = self._shim()
+        webhud = self._webhud()
         try:
-            pending = shim.pending()
+            pending = webhud.pending()
         except bridge.BridgeError as err:
-            raise ApiError(502, str(err), shim=shim.base_url) from None
+            raise ApiError(502, str(err), webhud=webhud.base_url) from None
         result = card_check.check_card(reading, pending)
         if not result.ok:
             log.warning("card check failed: %s (closest %s, differs on %s)", result.reason, result.closest,
                         ", ".join(result.mismatches) or "nothing")
-        return {**result.to_dict(), "shim": shim.base_url}
+        return {**result.to_dict(), "webhud": webhud.base_url, "shim": webhud.base_url}
 
     # ── decision logic ───────────────────────────────────────────────────────
     def logic(self, req):

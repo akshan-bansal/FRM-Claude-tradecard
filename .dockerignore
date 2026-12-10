@@ -10,5 +10,14 @@
 !OS-InvestmentIntelligenceDashboard/meter_catalog.csv
 !scripts/paper_kraken.py
 !scripts/paper_ib.py
+!contracts/webhud_routes.v1.json
+!webhud/package.json
+!webhud/package-lock.json
+!webhud/index.html
+!webhud/tsconfig.json
+!webhud/vite.config.ts
+!webhud/tailwind.config.js
+!webhud/postcss.config.js
+!webhud/src
 **/__pycache__
 **/*.pyc

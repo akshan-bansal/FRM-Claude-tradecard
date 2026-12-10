@@ -452,10 +452,10 @@ def test_another_kind_of_key_is_refused() -> None:
     assert ok is False and "not Ed25519" in reason
 
 
-def test_card_wiring_without_a_database_or_a_shim_uses_a_store_in_memory(tmp_path: Path) -> None:
+def test_card_wiring_without_a_database_or_a_webhud_uses_a_store_in_memory(tmp_path: Path) -> None:
     router = Router.build_default(mode="paper", broker=PaperBroker(feed=_Feed(), journal_dir=tmp_path, venue="kraken"),  # type: ignore[arg-type]
                                   state_dir=tmp_path)
-    wiring = wire_card_approval(router, start_shim=False, auth_token="fixed", shim_port=9999)
+    wiring = wire_card_approval(router, start_webhud=False, auth_token="fixed", webhud_port=9999)
     assert wiring.auth_token == "fixed" and wiring.desk_url.endswith(":9999/desk") and wiring.router.inner is router
 
 

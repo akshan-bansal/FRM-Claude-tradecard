@@ -245,7 +245,7 @@ class BasketGate:
 def registry_verifier(db_path: Path) -> Callable[[str, bytes, bytes], bool]:
     """Verify against the paired cards in ``approval.db``, re-read on every use.
 
-    A card paired with the shim after this process started is in the database but not in any
+    A card paired with the WebHUD after this process started is in the database but not in any
     already-open registry's cache, so a fresh registry is opened per verification. Baskets are
     reloaded only when the file changes, so this is not on the trading path.
     """

@@ -2,13 +2,13 @@
 
 Port.os (``OS-InvestmentIntelligenceDashboard/Port.os Desktop.html``) specifies 8,000 cases over 12 apps.
 Each row here runs its specified number of seeded cases against the real modules (Router, KillSwitch,
-EquityWatch, FreshQuoteBroker, the FX layer, the approval store and shim, the basket book, the thesis
+EquityWatch, FreshQuoteBroker, the FX layer, the approval store and WebHUD, the basket book, the thesis
 composer, settings), with an oracle written from the Port.os spec rather than from the code. Rows whose
 subsystem the engine does not have, or that need the GenMachine's camera, microphone, local models or
 clock, are listed with why they were not run; none is counted as passed.
 
 Paper and offline: every Router here is paper mode over a stub feed, nothing is constructed in live
-mode, and the kill switch is only ever tripped in a temp directory. The shim's ``/v1/ib/access`` route
+mode, and the kill switch is only ever tripped in a temp directory. The WebHUD's ``/v1/ib/access`` route
 TCP-probes the local IB ports (7496/4001 are the live ones), so it is answered by a stub here; the
 keyboard check blocks every request that is not the local page. A run opens no network connection.
 
@@ -521,11 +521,11 @@ def thesis_140(rng: random.Random, state: Path, i: int) -> Case:
 # Realm 4 · Desk Panel, Realm 5 · HUD & Web Access                                                #
 # ----------------------------------------------------------------------------------------------- #
 
-_SHIM: dict[str, Any] = {}
+_WEBHUD: dict[str, Any] = {}
 
 
-def shim() -> dict[str, Any]:
-    if not _SHIM:
+def webhud() -> dict[str, Any]:
+    if not _WEBHUD:
         from fastapi.testclient import TestClient
         reg = CardRegistry()
         store = InMemoryApprovalStore(reg)
@@ -535,8 +535,8 @@ def shim() -> dict[str, Any]:
         desk_feed.ib_access = lambda: {"checked_at": "", "configured_socket_port": None, "ports": [],
                                        "stub": "portos_beta: no probe"}
         app = create_app(store, reg, auth_token=token, writeup_dir=Path(tempfile.mkdtemp()))
-        _SHIM.update(client=TestClient(app), store=store, reg=reg, token=token, app=app)
-    return _SHIM
+        _WEBHUD.update(client=TestClient(app), store=store, reg=reg, token=token, app=app)
+    return _WEBHUD
 
 
 def _publish(store: InMemoryApprovalStore, rng: random.Random, ttl: float = 90) -> Any:
@@ -545,7 +545,7 @@ def _publish(store: InMemoryApprovalStore, rng: random.Random, ttl: float = 90) 
 
 
 def panel_no_link(rng: random.Random, _: Path, i: int) -> Case:
-    s = shim()
+    s = webhud()
     _publish(s["store"], rng)
     cl = s["client"]
     hdr = rng.choice([{}, {"Authorization": "Bearer"}, {"Authorization": "Bearer wrong"},
@@ -839,7 +839,7 @@ def desk_traced(rng: random.Random, _: Path, i: int) -> Case:
     return c
 
 
-# Read-only: a real shim thread, the built panel in headless Chromium, every request recorded.
+# Read-only: a real WebHUD thread, the built panel in headless Chromium, every request recorded.
 DESK_RO_ALLOWED = {("POST", "/v1/basket/analyze"), ("POST", "/v1/basket/propose")}
 
 
@@ -849,7 +849,7 @@ def _desk_browser() -> dict[str, Any]:
         import socket as _socket
         import subprocess
 
-        from trading_live_claude.execution.approval_server import start_shim_thread
+        from trading_live_claude.execution.approval_server import start_webhud_thread
         d = _desk()
         rec = d["recs"][0]
         page = Path(tempfile.mkdtemp()) / "desk.html"
@@ -860,7 +860,7 @@ def _desk_browser() -> dict[str, Any]:
             port = s.getsockname()[1]
         reg = CardRegistry()
         store = InMemoryApprovalStore(reg)
-        start_shim_thread(store, reg, "127.0.0.1", port, auth_token=d["token"], desk_page=page,
+        start_webhud_thread(store, reg, "127.0.0.1", port, auth_token=d["token"], desk_page=page,
                           state_dir=rec.state_dir, session_id=rec.session_id, account_currency="CAD",
                           writeup_dir=Path(tempfile.mkdtemp()))
         watched = ["paper_equity.csv", "paper_fills.jsonl", "orders.jsonl", "approval.db"]
@@ -895,8 +895,11 @@ def desk_read_only(rng: random.Random, _: Path, i: int) -> Case:
     return c
 
 
-def shim_contract(rng: random.Random, _: Path, i: int) -> Case:
-    s = shim()
+PUBLIC_V1 = {"/v1/app/whoami": {"scope", "spec_version", "version", "contract", "product"}}
+
+
+def webhud_contract(rng: random.Random, _: Path, i: int) -> Case:
+    s = webhud()
     cl, tok = s["client"], s["token"]
     spec = cl.get("/openapi.json").json()
     v1 = sorted((p, m) for p, ms in spec["paths"].items() for m in ms if p.startswith("/v1/"))
@@ -906,7 +909,14 @@ def shim_contract(rng: random.Random, _: Path, i: int) -> Case:
     url = concrete[3:] if legacy else concrete
     r = cl.request(method.upper(), url, json={})
     c = Case({"route": f"{method.upper()} {url}"})
-    c.check(r.status_code == 401, f"{method.upper()} {url} without token -> {r.status_code}")
+    if path in PUBLIC_V1:
+        # Public by design (2026-12-10): it says which scope a token opens, so the web app can route
+        # without a 401, and nothing else. Held to exactly that: scope "none" and the version fields.
+        body = r.json() if r.status_code == 200 else {}
+        c.check(r.status_code == 200 and body.get("scope") == "none" and set(body) == PUBLIC_V1[path],
+                f"{method.upper()} {url} without token -> {r.status_code} {sorted(body)}")
+    else:
+        c.check(r.status_code == 401, f"{method.upper()} {url} without token -> {r.status_code}")
     c.check(spec["info"]["version"] == SPEC_VERSION == cl.get("/healthz").json().get("spec_version",
             SPEC_VERSION), "SPEC_VERSION disagrees across /openapi.json and /healthz")
     authed = cl.request(method.upper(), url, headers={"Authorization": f"Bearer {tok}"}, json={})
@@ -914,8 +924,8 @@ def shim_contract(rng: random.Random, _: Path, i: int) -> Case:
     return c
 
 
-def shim_tokens(rng: random.Random, _: Path, i: int) -> Case:
-    s = shim()
+def webhud_tokens(rng: random.Random, _: Path, i: int) -> Case:
+    s = webhud()
     cl, tok = s["client"], s["token"]
     if i % 4 == 3:
         # Scope: the desk panel is read-only by construction, but the one token it holds also writes.
@@ -934,7 +944,7 @@ def shim_tokens(rng: random.Random, _: Path, i: int) -> Case:
     return c
 
 
-def shim_signatures(rng: random.Random, _: Path, i: int) -> Case:
+def webhud_signatures(rng: random.Random, _: Path, i: int) -> Case:
     reg = CardRegistry()
     store = InMemoryApprovalStore(reg)
     sk, pem = card()
@@ -962,7 +972,7 @@ def shim_signatures(rng: random.Random, _: Path, i: int) -> Case:
         c.check(not ok, "signature does not bind the decision: a DECLINE signature was accepted as ACCEPT")
     elif kind == "reregister":
         mk, mpem = card()
-        reg.register("card-1", mpem)              # same id, a different key: what the shim route allows
+        reg.register("card-1", mpem)              # same id, a different key: what the WebHUD route allows
         ok = store.respond(p.intent_id, decision="ACCEPT", card_id="card-1",
                            signature=mk.sign(p.canonical.encode()))
         c.check(not ok, "re-registering the card id replaced its key; the new key's ACCEPT verified")
@@ -1379,19 +1389,19 @@ def plan() -> list[tuple[Row, Callable[..., Case] | None]]:
          desk_chart_query),
         (R("Desk Panel", "Every figure traced to a journal", 100, "run",
            "/v1/atlas/meters/{id} and the snapshot on recorded sessions; every point's row is opened."), desk_traced),
-        (R("Desk Panel", "No link, no queue", 60, "run", "Against the shim's /desk and /v1 routes."), panel_no_link),
+        (R("Desk Panel", "No link, no queue", 60, "run", "Against the WebHUD's /desk and /v1 routes."), panel_no_link),
         (R("Desk Panel", "Read-only: no write route", 60, "run",
-           "The built panel in headless Chromium against a live shim thread; every request is recorded."),
+           "The built panel in headless Chromium against a live WebHUD thread; every request is recorded."),
          desk_read_only),
         # Realm 5
-        (R(ACCESS, "API contract: /v1 routes, SPEC_VERSION", 120, "run"), shim_contract),
-        (R(ACCESS, "Bearer tokens and scopes", 160, "run"), shim_tokens),
-        (R(ACCESS, "Card signatures verify, replays refused", 120, "run"), shim_signatures),
+        (R(ACCESS, "API contract: /v1 routes, SPEC_VERSION", 120, "run"), webhud_contract),
+        (R(ACCESS, "Bearer tokens and scopes", 160, "run"), webhud_tokens),
+        (R(ACCESS, "Card signatures verify, replays refused", 120, "run"), webhud_signatures),
         (R(ACCESS, "Reads fall back, orders never do", 160, "not_run",
            "Needs IB transports (TWS, Client Portal, connector) to fail over between."), None),
         (R(ACCESS, "trading.yaml checked before save", 120, "run"), yaml_checked),
         (R(ACCESS, "Diagnostics command filter", 100, "not_built", "No remote diagnostics command surface."), None),
-        (R(ACCESS, "Shim failover latency", 20, "device", DEV), None),
+        (R(ACCESS, "WebHUD failover latency", 20, "device", DEV), None),
         (R("Order Control", "Every order through the Router", 200, "run"), oc_every_order),
         (R("Order Control", "Gates: heat, per-trade risk, positions, ticket, daily caps", 300, "run"), oc_gates),
         (R("Order Control", "Kill switch trips from any screen", 120, "run",

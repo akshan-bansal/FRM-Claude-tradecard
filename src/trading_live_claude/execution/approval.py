@@ -1,7 +1,7 @@
 """Card-approval layer that wraps :class:`Router`.
 
 Convenience helper :func:`wire_card_approval` builds the store, registry, VS
-engine and background shim thread in one shot — used by the paper-trading
+engine and background WebHUD thread in one shot — used by the paper-trading
 scripts under the ``--require-card`` flag.
 
 
@@ -377,10 +377,10 @@ class ApprovalStore(Protocol):
 
 
 class InMemoryApprovalStore:
-    """Thread-safe, single-process store. Fine for a laptop shim + one card.
+    """Thread-safe, single-process store. Fine for a laptop WebHUD + one card.
 
     Keeps a bounded FIFO ``passbook`` of resolved prompts (ACCEPT / DECLINE
-    / EXPIRED) capped at ``passbook_max`` entries. Exposed by the shim as
+    / EXPIRED) capped at ``passbook_max`` entries. Exposed by the WebHUD as
     ``GET /passbook`` for a companion dashboard or an off-card history view.
     """
 
@@ -609,7 +609,7 @@ class InMemoryApprovalStore:
 
 ThesisFn = "Callable[[OrderIntent, str], tuple[str, str]]"  # (intent, broker) -> (thesis, intel_ref)
 
-# The brokers a card prompt can name: the shim's ``Broker`` literal, which is also in the signed bytes.
+# The brokers a card prompt can name: the WebHUD's ``Broker`` literal, which is also in the signed bytes.
 _CARD_BROKERS = {"ib": "ib", "ib_web": "ib", "kraken": "kraken", "questrade": "questrade",
                  "paper": "paper", "global": "global"}
 
@@ -617,7 +617,7 @@ _CARD_BROKERS = {"ib": "ib", "ib_web": "ib", "kraken": "kraken", "questrade": "q
 def card_broker(broker: object) -> str:
     """The broker a card prompt names and the card signs. A paper broker names the venue it fills against
     (``kraken``); the prompt's ``mode`` is what says paper. Raises for a broker the protocol cannot name,
-    so a session fails at start instead of publishing prompts the shim cannot serve (2026-10-31: a
+    so a session fails at start instead of publishing prompts the WebHUD cannot serve (2026-10-31: a
     paper Kraken session published ``broker="paper"`` and every ``GET /v1/intents/pending`` was a 500)."""
     for key in (getattr(broker, "venue", None), getattr(broker, "name", None)):
         if isinstance(key, str) and key in _CARD_BROKERS:
@@ -760,7 +760,7 @@ class ApprovalRouter:
         """APPROVED / REJECTED / EXPIRED, then SIGNED carrying the signature and signing key.
 
         The signature goes into the ledger row itself, so an approval can be re-verified from the
-        ledger alone, without the shim or ``approval.db``.
+        ledger alone, without the WebHUD or ``approval.db``.
         """
         ledger = self.inner.ledger
         if ledger is None:
@@ -825,23 +825,32 @@ class CardWiring:
     router: ApprovalRouter
     store: InMemoryApprovalStore
     registry: CardRegistry
-    shim_thread: threading.Thread | None
-    shim_url: str
+    webhud_thread: threading.Thread | None
+    webhud_url: str
     auth_token: str | None = None
 
     @property
     def desk_url(self) -> str:
-        """The QuantPort.io desk panel, served by this shim (``GET /desk``)."""
-        return self.shim_url + "/desk"
+        """The QuantPort.io desk panel, served by this WebHUD (``GET /desk``)."""
+        return self.webhud_url + "/desk"
+
+    # Names from before 2026-12-10, when the approval shim was renamed WebHUD.
+    @property
+    def shim_url(self) -> str:
+        return self.webhud_url
+
+    @property
+    def shim_thread(self) -> threading.Thread | None:
+        return self.webhud_thread
 
 
 def wire_card_approval(
     inner: Router,
     *,
-    shim_host: str = "127.0.0.1",
-    shim_port: int = 8787,
+    webhud_host: str = "127.0.0.1",
+    webhud_port: int = 8787,
     ttl_seconds: float = 90.0,
-    start_shim: bool = True,
+    start_webhud: bool = True,
     thesis_fn: object | None = None,
     auth_token: str | None = "auto",
     db_path: "Path | None" = None,
@@ -850,18 +859,21 @@ def wire_card_approval(
     session_id: str | None = None,
     account_currency: str = "USD",
     books: "list[BookRef] | None" = None,
+    shim_host: str | None = None,     # old names (before 2026-12-10) of webhud_host,
+    shim_port: int | None = None,     # webhud_port and start_webhud; a value given here wins
+    start_shim: bool | None = None,
 ) -> CardWiring:
-    """Build the card-approval layer around ``inner`` and (optionally) spin the shim.
+    """Build the card-approval layer around ``inner`` and (optionally) spin the WebHUD.
 
-    When ``start_shim`` is True, an HTTP server (from
+    When ``start_webhud`` is True, an HTTP server (from
     :mod:`.approval_server`) is launched in a daemon thread so callers get
-    the wire surface for free. Pass ``start_shim=False`` for tests or when
+    the wire surface for free. Pass ``start_webhud=False`` for tests or when
     the store is being exposed some other way.
 
     ``auth_token``:
       * ``"auto"`` (default) — a fresh token is minted; callers should surface
         it so the card / simulator can be paired with it.
-      * ``None`` — the shim runs open. Only safe on strict loopback.
+      * ``None`` — the WebHUD runs open. Only safe on strict loopback.
       * any string — that literal token is used as-is.
 
     ``db_path`` — when set, the store and registry are SQLite-backed and
@@ -869,16 +881,16 @@ def wire_card_approval(
     in-memory implementations are used — fine for tests and for a paper
     loop that treats every session as fresh.
 
-    ``state_dir`` / ``session_id`` tell the shim which journals and which book it reports on, so the
+    ``state_dir`` / ``session_id`` tell the WebHUD which journals and which book it reports on, so the
     desk panel's live strip, basket tab and atlas readings describe this session. Without them those
     routes answer with what they cannot source rather than guessing a book.
     **One port, several brokers.** Every loop points ``db_path`` at the same
     ``state/approval.db``, so the store is already shared: one card approves the QT, Kraken and IB
     books alike. What collided was the HTTP surface — all three loops default to port 8787 and each
-    minted its own token. Pass ``start_shim=False`` (the loops expose it as ``--card-attach``) to
-    wrap the router without binding a port, and run one shim yourself
-    (``scripts/approval_shim.py --db state/approval.db --book ...``). ``books`` declares which books
-    a shim reports on for ``/v1/books``; it is ignored when ``start_shim`` is False, because the
+    minted its own token. Pass ``start_webhud=False`` (the loops expose it as ``--card-attach``) to
+    wrap the router without binding a port, and run one WebHUD yourself
+    (``scripts/webhud.py --db state/approval.db --book ...``). ``books`` declares which books
+    a WebHUD reports on for ``/v1/books``; it is ignored when ``start_webhud`` is False, because the
     process that owns the port owns that declaration.
     """
     registry: CardRegistry | SqliteCardRegistry
@@ -900,13 +912,19 @@ def wire_card_approval(
     else:
         resolved_token = auth_token
 
-    shim_thread: threading.Thread | None = None
-    if start_shim:
+    if shim_host is not None:
+        webhud_host = shim_host
+    if shim_port is not None:
+        webhud_port = shim_port
+    if start_shim is not None:
+        start_webhud = start_shim
+    webhud_thread: threading.Thread | None = None
+    if start_webhud:
         # Local import so ``execution.approval`` stays importable in contexts
         # (mypy runs, docs) where the HTTP layer isn't needed.
-        from .approval_server import start_shim_thread
-        shim_thread = start_shim_thread(
-            store, registry, shim_host, shim_port, auth_token=resolved_token,
+        from .approval_server import start_webhud_thread
+        webhud_thread = start_webhud_thread(
+            store, registry, webhud_host, webhud_port, auth_token=resolved_token,
             desk_page=desk_page, state_dir=state_dir, session_id=session_id,
             session_started_at=datetime.now(UTC) if session_id else None,
             account_currency=account_currency, books=books,
@@ -917,7 +935,7 @@ def wire_card_approval(
         router=router,
         store=store,
         registry=registry,
-        shim_thread=shim_thread,
-        shim_url=f"http://{shim_host}:{shim_port}",
+        webhud_thread=webhud_thread,
+        webhud_url=f"http://{webhud_host}:{webhud_port}",
         auth_token=resolved_token,
     )

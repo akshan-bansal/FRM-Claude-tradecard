@@ -331,7 +331,7 @@
   <!-- ======================= 1 · APPROVALS ======================= -->
   <div id="v-approvals" role="tabpanel" aria-labelledby="tab-approvals" hidden>
     <section aria-label="Live session" id="live-strip" hidden style="margin-bottom:9px">
-      <div class="head">Card shim · live <span class="n" id="live-src"></span></div>
+      <div class="head">Card WebHUD · live <span class="n" id="live-src"></span></div>
       <div class="body"><div class="kpis" id="live-kpis"></div>
         <p class="note" id="live-note"></p></div>
     </section>
@@ -379,7 +379,7 @@
         <section aria-label="Fingerprint continuity">
           <div class="head">Fingerprint continuity</div>
           <div class="body"><div class="wrap"><table><tbody>
-            <tr><td>desk panel</td><td>shows the fingerprint the shim serves with each prompt</td><td class="num">ok</td></tr>
+            <tr><td>desk panel</td><td>shows the fingerprint the WebHUD serves with each prompt</td><td class="num">ok</td></tr>
             <tr><td>card simulator</td><td>prints it over the exact bytes it signs</td><td class="num">ok</td></tr>
             <tr><td>approval store</td><td>keeps the canonical bytes, so a replay recomputes it</td><td class="num">ok</td></tr>
             <tr><td>ledger</td><td>none in this repo: nothing chains the record</td><td class="num">—</td></tr>
@@ -571,7 +571,7 @@
         <div class="head">IB derivatives access <span class="n" id="ib-scope">—</span></div>
         <div class="body">
           <p class="gnote">The IB futures book needs its own TWS or IB Gateway login with a listening
-          port. This tab probes the ports at the moment the shim answers, so it is only drawn from a
+          port. This tab probes the ports at the moment the WebHUD answers, so it is only drawn from a
           running session's <span class="mono">/desk</span>. A listening port proves something is
           there, not that it is the right account, has market-data permissions, or has the API
           enabled.</p>
@@ -1117,25 +1117,25 @@ const A = DATA.approvals;
 })();
 
 
-/* ---------------- live link to the card shim ----------------
+/* ---------------- live link to the card WebHUD ----------------
    Everything on this page comes out of this repository's own execution: the baked figures are read
-   from state/ at build time, and these are read from the shim the running session booted — the same
+   from state/ at build time, and these are read from the WebHUD the running session booted — the same
    ApprovalRouter store the card talks to. Nothing is fetched from anywhere else, and nothing is
    invented when a source is silent: without a link the queue says so rather than showing a specimen.
 
-   The page is live only when the shim served it (window.__SHIM__), which makes these fetches
+   The page is live only when the WebHUD served it (window.__WEBHUD__), which makes these fetches
    same-origin — no CORS hole, and the token never travels in a URL. Read-only by construction: this
    panel displays prompts, it never answers them. A verdict is worth something because the card
    signed it, so the buttons here stay a draft and the real ACCEPT is a signature on the device. */
-const SHIM = window.__SHIM__ || null;
-const SHIM_KEY = "tc.shim.token";
+const WEBHUD = window.__WEBHUD__ || window.__SHIM__ || null;   // __SHIM__: its name before 2026-12-10
+const WEBHUD_KEY = "tc.webhud.token";
 const LIVE = { on: false, at: 0, err: "", stats: null, prompts: [], shown: "",
                dismissed: new Set() };
 let toast;
 
-async function shimGet(path) {
+async function webhudGet(path) {
   let token = null;
-  try { token = sessionStorage.getItem(SHIM_KEY); } catch { /* private mode */ }
+  try { token = sessionStorage.getItem(WEBHUD_KEY); } catch { /* private mode */ }
   const r = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {},
                                 cache: "no-store" });
   if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
@@ -1148,9 +1148,9 @@ const secsLeft = (iso) => Math.max(0, Math.round((Date.parse(iso) - Date.now()) 
 
 function linkChip() {
   const el = $("link");
-  if (!SHIM) {
+  if (!WEBHUD) {
     el.innerHTML = `link <b>static</b>`;
-    el.title = "Built from state/ — serve this page from a running session's shim (/desk) for live prompts.";
+    el.title = "Built from state/ — serve this page from a running session's WebHUD (/desk) for live prompts.";
     return;
   }
   if (LIVE.on) {
@@ -1159,14 +1159,14 @@ function linkChip() {
     el.title = "Reading the running session's approval store over /v1.";
   } else {
     el.innerHTML = `link <b style="color:var(--crit)">down</b>`;
-    el.title = LIVE.err || "no answer from the shim";
+    el.title = LIVE.err || "no answer from the WebHUD";
   }
 }
 
 function renderPending() {
-  if (!SHIM) {
+  if (!WEBHUD) {
     $("pending-n").textContent = "no link";
-    $("pending").innerHTML = `<p class="note">This queue is served by the card shim of a running
+    $("pending").innerHTML = `<p class="note">This queue is served by the card WebHUD of a running
       session. Open the panel from that session — <b>http://&lt;host&gt;:&lt;port&gt;/desk</b> — and
       prompts appear here as the card receives them. Nothing is shown in the meantime, because there
       is nothing to show.</p>`;
@@ -1174,7 +1174,7 @@ function renderPending() {
   }
   if (!LIVE.on) {
     $("pending-n").textContent = "link down";
-    $("pending").innerHTML = `<p class="note">The shim stopped answering${LIVE.err ? " — " + esc(LIVE.err) : ""}.
+    $("pending").innerHTML = `<p class="note">The WebHUD stopped answering${LIVE.err ? " — " + esc(LIVE.err) : ""}.
       The queue is not drawn from stale data.</p>`;
     return;
   }
@@ -1197,17 +1197,17 @@ function renderPending() {
 
 function renderLiveStrip() {
   const s = LIVE.stats;
-  $("live-strip").hidden = !(SHIM && LIVE.on && s);
-  if (!(SHIM && LIVE.on && s)) return;
+  $("live-strip").hidden = !(WEBHUD && LIVE.on && s);
+  if (!(WEBHUD && LIVE.on && s)) return;
   const miss = new Set(s.placeholders || []);
   const cell = (label, value, sub, cls) => `<div class="kpi ${cls || ""}"><div class="l">${label}</div>
     <div class="v ${cls === "lead" ? "" : ""}">${value}</div><div class="sub">${sub}</div></div>`;
   const unknown = (name) => miss.has(name) ? "unknown" : "—";
-  /* The shim counts over its whole approval store, which outlives one session: when it reports
+  /* The WebHUD counts over its whole approval store, which outlives one session: when it reports
      no session id, saying "this session" would be a claim the numbers do not support. */
   $("live-src").textContent = s.session_id
     ? "session " + String(s.session_id).slice(0, 8)
-    : "whole approval store — the shim reports no session id";
+    : "whole approval store — the WebHUD reports no session id";
   $("live-kpis").innerHTML = [
     cell("Session equity", Number.isFinite(s.session_equity) ? money(s.session_equity, 0) : unknown("session_equity"),
          "peak " + (Number.isFinite(s.peak_equity) ? money(s.peak_equity, 0) : "—"), "lead"),
@@ -1226,8 +1226,8 @@ function renderLiveStrip() {
   ].join("");
   $("live-note").textContent = miss.size
     ? "Null by design, not missing by accident: " + [...miss].join(", ")
-      + ". The shim reports what it cannot source rather than substituting a value."
-    : "Read from the running session's store and journal. A figure the shim cannot source is left blank.";
+      + ". The WebHUD reports what it cannot source rather than substituting a value."
+    : "Read from the running session's store and journal. A figure the WebHUD cannot source is left blank.";
 }
 
 /* The writeup behind the prompt's intel_ref: the same reason clauses, overlay readings and sizing
@@ -1242,7 +1242,7 @@ async function paintIntel(p) {
   box.innerHTML = "";
   if (!p.intel_ref) return;
   let w;
-  try { w = await shimGet("/v1/intel/" + encodeURIComponent(p.intel_ref)); } catch (e) { return; }
+  try { w = await webhudGet("/v1/intel/" + encodeURIComponent(p.intel_ref)); } catch (e) { return; }
   if (LIVE.shown !== p.intent_id) return;                  // a newer prompt took the screen
   const list = (title, items, cls) => items && items.length
     ? `<section><h4>${title}</h4><ul>${items.map((x) => `<li class="${cls || ""}">${esc(x)}</li>`).join("")}</ul></section>` : "";
@@ -1291,12 +1291,12 @@ function paintTakeoverTtl() {
     ? (LIVE.prompts.length - 1) + " more waiting behind this one" : "";
 }
 
-async function pollShim() {
-  if (!SHIM) return;
+async function pollWebHUD() {
+  if (!WEBHUD) return;
   try {
     const [pending, stats] = await Promise.all([
-      shimGet("/v1/intents/pending"),
-      shimGet("/v1/stats").catch(() => null),      // stats are optional; the queue is the point
+      webhudGet("/v1/intents/pending"),
+      webhudGet("/v1/stats").catch(() => null),      // stats are optional; the queue is the point
     ]);
     LIVE.prompts = (pending.prompts || pending.items || []).slice();
     LIVE.prompts.sort((a, b) => Date.parse(a.expires_at) - Date.parse(b.expires_at));
@@ -1309,8 +1309,8 @@ async function pollShim() {
     if (!next && LIVE.shown) { closeTakeover(); LIVE.shown = ""; }
   } catch (e) {
     LIVE.on = false;
-    LIVE.err = e.status === 401 ? "the shim rejected the token" : e.message;
-    if (e.status === 401) { try { sessionStorage.removeItem(SHIM_KEY); } catch { /* ignore */ } }
+    LIVE.err = e.status === 401 ? "the WebHUD rejected the token" : e.message;
+    if (e.status === 401) { try { sessionStorage.removeItem(WEBHUD_KEY); } catch { /* ignore */ } }
   }
   renderPending();
   renderLiveStrip();
@@ -1329,7 +1329,7 @@ const CARDS = (DATA.approvals.cards || []).filter((c) => !c.revoked);
 $("card-chip").innerHTML = CARDS.length
   ? `card <b>${esc(CARDS[0].id)}</b>${CARDS.length > 1 ? ` +${CARDS.length - 1}` : ""}`
   : `card <b style="color:var(--muted)">none registered</b>`;
-$("mode-chip").textContent = SHIM
+$("mode-chip").textContent = WEBHUD
   ? "Live link · read-only · the card signs"
   : "Built from the journal · no live link";
 $("mode-stat").innerHTML = DATA.mode ? `mode <b>${esc(DATA.mode)}</b>` : `mode <b style="color:var(--muted)">unread</b>`;
@@ -1337,9 +1337,9 @@ $("mode-stat").title = DATA.mode ? "The mode of the newest row in orders.jsonl a
 
 linkChip();
 renderPending();
-if (SHIM) {
-  pollShim();
-  setInterval(pollShim, Math.max(1, SHIM.poll_seconds || 2) * 1000);
+if (WEBHUD) {
+  pollWebHUD();
+  setInterval(pollWebHUD, Math.max(1, WEBHUD.poll_seconds || 2) * 1000);
   setInterval(() => { paintTakeoverTtl(); linkChip(); }, 1000);
 }
 
@@ -1424,7 +1424,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 $("show-prompt").addEventListener("click", () => {
-  if (SHIM && LIVE.on) {
+  if (WEBHUD && LIVE.on) {
     const p = LIVE.prompts[0];
     if (!p) { toastMsg("No prompt is waiting — the router has not put an intent in front of the card."); return; }
     LIVE.dismissed.delete(p.intent_id);
@@ -1623,13 +1623,13 @@ $("mt-upload").addEventListener("change", async (e) => {
   }
 });
 
-/* Live atlas readings, from the session the shim is attached to. Polled more slowly than the
+/* Live atlas readings, from the session the WebHUD is attached to. Polled more slowly than the
    approval queue: these come off journal rows that move on a mark, not on a keypress. A snapshot
    the validator refuses leaves the previous state alone and says so in the notice line. */
 async function mtPollLive() {
-  if (!SHIM) return;
+  if (!WEBHUD) return;
   try {
-    const d = await shimGet("/v1/meters/snapshot");
+    const d = await webhudGet("/v1/meters/snapshot");
     if (!d.readings || !Object.keys(d.readings).length) {
       MT_LIVE_NOTE = d.notes && d.notes.length ? d.notes[0] : "";
       if (mtSel === "runtime") mtRender();
@@ -1638,16 +1638,16 @@ async function mtPollLive() {
     MT_LIVE_NOTE = "";
     mtAdopt(d, "live from the session");
   } catch (err) {
-    MT_LIVE_NOTE = "live readings unavailable — " + (err.message || "no answer from the shim");
+    MT_LIVE_NOTE = "live readings unavailable — " + (err.message || "no answer from the WebHUD");
     if (mtSel === "runtime") mtRender();
   }
 }
 /* ---------------- atlas · each meter's chart and BI function; the plain-words chart query ----------------
    atlas/meter_bi.py binds every meter to one chart (line · band · step · timeline) and one BI function
-   (level · bounded · flow · state). Served from the shim, the dialog reads the meter's journal series and
+   (level · bounded · flow · state). Served from the WebHUD, the dialog reads the meter's journal series and
    figures live (GET /v1/atlas/meters/{id}); opened as a file, it shows what the build baked with the same
    functions. A meter no journal carries draws no axis and no number, only its reason. The chart query is
-   parsed and drawn on the shim (GET /v1/atlas/query): it refuses what it cannot read, with candidates,
+   parsed and drawn on the WebHUD (GET /v1/atlas/query): it refuses what it cannot read, with candidates,
    rather than guess a chart. Every request here is a GET; nothing on this tab writes. */
 const MT_BIND = Object.fromEntries((DATA.meter_bindings || []).map((b) => [b.meter, b]));
 const MT_BI = DATA.meter_bi || {};
@@ -1656,9 +1656,9 @@ const BI_STATES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5
 const BI_WINDOWS = [[0, "ALL"], [86400, "24 H"], [21600, "6 H"], [3600, "1 H"]];
 let biWindow = 0, biSeq = 0;
 
-async function shimAsk(path) {          /* like shimGet, but a refusal's body is the answer, not an error */
+async function webhudAsk(path) {          /* like webhudGet, but a refusal's body is the answer, not an error */
   let token = null;
-  try { token = sessionStorage.getItem(SHIM_KEY); } catch { /* private mode */ }
+  try { token = sessionStorage.getItem(WEBHUD_KEY); } catch { /* private mode */ }
   const r = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store" });
   let body = null;
   try { body = await r.json(); } catch { /* not JSON */ }
@@ -1690,7 +1690,7 @@ function biSpan(w) {
   return w.since ? `${String(w.since).slice(0, 16).replace("T", " ")} → ${u} UTC` : `every reading to ${u} UTC`;
 }
 
-/* One chart for one or more reports of the same chart kind (the shim only overlays like with like). */
+/* One chart for one or more reports of the same chart kind (the WebHUD only overlays like with like). */
 function biChart(reps, opt = {}) {
   const W = opt.W || 640, H = opt.H || 150, L = 58, R = 72, T = 10, B = 20, id = "bi" + (++biSeq);
   const S = reps.map((r, k) => ({ r, color: reps.length > 1 ? BI_SERIES[k % 4] : "var(--s1)",
@@ -1823,12 +1823,12 @@ function biMount(el, html, wires) {
 async function mtBi(id) {
   const el = $("mt-dbi"), b = MT_BIND[id];
   if (!b) { el.innerHTML = '<p class="bi-none">No chart binding was baked into this build.</p>'; return; }
-  const win = SHIM ? `<div class="bi-win" role="group" aria-label="Window">${BI_WINDOWS.map(([s, l]) =>
+  const win = WEBHUD ? `<div class="bi-win" role="group" aria-label="Window">${BI_WINDOWS.map(([s, l]) =>
     `<button type="button" data-win="${s}" aria-pressed="${s === biWindow}">${l}</button>`).join("")}</div>` : "";
   let rep = null, from = "";
-  if (SHIM) {
+  if (WEBHUD) {
     el.innerHTML = win + '<p class="note">reading the journals…</p>';
-    const { status, body } = await shimAsk(`/v1/atlas/meters/${encodeURIComponent(id)}${biWindow ? "?window_s=" + biWindow : ""}`);
+    const { status, body } = await webhudAsk(`/v1/atlas/meters/${encodeURIComponent(id)}${biWindow ? "?window_s=" + biWindow : ""}`);
     if (status === 200 && body) { rep = body; from = "Live from the session's journals."; }
     else from = `Live read refused (${status}${body && (body.reason || body.detail) ? ": " + (body.reason || body.detail) : ""}).`;
   }
@@ -1877,16 +1877,16 @@ function mtAnswer(ans) {
 async function mtAsk(text) {
   const out = $("mt-answer");
   if (!text.trim()) return;
-  if (!SHIM) {
-    out.innerHTML = '<p class="bi-none">The chart query reads the running session\'s journals through the shim. '
-      + "Opened as a file this page has no session to ask: open it from the shim's /desk. Each meter's own chart "
+  if (!WEBHUD) {
+    out.innerHTML = '<p class="bi-none">The chart query reads the running session\'s journals through the WebHUD. '
+      + "Opened as a file this page has no session to ask: open it from the WebHUD's /desk. Each meter's own chart "
       + "and figures, baked at build time, are on its tile.</p>";
     return;
   }
   out.innerHTML = '<p class="note">reading the journals…</p>';
   let res;
-  try { res = await shimAsk("/v1/atlas/query?q=" + encodeURIComponent(text)); }
-  catch (err) { out.innerHTML = `<p class="bi-none">No answer from the shim: ${esc(err.message)}</p>`; return; }
+  try { res = await webhudAsk("/v1/atlas/query?q=" + encodeURIComponent(text)); }
+  catch (err) { out.innerHTML = `<p class="bi-none">No answer from the WebHUD: ${esc(err.message)}</p>`; return; }
   const { status, body } = res;
   if (status === 200 && body && body.series) return mtAnswer(body);
   const why = body && (body.refused || body.detail) ? (body.refused || JSON.stringify(body.detail)) : "HTTP " + status;
@@ -1897,7 +1897,7 @@ async function mtAsk(text) {
 const MT_EXAMPLES = ["drawdown over the last 6 hours", "accepted vs declined today", "fills per hour",
                      "nav and cash", "max exposure last 3 hours", "risk controls"];
 $("mt-eg").innerHTML = MT_EXAMPLES.map((t) => `<button type="button" data-q="${esc(t)}">${esc(t)}</button>`).join("");
-$("mt-ask-src").textContent = SHIM ? "drawn from the session's journals" : "needs the running session";
+$("mt-ask-src").textContent = WEBHUD ? "drawn from the session's journals" : "needs the running session";
 $("mt-ask").addEventListener("submit", (e) => { e.preventDefault(); mtAsk($("mt-q").value); });
 for (const id of ["mt-eg", "mt-answer"]) {
   $(id).addEventListener("click", (e) => {
@@ -1911,9 +1911,9 @@ const MT_PIN = DATA.meters_pin || {};
 $("mt-pin").textContent = MT.length ? (MT_PIN.text || "") : "";
 mtRender();
 setInterval(mtRender, 60000);   /* a reading goes stale on the clock, not on a click */
-if (SHIM) {
+if (WEBHUD) {
   mtPollLive();
-  setInterval(mtPollLive, Math.max(10, (SHIM.poll_seconds || 2) * 5) * 1000);
+  setInterval(mtPollLive, Math.max(10, (WEBHUD.poll_seconds || 2) * 5) * 1000);
 }   /* a reading goes stale on the clock, not on a click */
 
 /* ---------------- tabs ---------------- */
@@ -1945,9 +1945,9 @@ const G_POS = {
 const BK_VENUES = [["kraken", "Kraken", "crypto pairs, e.g. BTC/USD"],
                    ["ib", "Interactive Brokers", "equities, ETFs and futures, e.g. XIC.TO, VOO, GC (crypto is refused)"]];
 const BK = { state: null, report: {}, busy: "", msg: {}, proposed: {}, showing: "" };
-async function shimPost(path, body) {
+async function webhudPost(path, body) {
   let token = null;
-  try { token = sessionStorage.getItem(SHIM_KEY); } catch { /* private mode */ }
+  try { token = sessionStorage.getItem(WEBHUD_KEY); } catch { /* private mode */ }
   const r = await fetch(path, { method: "POST", cache: "no-store",
     headers: Object.assign({ "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}),
     body: JSON.stringify(body) });
@@ -1957,8 +1957,8 @@ async function shimPost(path, body) {
 }
 const bkSyms = (v) => ($("bk-in-" + v).value || "").split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
 async function bkRefresh() {
-  if (!SHIM) return;
-  try { BK.state = await shimGet("/v1/basket"); } catch (e) { BK.state = { error: e.message }; }
+  if (!WEBHUD) return;
+  try { BK.state = await webhudGet("/v1/basket"); } catch (e) { BK.state = { error: e.message }; }
   renderBasket();
 }
 async function bkRun(venue, propose) {
@@ -1967,21 +1967,21 @@ async function bkRun(venue, propose) {
   BK.busy = venue + (propose ? ":propose" : ":analyze"); BK.msg[venue] = ""; renderBasket();
   try {
     if (propose) {
-      const p = await shimPost("/v1/basket/propose", { venue, symbols });
+      const p = await webhudPost("/v1/basket/propose", { venue, symbols });
       BK.proposed[venue] = p.id;
       BK.msg[venue] = `Proposed. Fingerprint ${p.fingerprint}: compare it on the card, then sign below.`;
     }
-    BK.report[venue] = await shimPost("/v1/basket/analyze", { venue, symbols });
+    BK.report[venue] = await webhudPost("/v1/basket/analyze", { venue, symbols });
     BK.showing = venue;
   } catch (e) { BK.msg[venue] = "Not done: " + e.message; }
   BK.busy = ""; await bkRefresh();
 }
 function renderBasket() {
   const box = $("bk-venues");
-  if (!SHIM) { $("bk-scope").textContent = "not connected"; box.innerHTML = `<p class="gnote">Basket selection works from a running
-    session's <span class="mono">/desk</span>, where the shim can run the engines. Opened as a file, this page has no shim.</p>`; return; }
+  if (!WEBHUD) { $("bk-scope").textContent = "not connected"; box.innerHTML = `<p class="gnote">Basket selection works from a running
+    session's <span class="mono">/desk</span>, where the WebHUD can run the engines. Opened as a file, this page has no WebHUD.</p>`; return; }
   const st = BK.state;
-  if (!st || st.error) { $("bk-scope").textContent = "no answer"; box.innerHTML = `<p class="gnote">${st ? "The shim did not answer: " + esc(st.error) + ". A shim started before baskets existed needs a restart." : "Reading..."}</p>`; return; }
+  if (!st || st.error) { $("bk-scope").textContent = "no answer"; box.innerHTML = `<p class="gnote">${st ? "The WebHUD did not answer: " + esc(st.error) + ". A WebHUD started before baskets existed needs a restart." : "Reading..."}</p>`; return; }
   const signed = BK_VENUES.filter(([v]) => st.venues[v]).length;
   $("bk-scope").textContent = `${signed} of 3 venues have a card-signed basket · ${st.proposals.length} awaiting the card`
     + (st.rejected_rows ? ` · ${st.rejected_rows} row(s) failed verification` : "");
@@ -2065,12 +2065,12 @@ async function renderIbAccess() {
   const scope = $("ib-scope"), box = $("ib-ports");
   $("ib-steps").innerHTML = `<p class="gnote"><b>To open the access</b></p><ol class="gnote">${
     IB_STEPS.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>`;
-  if (!SHIM) { scope.textContent = "not measured"; box.innerHTML = `<p class="gnote">No probe: this page
-    was opened from a file, not from a running session's shim.</p>`; return; }
+  if (!WEBHUD) { scope.textContent = "not measured"; box.innerHTML = `<p class="gnote">No probe: this page
+    was opened from a file, not from a running session's WebHUD.</p>`; return; }
   let r;
-  try { r = await shimGet("/v1/ib/access"); } catch (e) { scope.textContent = "not measured";
-    box.innerHTML = `<p class="gnote">The shim did not answer the probe${e && e.message ? " &mdash; " + esc(e.message) : ""}.
-    A shim started before this endpoint existed needs a restart.</p>`; return; }
+  try { r = await webhudGet("/v1/ib/access"); } catch (e) { scope.textContent = "not measured";
+    box.innerHTML = `<p class="gnote">The WebHUD did not answer the probe${e && e.message ? " &mdash; " + esc(e.message) : ""}.
+    A WebHUD started before this endpoint existed needs a restart.</p>`; return; }
   const up = r.ports.filter((p) => p.listening).length;
   scope.textContent = `${up} of ${r.ports.length} listening · probed ${new Date(r.checked_at).toLocaleTimeString()}`;
   box.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Endpoint</th><th>Host:port</th>
@@ -2206,7 +2206,7 @@ document.addEventListener("keydown", (e) => {
 });
 const fromHash = (location.hash || "").replace("#", "");
 if (TABS.some(([b]) => b === "tab-" + fromHash)) selectTab("tab-" + fromHash);
-else selectTab(SHIM ? "tab-basket" : "tab-approvals");
+else selectTab(WEBHUD ? "tab-basket" : "tab-approvals");
 renderBasket();
 
 /* ---------------- table toggles ---------------- */

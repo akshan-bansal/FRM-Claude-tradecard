@@ -60,18 +60,33 @@ graph = [
     "networkx>=3.4",
     "scipy>=1.18.1",
 ]
-# TradeCard approval shim, ASGI runtime. Install with `pip install .[shim]`
-# when running the shim as a standalone process or from paper_ib.py /
+# TradeCard WebHUD, ASGI runtime. Install with `pip install .[webhud]`
+# when running the WebHUD as a standalone process or from paper_ib.py /
 # paper_kraken.py under --require-card. Not required for the trading
-# framework itself — the shim is opt-in per the zero-vendor-infra plan.
+# framework itself — the WebHUD is opt-in per the zero-vendor-infra plan.
+# SQLAlchemy holds the web app's own state (preferences, HUD layouts, onboarding progress) in a SQL
+# database: a SQLite file in the state directory by default, Postgres by URL (add the postgres extra).
+webhud = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "sqlalchemy>=2.0.36",
+]
+# The extra's name before 2026-12-10, when the approval shim was renamed WebHUD. Same packages.
 shim = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
+    "sqlalchemy>=2.0.36",
+]
+# Postgres driver for the WebHUD's app database (TRADECARD_APP_DB_URL=postgresql+psycopg://...).
+postgres = [
+    "psycopg[binary]>=3.2",
 ]
 
 [project.scripts]
 trading = "trading_live_claude.cli:app"
-# TradeCard shim entrypoint — installed under `pip install .[shim]`.
+# TradeCard WebHUD entrypoint — installed under `pip install .[webhud]`.
+webhud = "trading_live_claude.execution.approval_cli:main"
+# Its name before 2026-12-10, when the approval shim was renamed WebHUD.
 tradecard-shim = "trading_live_claude.execution.approval_cli:main"
 
 [build-system]

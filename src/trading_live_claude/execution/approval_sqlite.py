@@ -3,7 +3,7 @@
 Same interfaces as :class:`~.approval.CardRegistry` and
 :class:`~.approval.InMemoryApprovalStore`; different backing store. Enables:
 
-  * Prompts survive a shim restart. Unresolved rows re-appear in
+  * Prompts survive a WebHUD restart. Unresolved rows re-appear in
     ``pending()`` on boot; their ``threading.Event`` is recreated empty
     (nothing is waiting on it after a restart, but the card can still
     resolve them via the same wire).
@@ -179,7 +179,7 @@ class SqliteCardRegistry:
 
     # -- lifecycle ---------------------------------------------------------- #
     # These classes hold a sqlite connection for the life of the process, which is right for a
-    # long-running shim but left every short-lived instance to be reclaimed by the GC with its
+    # long-running WebHUD but left every short-lived instance to be reclaimed by the GC with its
     # connection still open — 45 ResourceWarnings across a test run, and on Windows an open handle
     # can also keep the .db file locked against a later rmtree. close() is explicit, the context
     # manager covers scoped use, and __del__ is the backstop for callers that do neither.
@@ -337,7 +337,7 @@ class SqliteApprovalStore:
 
     # -- lifecycle ---------------------------------------------------------- #
     # These classes hold a sqlite connection for the life of the process, which is right for a
-    # long-running shim but left every short-lived instance to be reclaimed by the GC with its
+    # long-running WebHUD but left every short-lived instance to be reclaimed by the GC with its
     # connection still open — 45 ResourceWarnings across a test run, and on Windows an open handle
     # can also keep the .db file locked against a later rmtree. close() is explicit, the context
     # manager covers scoped use, and __del__ is the backstop for callers that do neither.
@@ -492,7 +492,7 @@ class SqliteApprovalStore:
         wait_for = remaining if timeout is None else min(remaining, timeout)
         deadline = time.monotonic() + max(wait_for, 0.0)
         # The event wakes a waiter at once when this process recorded the answer. An answer written by
-        # another process sharing the file (a standalone shim, `--card-attach`) sets no event here, so
+        # another process sharing the file (a standalone WebHUD, `--card-attach`) sets no event here, so
         # the row is re-read every WAIT_POLL_SECONDS; otherwise an ACCEPT would sit unseen until expiry.
         while (left := deadline - time.monotonic()) > 0:
             if ev.wait(timeout=min(left, WAIT_POLL_SECONDS)):
@@ -610,7 +610,7 @@ class SqliteApprovalStore:
         return True
 
     def audit_record(self, intent_id: str) -> dict[str, object] | None:
-        """Everything needed to re-verify one approval offline, with no shim running.
+        """Everything needed to re-verify one approval offline, with no WebHUD running.
 
         The canonical bytes that were signed, the signature, the signing card, and that card's
         public key even if it has since been revoked (``revoked_at`` says so). ``signature`` is

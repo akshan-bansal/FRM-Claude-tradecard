@@ -1,9 +1,9 @@
-"""Does the card's screen show a prompt the shim actually queued?
+"""Does the card's screen show a prompt the WebHUD actually queued?
 
 The TradeCard shows six fields cut from the bytes it signs: broker, action, symbol, shares, entry and notional. A person
 (or a camera) reads them off the card; this module compares that reading with the pending prompts the bridge reports.
 A match means the card is showing something the engine asked for. No match is an alarm: the card is showing a prompt
-the shim did not queue, or one with different figures. The check decides nothing and answers no prompt; the card's
+the WebHUD did not queue, or one with different figures. The check decides nothing and answers no prompt; the card's
 own ACCEPT is the only approval there is.
 """
 from __future__ import annotations
@@ -115,16 +115,16 @@ def check_card(reading: CardReading, pending) -> CardCheck:
     pending = tuple(pending)
     unreadable = tuple(k for k in NUMBER_FIELDS if _number(getattr(reading, k)) is None)
     if not pending:
-        return CardCheck(False, "nothing is pending at the shim, so the card should not be showing a prompt",
+        return CardCheck(False, "nothing is pending at the WebHUD, so the card should not be showing a prompt",
                          unreadable=unreadable)
     scored = [(differences(reading, view), view) for view in pending]
     matches = tuple(view.intent_id for diff, view in scored if not diff)
     if len(matches) == 1:
-        return CardCheck(True, "the card shows the prompt the shim queued", matches, pending=len(pending))
+        return CardCheck(True, "the card shows the prompt the WebHUD queued", matches, pending=len(pending))
     if matches:
         return CardCheck(True, f"the card shows one of {len(matches)} queued prompts with the same figures; "
                                "give the fingerprint to tell them apart", matches, pending=len(pending))
     diff, closest = min(scored, key=lambda pair: len(pair[0]))
-    return CardCheck(False, "no queued prompt shows what the card shows; the card's screen and the shim disagree",
+    return CardCheck(False, "no queued prompt shows what the card shows; the card's screen and the WebHUD disagree",
                      closest=closest.intent_id, mismatches=tuple(diff), pending=len(pending),
                      unreadable=unreadable)

@@ -1,4 +1,4 @@
-"""FastAPI app for the TradeCard approval shim.
+"""FastAPI app for the TradeCard WebHUD.
 
 Same wire surface as the previous stdlib handler, same OpenAPI 3.1 shape,
 plus native async plumbing for the SSE/WebSocket push path that a later
@@ -102,9 +102,9 @@ _VENUE_ASSET_CLASS = {"questrade": "equity", "kraken": "crypto", "ib": "multi", 
 
 @dataclass(frozen=True)
 class BookRef:
-    """One book a shim reports on: which venue, which journal session, in which currency.
+    """One book a WebHUD reports on: which venue, which journal session, in which currency.
 
-    A single shim can serve several (one port, three brokers). Books are never summed: see
+    A single WebHUD can serve several (one port, three brokers). Books are never summed: see
     ``/v1/books``.
     """
 
@@ -276,12 +276,12 @@ class StatsBody(BaseModel):
     """Real-time operational intelligence for the BI dashboard."""
     session_id: str | None = Field(
         default=None,
-        description="Trader session identifier. Null when the shim has no session context — see "
+        description="Trader session identifier. Null when the WebHUD has no session context — see "
                     "`placeholders`.")
     starting_equity: float | None = Field(
         default=None,
         description="Session opening capital, from the journal's peak for this session. Null when "
-                    "the shim cannot identify the session or it has not marked yet.")
+                    "the WebHUD cannot identify the session or it has not marked yet.")
     session_equity: float | None = Field(
         default=None,
         description="Equity at the session's latest journalled mark, read from "
@@ -309,7 +309,7 @@ class StatsBody(BaseModel):
     last_gate_reason: str = Field(default="", description="Most recent gate rejection reason")
     overlay_scalar: float | None = Field(
         default=None, ge=0, le=1,
-        description="Current risk overlay scalar (0-1). NULL when the shim has no live overlay "
+        description="Current risk overlay scalar (0-1). NULL when the WebHUD has no live overlay "
                     "feed — it is never a stand-in value, so a client must render null as unknown "
                     "rather than as low risk.")
     overlay_risk_zone: str | None = Field(default=None, description="Asset class risk zone, or null.")
@@ -356,15 +356,17 @@ def create_app(
     auth_token: str | None = None,
     desk_page: Path | None = None,    # built desk panel; None -> DEFAULT_DESK_PAGE
     state_dir: Path | None = None,    # journals the desk routes read
-    session_id: str | None = None,    # the book this shim is attached to
+    session_id: str | None = None,    # the book this WebHUD is attached to
     session_started_at: datetime | None = None,   # scopes the live strip's prompt counts
     account_currency: str = "USD",
-    books: list[BookRef] | None = None,   # every book this shim reports on (one port, N brokers)
+    books: list[BookRef] | None = None,   # every book this WebHUD reports on (one port, N brokers)
     journal=None,                # Optional OrderJournal for metrics
     router=None,                 # Optional Router for metrics
     metrics_token: str | None = None,   # read scope only: /metrics, /v1/device, /v1/hud/page
     hud_page: Path | None = None,       # Port.os page; None -> DEFAULT_HUD_PAGE
     bridge_token: str | None = None,    # bridge scope only: /v1/bridge/prompts
+    app_store=None,                     # WebAppStore: prefs, layouts, onboarding (no trading fact)
+    web_app_dir: Path | None = None,    # built web app; None -> webhud/dist or TRADECARD_WEB_APP
 ) -> FastAPI:
     """Build the FastAPI app. Store + registry are injected so tests (and
     the ``wire_card_approval`` helper) can swap in the SQLite variants."""
@@ -376,12 +378,12 @@ def create_app(
     device_reader = DeviceReader(storage_path=Path(state_dir) if state_dir is not None else Path("/"))
 
     app = FastAPI(
-        title="TradeCard Approval Shim",
+        title="TradeCard WebHUD",
         version=SPEC_VERSION,
         description=(
             "REST wire between the trading engine's ApprovalRouter and a "
             "physical (or simulated) Ed25519 approval card. The card signs "
-            "the Prompt.canonical bytes; the shim verifies against a pubkey "
+            "the Prompt.canonical bytes; the WebHUD verifies against a pubkey "
             "registered under card_id. See NEXT_SESSION.md §11 for sequencing."
         ),
         openapi_url=None,        # served by our custom handler for ETag caching
@@ -393,8 +395,13 @@ def create_app(
     # auth                                                               #
     # ------------------------------------------------------------------ #
 
-    _PUBLIC_PATHS = {"/healthz", "/openapi.json", "/desk", "/hud"}
+    _PUBLIC_PATHS = {"/healthz", "/openapi.json", "/desk", "/hud", "/v1/app/whoami"}
     _UNVERSIONED_PATHS = {"/metrics"}     # not public (read scope), but never rewritten to /v1
+    # The web app's pages (contracts/webhud_routes.v1.json) and its hashed assets: static, public, never
+    # rewritten. They carry no journal data; every figure they show comes from a /v1 route behind auth.
+    from .webhud_app import app_paths as _app_paths
+    _APP_PATHS = _app_paths()
+    _APP_ASSETS = "/assets/"
     _VERSIONED_PREFIX = "/v1"
 
     def require_auth(
@@ -448,13 +455,14 @@ def create_app(
     @app.middleware("http")
     async def normalize_legacy_paths(request: Request, call_next):
         path = request.url.path
-        if path in _PUBLIC_PATHS or path in _UNVERSIONED_PATHS:
+        if path in _PUBLIC_PATHS or path in _UNVERSIONED_PATHS or path in _APP_PATHS \
+                or path.startswith(_APP_ASSETS):
             return await call_next(request)
         if path.startswith(_VERSIONED_PREFIX + "/") or path == _VERSIONED_PREFIX:
             return await call_next(request)
         # Legacy — rewrite scope path, log deprecation.
         sys.stderr.write(
-            f"[approval-shim] DEPRECATED path {path} — clients should use "
+            f"[webhud] DEPRECATED path {path} — clients should use "
             f"{_VERSIONED_PREFIX}{path} (SPEC_VERSION {SPEC_VERSION}); "
             "legacy paths will be removed in a future release.\n"
         )
@@ -684,7 +692,7 @@ def create_app(
 
         from .approval_metrics import ApprovalMetrics
         from .journal import OrderJournal as _J
-        return ApprovalMetrics(store, _J(Path(_tmp.gettempdir()) / "frm-shim-nojournal"),
+        return ApprovalMetrics(store, _J(Path(_tmp.gettempdir()) / "frm-webhud-nojournal"),
                                router).get_conviction_matrix()
 
 
@@ -707,7 +715,7 @@ def create_app(
 
     def _basket_files() -> tuple[Path, Path]:
         if state_dir is None:
-            raise HTTPException(503, "this shim has no state dir, so it cannot read or write baskets")
+            raise HTTPException(503, "this WebHUD has no state dir, so it cannot read or write baskets")
         return Path(state_dir) / "baskets.jsonl", Path(state_dir) / "basket_proposals.jsonl"
 
     @app.get("/v1/basket", dependencies=[Auth], tags=["desk"])
@@ -756,7 +764,7 @@ def create_app(
         """Atlas readings from the journals, in the same schema an uploaded snapshot uses."""
         if state_dir is None:
             return JSONResponse({"schema_version": 1, "mode": "NO STATE DIR", "readings": {},
-                                 "notes": ["This shim was started without a state directory, so it "
+                                 "notes": ["This WebHUD was started without a state directory, so it "
                                            "has no journals to read readings from."]})
         from .desk_feed import meters_snapshot as _snapshot
         try:
@@ -817,7 +825,7 @@ def create_app(
             return JSONResponse({"refused": f"a journal could not be read: {exc}", "candidates": []},
                                 status_code=409)
 
-    # Serving the built panel from the shim is what makes it live: its fetches become same-origin,
+    # Serving the built panel from the WebHUD is what makes it live: its fetches become same-origin,
     # so no CORS hole is opened and the token never travels in a URL. The split is deliberate:
     #
     #   GET /desk            public, carries no data: a shell that asks for the token if needed
@@ -872,10 +880,10 @@ def create_app(
     # happened and the next step, never blame the reader, and keep the raw status behind a button.
     shell_js = (
         "<script>(function(){\n"
-        "const CFG=__CFG__;const KEY='tc.shim.token';const PAGE=__PAGE__;const NEED=__NEED__;\n"
+        "const CFG=__CFG__;const KEY='tc.webhud.token';const PAGE=__PAGE__;const NEED=__NEED__;\n"
         "const $=(i)=>document.getElementById(i);\n"
         "let held=null,detail='';\n"
-        "const getTok=()=>{try{return sessionStorage.getItem(KEY);}catch(e){return held;}};\n"
+        "const getTok=()=>{try{return sessionStorage.getItem(KEY)||sessionStorage.getItem('tc.shim.token');}catch(e){return held;}};\n"
         "const setTok=(v)=>{held=v;try{v?sessionStorage.setItem(KEY,v):sessionStorage.removeItem(KEY);}catch(e){}};\n"
         "function say(text,kind){const m=$('msg');m.textContent=text;m.dataset.kind=kind||'';}\n"
         "function fieldError(text){$('te').textContent=text;$('te').hidden=!text;"
@@ -888,32 +896,32 @@ def create_app(
         "  const wait=setTimeout(()=>say(busy),150);\n"
         "  let r;\n"
         "  try{ r=await fetch(PAGE,{headers:tok?{Authorization:'Bearer '+tok}:{},cache:'no-store'}); }\n"
-        "  catch(e){ clearTimeout(wait); trouble('The shim is not answering. Check that the session is still"
+        "  catch(e){ clearTimeout(wait); trouble('The WebHUD is not answering. Check that the session is still"
         " running, then try again.','GET '+PAGE+' failed: '+e.message); return; }\n"
         "  clearTimeout(wait);\n"
         "  if(r.status===401){ setTok(null); $('f').hidden=false; $('t').value='';\n"
-        "    say(tok?'The shim did not accept that token. Paste the token the session printed at launch.':NEED);\n"
+        "    say(tok?'The WebHUD did not accept that token. Paste the token the session printed at launch.':NEED);\n"
         "    $('t').focus(); return; }\n"
         "  if(!r.ok){ const body=(await r.text()).slice(0,600);\n"
-        "    trouble(r.status===404?'This shim has no page to serve yet. Build the page on the host, then try"
-        " again.':'The shim could not serve the page. Try again in a moment.',"
+        "    trouble(r.status===404?'This WebHUD has no page to serve yet. Build the page on the host, then try"
+        " again.':'The WebHUD could not serve the page. Try again in a moment.',"
         "'GET '+PAGE+' returned '+r.status+'\\n'+body); return; }\n"
         "  const html=await r.text();\n"
-        "  const pre='<scr'+'ipt>window.__SHIM__='+JSON.stringify(CFG)+';</scr'+'ipt>';\n"
+        "  const pre='<scr'+'ipt>window.__WEBHUD__=window.__SHIM__='+JSON.stringify(CFG)+';</scr'+'ipt>';\n"
         "  document.open(); document.write(pre+html); document.close();\n"
         "}\n"
         "$('t').addEventListener('blur',()=>{ if(!$('f').hidden&&!$('t').value.trim()) fieldError('Paste the"
-        " shim token to unlock.'); });\n"
+        " WebHUD token to unlock.'); });\n"
         "$('t').addEventListener('focus',()=>fieldError(''));\n"
         "$('t').addEventListener('input',()=>fieldError(''));\n"
         "$('f').addEventListener('submit',(e)=>{ e.preventDefault(); const v=$('t').value.trim();\n"
-        "  if(!v){ $('t').focus(); fieldError('Paste the shim token to unlock.'); return; }\n"
+        "  if(!v){ $('t').focus(); fieldError('Paste the WebHUD token to unlock.'); return; }\n"
         "  setTok(v); $('f').hidden=true; say(''); load('Unlocking…'); });\n"
-        "$('retry').addEventListener('click',()=>{ say(''); load('Connecting to the shim…'); });\n"
+        "$('retry').addEventListener('click',()=>{ say(''); load('Connecting to the WebHUD…'); });\n"
         "$('copy').addEventListener('click',async()=>{\n"
         "  try{ await navigator.clipboard.writeText(detail); $('copy').textContent='Copied'; }\n"
         "  catch(e){ const d=$('dt'); d.hidden=false; d.value=detail; d.focus(); d.select(); } });\n"
-        "load('Connecting to the shim…');\n"
+        "load('Connecting to the WebHUD…');\n"
         "})();</script>"
     )
 
@@ -932,7 +940,7 @@ def create_app(
             f"<style>{shell_themes[theme]}{shell_css}</style>"
             f"<main><div class=card><div class=mark>{brand}</div><h1>{heading}</h1>"
             "<p id=msg role=status aria-live=polite></p>"
-            "<form id=f hidden novalidate><label for=t>Shim token</label>"
+            "<form id=f hidden novalidate><label for=t>WebHUD token</label>"
             "<input id=t type=password autocomplete=off spellcheck=false aria-describedby='th te'>"
             f"<p id=th class=help>{help_text}</p><p id=te class=err hidden></p>"
             f"<button>{unlock}</button></form>"
@@ -950,19 +958,19 @@ def create_app(
         return _shell(title="QuantPort.io", brand="Quant<span>Port</span><em>.io</em>", heading="Desk panel",
                       unlock="Unlock desk", page_url="/v1/desk/page", theme="quantport",
                       cfg={"spec": SPEC_VERSION, "auth_required": auth_token is not None, "poll_seconds": 2},
-                      need_token="This desk is locked. Paste the shim token to open it.",
+                      need_token="This desk is locked. Paste the WebHUD token to open it.",
                       help_text="The session printed it when it started. It is kept in this tab only.",
                       foot="The panel only reads. A prompt is answered on the card, where it is signed.")
 
     # The Port.os HUD rides the same pattern. Its page is static; what makes it live is /v1/device,
-    # which the page polls once it finds window.__SHIM__. Opened as a file it shows labelled samples.
+    # which the page polls once it finds window.__WEBHUD__. Opened as a file it shows labelled samples.
 
     @app.get("/hud", include_in_schema=False)
     def hud_shell() -> Response:
         return _shell(title="Port.os", brand="Port<span>.os</span>", heading="Device HUD",
                       unlock="Unlock HUD", page_url="/v1/hud/page", theme="portos",
                       cfg={"spec": SPEC_VERSION, "auth_required": auth_token is not None, "device_seconds": 5},
-                      need_token="This HUD is locked. Paste a shim token to open it.",
+                      need_token="This HUD is locked. Paste a WebHUD token to open it.",
                       help_text="The read-only metrics token is enough. It is kept in this tab only.",
                       foot="Read scope: this host's device card, the HUD page and the metrics.")
 
@@ -970,7 +978,7 @@ def create_app(
     def hud_page_route() -> Response:
         page = hud_page if hud_page is not None else DEFAULT_HUD_PAGE
         if not page.exists():
-            return JSONResponse({"error": "the Port.os page is not where this shim looks",
+            return JSONResponse({"error": "the Port.os page is not where this WebHUD looks",
                                  "expected": str(page)}, status_code=404)
         return Response(page.read_text(encoding="utf-8"), media_type="text/html; charset=utf-8",
                         headers={"Cache-Control": "no-store"})
@@ -982,7 +990,7 @@ def create_app(
 
     @app.get("/metrics", include_in_schema=False, dependencies=[ReadAuth])
     def metrics() -> Response:
-        from .shim_metrics import CONTENT_TYPE, exposition
+        from .webhud_metrics import CONTENT_TYPE, exposition
         body = exposition(store=store, registry=registry, state_dir=state_dir,
                           spec_version=SPEC_VERSION, started_at=started_at)
         return Response(body, media_type=CONTENT_TYPE)
@@ -995,7 +1003,7 @@ def create_app(
     # desk panel (unversioned shell + versioned page)                    #
     # ------------------------------------------------------------------ #
     #
-    # Serving the built panel from the shim is what makes it live: its fetches become same-origin,
+    # Serving the built panel from the WebHUD is what makes it live: its fetches become same-origin,
     # so no CORS hole has to be opened and no token ever travels in a URL. The split is deliberate.
     #
     #   GET /desk            public, carries no data — a shell that asks for the token if needed
@@ -1011,7 +1019,7 @@ def create_app(
 
 
     def _books() -> list[BookRef]:
-        """Every book this shim reports on, newest declaration wins for a repeated session."""
+        """Every book this WebHUD reports on, newest declaration wins for a repeated session."""
         if books:
             return list(books)
         if session_id:
@@ -1022,7 +1030,7 @@ def create_app(
     def books_snapshot() -> Response:
         """Per-book readings, denormalized by brokerage and asset class — panel #1's feed.
 
-        One shim can carry several books (QT equities, Kraken crypto, IB derivatives). This route
+        One WebHUD can carry several books (QT equities, Kraken crypto, IB derivatives). This route
         does NOT aggregate them: a single equity number across a CAD equity book and a USD crypto
         book would be a currency-mixed fiction. Each book carries its own venue, asset class,
         currency and meter readings, each reading carrying the file it came from — and a book whose
@@ -1032,7 +1040,7 @@ def create_app(
         if state_dir is None or not refs:
             return JSONResponse({
                 "schema_version": 1, "books": [],
-                "notes": ["This shim was started without books or a state directory, so it cannot "
+                "notes": ["This WebHUD was started without books or a state directory, so it cannot "
                           "say which books a reading would describe."]})
         from ..audit.meters import snapshot as _snapshot
         out: list[dict] = []
@@ -1079,17 +1087,31 @@ def create_app(
             "type": "http", "scheme": "bearer",
             "description": ("Shared secret minted by the paper script when "
                             "--require-card is on, or supplied to "
-                            "scripts/approval_shim.py via --auth-token."),
+                            "scripts/webhud.py via --auth-token."),
         }
         schema["security"] = [{"BearerAuth": []}]
         app.openapi_schema = schema
         return schema
 
     app.openapi = _customize_openapi
+
+    # ------------------------------------------------------------------ #
+    # the web app: /v1/app/* and the built pages (webhud_app.py)          #
+    # ------------------------------------------------------------------ #
+    import os as _os
+
+    from .webhud_app import mount_web_app
+    env_dir = _os.environ.get("TRADECARD_WEB_APP")
+    mount_web_app(app, store=store, registry=registry, state_dir=state_dir, session_id=session_id,
+                  books=_books, app_store=app_store,
+                  web_app_dir=web_app_dir if web_app_dir is not None else (Path(env_dir) if env_dir else None),
+                  auth_token=auth_token, metrics_token=metrics_token, spec_version=SPEC_VERSION,
+                  desk_page=_desk_file, hud_page=hud_page if hud_page is not None else DEFAULT_HUD_PAGE,
+                  auth=Auth, read_auth=ReadAuth)
     return app
 
 
 def mint_auth_token() -> str:
-    """256 bits of URL-safe entropy — shared secret between the shim thread
+    """256 bits of URL-safe entropy — shared secret between the WebHUD thread
     and the card / simulator paired with it."""
     return secrets.token_urlsafe(32)

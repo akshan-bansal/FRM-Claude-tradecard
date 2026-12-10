@@ -1,4 +1,4 @@
-"""Fake ESP32 approval card — long-polls the shim, signs prompts, replies.
+"""Fake ESP32 approval card — long-polls the WebHUD, signs prompts, replies.
 
 Two modes:
 
@@ -15,7 +15,7 @@ Two modes:
                     says which key was pressed; the key and the signature stay here.
 
 The keypair is persisted to ``state/card_sim/{card_id}.pem`` (private) and
-registered with the shim on first run. Re-runs reuse it.
+registered with the WebHUD on first run. Re-runs reuse it.
 """
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ _AUTH_HEADERS: dict[str, str] = {}
 def _decode(raw: bytes) -> dict:
     """Body as a dict. A non-JSON body becomes {"error": "<text>"} instead of raising.
 
-    2026-09-17: these helpers did ``json.loads(e.read())`` on the error path, so a shim 500 —
+    2026-09-17: these helpers did ``json.loads(e.read())`` on the error path, so a WebHUD 500 —
     which uvicorn returns as ``text/plain`` "Internal Server Error" — raised JSONDecodeError and
     killed the whole card process. That hid the real status code and made a server bug look like a
     client crash. Never let an error body's content type decide whether the card survives.
@@ -94,7 +94,7 @@ def _decode(raw: bytes) -> dict:
 def _transport_error(e: Exception) -> str:
     """Label for any transport failure, without letting it escape.
 
-    ``OSError``, not ``URLError``: when the shim shuts down mid-response urllib surfaced a raw
+    ``OSError``, not ``URLError``: when the WebHUD shuts down mid-response urllib surfaced a raw
     ``ConnectionResetError`` (WinError 10054) from the socket read, which is an OSError but NOT a
     URLError — it killed the card with a traceback at the end of the 2026-09-17 end-to-end run.
     httpx reports the same faults as ``httpx.TransportError``. A real card sitting on a desk must
@@ -107,11 +107,11 @@ def _transport_error(e: Exception) -> str:
 
 # One client for the card's whole life, so register, polls and responses ride one HTTP/1.1
 # keep-alive connection instead of a TCP handshake and teardown per request. Measured 2026-12-04
-# against the shim, ACKs included: a poll went from 10-12 packets to 3-4, and through a relay adding
+# against the WebHUD, ACKs included: a poll went from 10-12 packets to 3-4, and through a relay adding
 # round-trip delay each request cost one round trip instead of two (at 60 ms RTT, publish to
 # verdict fell from 283 ms to 161 ms at the median). Idle connections are dropped after
-# KEEPALIVE_IDLE_SECONDS, under the shim's 5 s keep-alive timeout (uvicorn's default), so a response
-# sent after a long think opens a fresh connection instead of landing on one the shim just closed.
+# KEEPALIVE_IDLE_SECONDS, under the WebHUD's 5 s keep-alive timeout (uvicorn's default), so a response
+# sent after a long think opens a fresh connection instead of landing on one the WebHUD just closed.
 KEEPALIVE_IDLE_SECONDS = 4.0
 _CLIENT: httpx.Client | None = None
 
@@ -137,7 +137,7 @@ def _request(method: str, url: str, content: bytes | None = None,
     try:
         r = _client().request(method, url, content=content,
                               headers={**(headers or {}), **_AUTH_HEADERS})
-    except (httpx.TransportError, OSError) as e:   # shim down / refused / reset mid-read
+    except (httpx.TransportError, OSError) as e:   # WebHUD down / refused / reset mid-read
         _drop_client()                              # never reuse a connection that just failed
         return 0, {"error": _transport_error(e)}
     return r.status_code, _decode(r.content)       # a 4xx/5xx is a status, not an exception
@@ -156,19 +156,19 @@ def _get(url: str) -> tuple[int, dict]:
 # UI helpers                                                                  #
 # --------------------------------------------------------------------------- #
 
-REGISTER_TIMEOUT_SECONDS = 30.0   # a card may boot before the shim does
+REGISTER_TIMEOUT_SECONDS = 30.0   # a card may boot before the WebHUD does
 
 
-def _pending_url(shim_url: str, cursor: str | None) -> str:
-    """The poll URL. With the cursor from the last poll the shim sends only prompts published
+def _pending_url(webhud_url: str, cursor: str | None) -> str:
+    """The poll URL. With the cursor from the last poll the WebHUD sends only prompts published
     since (SPEC 1.1), instead of the whole queue every time: an idle poll is then the same few
     bytes however many prompts wait, where it used to grow about 0.57 KB per waiting prompt."""
-    url = f"{shim_url}/v1/intents/pending"
+    url = f"{webhud_url}/v1/intents/pending"
     return f"{url}?since={quote(cursor, safe='')}" if cursor else url
 
 
 def _next_cursor(page: dict[str, Any]) -> str | None:
-    """The cursor to send next time; None polls the whole queue (a 1.0 shim sends none)."""
+    """The cursor to send next time; None polls the whole queue (a 1.0 WebHUD sends none)."""
     cur = page.get("cursor")
     return cur if isinstance(cur, str) and 0 < len(cur) <= 64 else None
 
@@ -194,7 +194,7 @@ def parse_canonical(p: dict) -> dict[str, str] | None:
     """Fields of the exact bytes the card will sign, or None if they can't be trusted.
 
     Order details are displayed from these, never from the prompt's separate JSON
-    fields — otherwise a shim could show one trade and have the card sign another.
+    fields — otherwise a WebHUD could show one trade and have the card sign another.
     Mirrors ``parse_canonical`` in ``firmware/tradecard/main/main.c``.
     """
     parts = str(p.get("canonical", "")).split("|")
@@ -328,7 +328,7 @@ class CardUI:
 
 def run(
     *,
-    shim_url: str,
+    webhud_url: str,
     card_id: str,
     key: Ed25519PrivateKey,
     auto: str | None,
@@ -336,29 +336,29 @@ def run(
     ui: CardUI | None = None,
 ) -> None:
     # Register (idempotent on the server side; re-registering is fine). Status 0 means the
-    # transport failed, not that the server said yes — a card powered on before the shim must
+    # transport failed, not that the server said yes — a card powered on before the WebHUD must
     # wait rather than fall through to polling as if it were paired.
     body = {"card_id": card_id, "pubkey_pem": pubkey_pem(key).decode("utf-8")}
     deadline = time.monotonic() + REGISTER_TIMEOUT_SECONDS
     while True:
-        status, resp = _post(f"{shim_url}/v1/card/register", body)
+        status, resp = _post(f"{webhud_url}/v1/card/register", body)
         if status == 0 and time.monotonic() < deadline:
-            print(f"waiting for shim at {shim_url}: {resp.get('error')}", file=sys.stderr)
+            print(f"waiting for WebHUD at {webhud_url}: {resp.get('error')}", file=sys.stderr)
             time.sleep(min(poll_interval, 2.0))
             continue
         break
     if status == 0 or status >= 400:
         print(f"registration failed: {status} {resp}", file=sys.stderr)
         sys.exit(1)
-    print(f"registered card_id={card_id} with {shim_url}")
+    print(f"registered card_id={card_id} with {webhud_url}")
 
     seen: set[str] = set()
     cursor: str | None = None
     while True:
         try:
-            status, resp = _get(_pending_url(shim_url, cursor))
+            status, resp = _get(_pending_url(webhud_url, cursor))
         except (httpx.TransportError, OSError) as e:
-            print(f"shim unreachable: {e}", file=sys.stderr)
+            print(f"WebHUD unreachable: {e}", file=sys.stderr)
             time.sleep(poll_interval)
             continue
         if status != 200:
@@ -406,11 +406,11 @@ def run(
                 "signature": base64.b64encode(sig).decode("ascii"),
             }
             status, resp = _post(
-                f"{shim_url}/v1/intents/{prompt['intent_id']}/response", body
+                f"{webhud_url}/v1/intents/{prompt['intent_id']}/response", body
             )
             print(f"-> {decision}: {status} {resp}")
 
-        if not more:                       # `more`: the shim held prompts back; fetch them now
+        if not more:                       # `more`: the WebHUD held prompts back; fetch them now
             time.sleep(poll_interval)
 
 
@@ -435,7 +435,8 @@ def _decide(prompt: dict, *, auto: str | None) -> str | None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Fake ESP32 approval card")
-    ap.add_argument("--shim", default="http://127.0.0.1:8787")
+    ap.add_argument("--webhud", "--shim", dest="webhud", default="http://127.0.0.1:8787",
+                    help="The WebHUD's base URL. --shim is its name from before 2026-12-10.")
     ap.add_argument("--card-id", default="card-sim-001")
     ap.add_argument("--key-file", type=Path, default=Path("state/card_sim/card-sim-001.pem"))
     ap.add_argument(
@@ -450,7 +451,7 @@ def main() -> None:
     ap.add_argument("--ui-port", type=int, default=8790)
     ap.add_argument("--auth-token", default=None,
                     help="Bearer token to send with every request; must match the "
-                         "shim's --auth-token (paper scripts print this at startup).")
+                         "WebHUD's --auth-token (paper scripts print this at startup).")
     args = ap.parse_args()
     if args.auth_token:
         _AUTH_HEADERS["Authorization"] = f"Bearer {args.auth_token}"
@@ -463,7 +464,7 @@ def main() -> None:
     if ui is not None:
         print(f"card screen: {ui.url}")
     run(
-        shim_url=args.shim.rstrip("/"),
+        webhud_url=args.webhud.rstrip("/"),
         card_id=args.card_id,
         key=key,
         auto=args.auto,

@@ -3,7 +3,7 @@
 Why baked in rather than fetched: the panel can be opened as a static file, and a fetch would mean an
 endpoint that exposes the whole journal. This script reads ``state/`` directly, computes every figure
 the panel draws, and injects one JSON blob into ``pwa/desk.template.html``. Re-run it whenever the
-numbers should catch up. Served from a running session's shim (``/desk``), the page adds a live layer
+numbers should catch up. Served from a running session's WebHUD (``/desk``), the page adds a live layer
 on top: pending prompts, the session strip, baskets, the IB probe and live atlas readings.
 
 The output is journal-derived, so ``pwa/desk.html`` is gitignored and never committed.
@@ -127,7 +127,7 @@ def last_prompt(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The most recent prompt that actually reached a card, for the panel's replay view.
 
     The real record, not a specimen: one row of ``intents``, shown with the verdict it was actually
-    given. Its fingerprint is derived from the stored canonical bytes by the same function the shim
+    given. Its fingerprint is derived from the stored canonical bytes by the same function the WebHUD
     serves with every prompt, so the abbreviations can be compared.
     """
     from trading_live_claude.execution.approval import fingerprint
@@ -594,7 +594,7 @@ def atlas(state: Path) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, 
 def atlas_bi(state: Path, meters: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Every meter's chart binding, and its chart series and BI figures over the newest session.
 
-    The same functions the shim serves live (atlas/meter_bi.py), run once over ``state/`` so a page
+    The same functions the WebHUD serves live (atlas/meter_bi.py), run once over ``state/`` so a page
     opened as a file still shows each meter's chart. A contradictory journal bakes no figures at all.
     """
     if not meters:

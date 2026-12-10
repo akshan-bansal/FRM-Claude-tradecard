@@ -239,7 +239,7 @@ def last_prompt(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
 
     The panel used to open a specimen prompt with invented figures. This is the real record
     instead: one row of ``intents``, shown with the verdict it was actually given. Its fingerprint
-    is derived from the stored canonical bytes by the same function the shim and the card use, so
+    is derived from the stored canonical bytes by the same function the WebHUD and the card use, so
     the three abbreviations can be compared. A row without canonical bytes cannot be fingerprinted
     and is not offered.
     """

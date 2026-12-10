@@ -1065,18 +1065,18 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
     monitor_ref: list[LiveMonitor] = []
     if plan.require_card:
         wiring = wire_card_approval(
-            router, shim_host=plan.card_shim_host, shim_port=plan.card_shim_port, ttl_seconds=plan.card_ttl_seconds,
+            router, webhud_host=plan.card_shim_host, webhud_port=plan.card_shim_port, ttl_seconds=plan.card_ttl_seconds,
             thesis_fn=_card_thesis(VSInvestmentEngine(), overlay_for, weight_bias, monitor_ref),
             db_path=state_dir / "approval.db", state_dir=state_dir, session_id=session_id,
-            account_currency=plan.account_currency, start_shim=not plan.card_attach,
+            account_currency=plan.account_currency, start_webhud=not plan.card_attach,
             books=None if plan.card_attach else [BookRef(venue=plan.venue, session_id=str(session_id or ""),
                                                          currency=plan.account_currency,
                                                          asset_class=_ASSET_CLASSES[plan.venue])])
         router = wiring.router
         if plan.card_attach:
-            emit(f"require-card ON: ATTACHED to the shim at {wiring.shim_url}. It must already serve state/approval.db.")
+            emit(f"require-card ON: ATTACHED to the WebHUD at {wiring.webhud_url}. It must already serve state/approval.db.")
         else:
-            emit(f"require-card ON: approval shim at {wiring.shim_url}. Card auth token: {wiring.auth_token}")
+            emit(f"require-card ON: WebHUD at {wiring.webhud_url}. Card auth token: {wiring.auth_token}")
             emit("Pair the card by passing the token as Authorization: Bearer <token> on every request.")
             emit(f"desk panel at {wiring.desk_url} (build it first: python scripts/build_desk_dash.py).")
 
@@ -1203,12 +1203,14 @@ def add_session_args(ap: argparse.ArgumentParser) -> None:
                     help="The OSINT overlay and thesis trims. On whenever WORLDMONITOR_API_KEY is set.")
     ap.add_argument("--require-card", dest="require_card", action=bool_flag, default=None,
                     help="A TradeCard (or scripts/approval_card_sim.py) must ACCEPT every order.")
-    ap.add_argument("--card-shim-port", type=int, default=None)
-    ap.add_argument("--card-shim-host", default=None,
-                    help="Interface the approval shim binds. Loopback by default; set a LAN address deliberately "
+    # --card-shim-*: the names from before the shim was renamed WebHUD (2026-12-10), kept as aliases.
+    ap.add_argument("--webhud-port", "--card-shim-port", dest="card_shim_port", type=int, default=None,
+                    help="Port the WebHUD binds under --require-card.")
+    ap.add_argument("--webhud-host", "--card-shim-host", dest="card_shim_host", default=None,
+                    help="Interface the WebHUD binds. Loopback by default; set a LAN address deliberately "
                          "to reach the card or the desk panel from a device.")
     ap.add_argument("--card-attach", dest="card_attach", action="store_true", default=None,
-                    help="Wrap the router for card approval but do NOT bind a port: attach to a shim already "
+                    help="Wrap the router for card approval but do NOT bind a port: attach to a WebHUD already "
                          "running on state/approval.db. This is how QT, Kraken and IB share one port and token.")
     ap.add_argument("--card-ttl", type=float, default=None, help="Seconds a card prompt stays live.")
     ap.add_argument("--require-basket", dest="require_basket", action=bool_flag, default=None,

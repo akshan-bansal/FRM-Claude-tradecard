@@ -1,13 +1,14 @@
-# TradeCard desk stack: the approval shim, the paper runners, an optional IB Gateway, and
+# TradeCard desk stack: the WebHUD, the paper runners, an optional IB Gateway, and
 # Prometheus + node_exporter + Grafana. One state directory for every trading process.
 #
-#   deploy/mint-secrets.sh                                     # once: two shim tokens, Grafana's password
+#   deploy/mint-secrets.sh                                     # once: two WebHUD tokens, Grafana's password
 #   export TRADECARD_UID=$(id -u) TRADECARD_GID=$(id -g)       # the containers write ../state as you
-#   docker compose -f deploy/compose.yaml up -d --build        # shim + telemetry
+#   docker compose -f deploy/compose.yaml up -d --build        # WebHUD + telemetry
 #   docker compose -f deploy/compose.yaml --profile paper up -d   # + the Kraken paper runner
 #   docker compose -f deploy/compose.yaml --profile ib up -d      # + IB Gateway and the IB paper runner
 #
-# Then: http://127.0.0.1:8787/hud (Port.os, read token), /desk (full token), http://127.0.0.1:3000
+# Then: http://127.0.0.1:8787/signup (the web app's onboarding), /app (full token),
+# http://127.0.0.1:8787/hud (Port.os, read token), /desk (full token), http://127.0.0.1:3000
 # (Grafana, user admin), http://127.0.0.1:9090 (Prometheus). Every port binds to loopback only.
 #
 # Paper only, by construction. No service sets EXECUTION_MODE; the runners are the paper scripts, whose
@@ -16,9 +17,9 @@
 # `trading autonomous start`, which belongs to the human.
 #
 # One state directory. ${TRADECARD_STATE:-../state} (the repo's own state/) is mounted at /data in the
-# shim and in every runner, and the shim's database is /data/approval.db, the file the runners'
+# WebHUD and in every runner, and the WebHUD's database is /data/approval.db, the file the runners'
 # --card-attach expects. So the host's `trading kill` (state/HALTED) stops every container, the
-# shim's /metrics reports the same sentinel, and `trading status` on the host reads the same journals.
+# WebHUD's /metrics reports the same sentinel, and `trading status` on the host reads the same journals.
 # Prometheus and Grafana keep their own volumes: time series are not trading state.
 
 name: tradecard
@@ -28,7 +29,7 @@ x-trading: &trading
     context: ..
     dockerfile: deploy/Dockerfile
     args:
-      EXTRAS: "shim quant graph ib"      # ib: ib_insync, for the IB runner's socket transport
+      EXTRAS: "webhud quant graph ib postgres"   # ib: ib_insync for the IB runner; postgres: psycopg
   image: tradecard:local
   user: "${TRADECARD_UID:-10001}:${TRADECARD_GID:-10001}"
   security_opt: ["no-new-privileges:true"]
@@ -40,7 +41,7 @@ x-runner-env: &runner-env
   PYTHONUNBUFFERED: "1"
 
 services:
-  shim:
+  webhud:
     <<: *trading
     volumes:
       - ${TRADECARD_STATE:-../state}:/data
@@ -49,19 +50,19 @@ services:
       # missing file would make Docker create a directory in its place. Not built yet, /desk says so.
       - ../pwa:/app/pwa:ro
     environment:
-      TRADECARD_AUTH_TOKEN_FILE: /run/secrets/shim_token
+      TRADECARD_AUTH_TOKEN_FILE: /run/secrets/webhud_token
       TRADECARD_METRICS_TOKEN_FILE: /run/secrets/metrics_token
       TRADECARD_DESK_PAGE: /app/pwa/desk.html
-    secrets: [shim_token, metrics_token]
+    secrets: [webhud_token, metrics_token]
     ports: ["127.0.0.1:${TRADECARD_PORT:-8787}:8787"]
 
   kraken-paper:
     <<: *trading
     profiles: [paper]
     depends_on:
-      shim: {condition: service_healthy}
+      webhud: {condition: service_healthy}
     entrypoint: ["python", "/app/scripts/paper_kraken.py"]
-    # Add --require-card --card-attach to put the card in front of every order (the shim above owns
+    # Add --require-card --card-attach to put the card in front of every order (the WebHUD above owns
     # the port and the store). Known, unfixed: an attached runner releases an ACCEPTed order only when
     # the prompt's TTL runs out (90 s by default), not when the card answers.
     command: ${KRAKEN_PAPER_ARGS:---interval 60}
@@ -91,7 +92,7 @@ services:
     <<: *trading
     profiles: [ib]
     depends_on:
-      shim: {condition: service_healthy}
+      webhud: {condition: service_healthy}
       ib-gateway: {condition: service_started}
     entrypoint: ["python", "/app/scripts/paper_ib.py"]
     command: ${IB_PAPER_ARGS:---transport socket --interval 60}
@@ -159,7 +160,7 @@ services:
 secrets:
   # deploy/mint-secrets.sh writes the first three. ib_password is yours to write; only the ib
   # profile reads it, and the other services start without the file.
-  shim_token: {file: ./secrets/shim_token}
+  webhud_token: {file: ./secrets/webhud_token}
   metrics_token: {file: ./secrets/metrics_token}
   grafana_admin: {file: ./secrets/grafana_admin}
   ib_password: {file: ./secrets/ib_password}

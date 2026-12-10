@@ -1,8 +1,8 @@
-"""Client for the TradeCard shim's Port.os bridge: the approval queue as the card shows it. Read-only, stdlib only.
+"""Client for the TradeCard WebHUD's Port.os bridge: the approval queue as the card shows it. Read-only, stdlib only.
 
 The contract is contracts/portos_bridge.v1.json in the trading repository; tests/test_bridge.py checks that the
 constants below agree with it. The client refuses a response it does not fully understand: an unknown version, a
-missing or extra field, a value of the wrong type. It never follows a redirect, so the token goes to the shim the
+missing or extra field, a value of the wrong type. It never follows a redirect, so the token goes to the WebHUD the
 device was configured with and nowhere else, and it speaks plain HTTP only to this machine.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ MAX_PAGES = 50
 
 
 class BridgeError(Exception):
-    """The shim could not be read, or answered with something outside the contract."""
+    """The WebHUD could not be read, or answered with something outside the contract."""
 
 
 @dataclass(frozen=True)
@@ -109,42 +109,42 @@ def _is_loopback(host: str) -> bool:
 
 
 def check_url(url: str) -> str:
-    """The shim's base URL, checked: https anywhere, plain http only to this machine. No credentials or path."""
+    """The WebHUD's base URL, checked: https anywhere, plain http only to this machine. No credentials or path."""
     parts = urlsplit(url.strip())
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise BridgeError(f"the shim URL must be http(s)://host[:port], got {url!r}")
+        raise BridgeError(f"the WebHUD URL must be http(s)://host[:port], got {url!r}")
     if parts.username or parts.password:
-        raise BridgeError("put the token in PORTOS_SHIM_TOKEN or a token file, not in the shim URL")
+        raise BridgeError("put the token in PORTOS_WEBHUD_TOKEN or a token file, not in the WebHUD URL")
     if parts.query or parts.fragment or parts.path not in ("", "/"):
-        raise BridgeError("the shim URL is the base only, with no path, query or fragment")
+        raise BridgeError("the WebHUD URL is the base only, with no path, query or fragment")
     if parts.scheme == "http" and not _is_loopback(parts.hostname):
         raise BridgeError(f"plain http to {parts.hostname} would send the bridge token in the clear; "
                           f"use https, or a tunnel that ends on this machine")
     try:
         _ = parts.port
     except ValueError as err:
-        raise BridgeError(f"the shim URL has an invalid port: {err}") from None
+        raise BridgeError(f"the WebHUD URL has an invalid port: {err}") from None
     return f"{parts.scheme}://{parts.netloc}"
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise BridgeError(f"the shim answered with a redirect ({code}); the bridge does not follow redirects")
+        raise BridgeError(f"the WebHUD answered with a redirect ({code}); the bridge does not follow redirects")
 
 
-class ShimClient:
+class WebHUDClient:
     """Reads ``GET /v1/bridge/prompts`` with the bridge token. Holds no other credential and writes nothing."""
 
     def __init__(self, base_url: str, token: str, timeout: float = 5.0):
         if not token or not token.strip():
-            raise BridgeError("the bridge needs the shim's bridge token")
+            raise BridgeError("the bridge needs the WebHUD's bridge token")
         self.base_url = check_url(base_url)
         self._token = token.strip()
         self.timeout = timeout
         self._opener = urllib.request.build_opener(_NoRedirect)
 
     def __repr__(self) -> str:                     # never print the token
-        return f"ShimClient({self.base_url!r})"
+        return f"WebHUDClient({self.base_url!r})"
 
     def prompts(self, since: str | None = None, limit: int | None = None) -> BridgePage:
         query = {k: v for k, v in (("since", since), ("limit", limit)) if v is not None}
@@ -156,11 +156,11 @@ class ShimClient:
                 raw = resp.read(MAX_RESPONSE + 1)
         except urllib.error.HTTPError as err:
             if err.code == 401:
-                raise BridgeError("the shim refused the bridge token (401)") from None
-            raise BridgeError(f"the shim answered {err.code} on {ROUTE}") from None
+                raise BridgeError("the WebHUD refused the bridge token (401)") from None
+            raise BridgeError(f"the WebHUD answered {err.code} on {ROUTE}") from None
         except (urllib.error.URLError, OSError) as err:
             reason = getattr(err, "reason", err)
-            raise BridgeError(f"the shim at {self.base_url} is unreachable: {reason}") from None
+            raise BridgeError(f"the WebHUD at {self.base_url} is unreachable: {reason}") from None
         if len(raw) > MAX_RESPONSE:
             raise BridgeError("the bridge response is larger than the agent accepts")
         try:
@@ -170,14 +170,18 @@ class ShimClient:
         return parse_page(payload)
 
     def pending(self) -> tuple:
-        """Every pending prompt, following the cursor while the shim says more wait."""
+        """Every pending prompt, following the cursor while the WebHUD says more wait."""
         page = self.prompts()
         views = list(page.prompts)
         for _ in range(MAX_PAGES):
             if not page.more:
                 return tuple(views)
             if not page.cursor:
-                raise BridgeError("the shim said more prompts wait but gave no cursor to fetch them")
+                raise BridgeError("the WebHUD said more prompts wait but gave no cursor to fetch them")
             page = self.prompts(since=page.cursor)
             views.extend(page.prompts)
         raise BridgeError(f"the queue did not end within {MAX_PAGES} pages")
+
+
+# The class's name before 2026-12-10, when the approval shim was renamed WebHUD.
+ShimClient = WebHUDClient

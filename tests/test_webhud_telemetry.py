@@ -1,4 +1,4 @@
-"""Shim telemetry: GET /metrics, GET /v1/device, the /hud shell and the read-only token scope.
+"""WebHUD telemetry: GET /metrics, GET /v1/device, the /hud shell and the read-only token scope.
 
 No network, no real sensors: DeviceReader runs over a fake /proc and /sys tree.
 """
@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from trading_live_claude.execution import approval_cli
 from trading_live_claude.execution.approval import CardRegistry, InMemoryApprovalStore
 from trading_live_claude.execution.approval_asgi import create_app
-from trading_live_claude.execution.shim_metrics import CONTENT_TYPE
+from trading_live_claude.execution.webhud_metrics import CONTENT_TYPE
 from trading_live_claude.monitor.device import DeviceReader
 
 FULL, READ = "full-token-0123456789", "read-token-9876543210"
@@ -136,7 +136,7 @@ def test_scopes_the_read_token_opens_reads_and_nothing_else(tmp_path: Path) -> N
         assert c.get(path, headers=_h(READ)).status_code == 401, path
 
 
-def test_an_open_shim_serves_metrics_without_a_header(tmp_path: Path) -> None:
+def test_an_open_webhud_serves_metrics_without_a_header(tmp_path: Path) -> None:
     c, _, _ = _app(tmp_path, auth=None, read=None)
     assert c.get("/metrics").status_code == 200
 
@@ -206,7 +206,7 @@ def test_hud_shell_is_public_and_carries_no_readings(tmp_path: Path) -> None:
 def test_the_repo_hud_page_reads_the_device_only_when_served(tmp_path: Path) -> None:
     c, _, _ = _app(tmp_path)                                             # default page: the repo's Port.os
     page = c.get("/v1/hud/page", headers=_h(READ)).text
-    assert "fetch('/v1/device'" in page and "if (SHIM) {" in page
+    assert "fetch('/v1/device'" in page and "if (WEBHUD) {" in page
     assert 'id="dvSrc">Sample<' in page                                 # labelled as sample until a read
 
 
@@ -216,7 +216,7 @@ def test_the_repo_hud_page_reads_the_device_only_when_served(tmp_path: Path) -> 
 
 def _run_cli(monkeypatch, argv: list[str]) -> dict:
     seen: dict = {}
-    monkeypatch.setattr(approval_cli, "run_shim", lambda store, registry, **kw: seen.update(kw))
+    monkeypatch.setattr(approval_cli, "run_webhud", lambda store, registry, **kw: seen.update(kw))
     approval_cli.main(argv)
     return seen
 

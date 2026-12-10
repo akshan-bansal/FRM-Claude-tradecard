@@ -82,7 +82,7 @@ def test_malformed_canonical_is_refused(prompt: dict, canonical: str) -> None:
 
 
 # --- error-body decoding (2026-09-17) --------------------------------------
-# The HTTP helpers did json.loads(e.read()) on the error path, so a shim 500 — which uvicorn
+# The HTTP helpers did json.loads(e.read()) on the error path, so a WebHUD 500 — which uvicorn
 # returns as text/plain "Internal Server Error" — raised JSONDecodeError and killed the whole card
 # process, hiding the status code and making a server bug look like a client crash.
 
@@ -122,7 +122,7 @@ def _fresh_card_connection():
 
 
 @respx.mock
-def test_helpers_return_status_zero_when_shim_is_down() -> None:
+def test_helpers_return_status_zero_when_webhud_is_down() -> None:
     """A refused connection must be a reportable status, not an exception out of _get/_post."""
     respx.get("http://127.0.0.1:1/v1/intents/pending").mock(
         side_effect=httpx.ConnectError("[Errno 111] Connection refused"))
@@ -172,7 +172,7 @@ def test_get_survives_a_reset_as_httpx_reports_it() -> None:
 # keep-alive: one connection for polls and responses                          #
 # --------------------------------------------------------------------------- #
 
-class _LocalShim:
+class _LocalWebHUD:
     """A loopback HTTP/1.1 server that records which client connection carried each request."""
 
     def __init__(self, *, port: int = 0, close_after_each: bool = False) -> None:
@@ -222,55 +222,55 @@ class _LocalShim:
 
 
 def test_polls_and_responses_share_one_connection() -> None:
-    shim = _LocalShim()
+    webhud = _LocalWebHUD()
     try:
         for _ in range(3):
-            assert sim._get(f"{shim.url}/v1/intents/pending")[0] == 200
-        assert sim._post(f"{shim.url}/v1/intents/abc/response", {"decision": "ACCEPT"})[0] == 200
+            assert sim._get(f"{webhud.url}/v1/intents/pending")[0] == 200
+        assert sim._post(f"{webhud.url}/v1/intents/abc/response", {"decision": "ACCEPT"})[0] == 200
     finally:
-        shim.stop()
-    assert len(shim.peers) == 4
-    assert len(set(shim.peers)) == 1        # one TCP connection carried all four requests
+        webhud.stop()
+    assert len(webhud.peers) == 4
+    assert len(set(webhud.peers)) == 1        # one TCP connection carried all four requests
 
 
-def test_idle_limit_sits_under_the_shims_keep_alive_timeout() -> None:
-    """The card must drop an idle connection before the shim does, or a response sent after a long
-    think could land on a connection the shim has already closed."""
+def test_idle_limit_sits_under_the_webhuds_keep_alive_timeout() -> None:
+    """The card must drop an idle connection before the WebHUD does, or a response sent after a long
+    think could land on a connection the WebHUD has already closed."""
     import uvicorn
 
-    shim_timeout = uvicorn.Config(app=lambda *_a: None).timeout_keep_alive   # start_shim_thread's
-    assert 0 < sim.KEEPALIVE_IDLE_SECONDS < shim_timeout
+    webhud_timeout = uvicorn.Config(app=lambda *_a: None).timeout_keep_alive   # start_webhud_thread's
+    assert 0 < sim.KEEPALIVE_IDLE_SECONDS < webhud_timeout
 
 
 def test_an_idle_connection_is_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sim, "KEEPALIVE_IDLE_SECONDS", 0.05)
-    shim = _LocalShim()
+    webhud = _LocalWebHUD()
     try:
-        assert sim._get(f"{shim.url}/v1/intents/pending")[0] == 200
+        assert sim._get(f"{webhud.url}/v1/intents/pending")[0] == 200
         time.sleep(0.2)                     # longer than the idle limit: the card thinking
-        assert sim._post(f"{shim.url}/v1/intents/abc/response", {"decision": "ACCEPT"})[0] == 200
+        assert sim._post(f"{webhud.url}/v1/intents/abc/response", {"decision": "ACCEPT"})[0] == 200
     finally:
-        shim.stop()
-    assert len(set(shim.peers)) == 2
+        webhud.stop()
+    assert len(set(webhud.peers)) == 2
 
 
-def test_a_shim_that_closes_each_connection_is_ridden_out() -> None:
-    shim = _LocalShim(close_after_each=True)
+def test_a_webhud_that_closes_each_connection_is_ridden_out() -> None:
+    webhud = _LocalWebHUD(close_after_each=True)
     try:
-        assert sim._get(f"{shim.url}/v1/intents/pending")[0] == 200
-        assert sim._get(f"{shim.url}/v1/intents/pending")[0] == 200
+        assert sim._get(f"{webhud.url}/v1/intents/pending")[0] == 200
+        assert sim._get(f"{webhud.url}/v1/intents/pending")[0] == 200
     finally:
-        shim.stop()
-    assert len(set(shim.peers)) == 2
+        webhud.stop()
+    assert len(set(webhud.peers)) == 2
 
 
-def test_a_shim_restart_is_ridden_out() -> None:
-    """The pooled connection dies with the old shim; the next poll reaches the new one."""
-    first = _LocalShim()
+def test_a_webhud_restart_is_ridden_out() -> None:
+    """The pooled connection dies with the old WebHUD; the next poll reaches the new one."""
+    first = _LocalWebHUD()
     assert sim._get(f"{first.url}/v1/intents/pending")[0] == 200
     first.stop()
     time.sleep(0.05)
-    second = _LocalShim(port=first.port)
+    second = _LocalWebHUD(port=first.port)
     try:
         assert sim._get(f"{second.url}/v1/intents/pending")[0] == 200
     finally:
@@ -278,7 +278,7 @@ def test_a_shim_restart_is_ridden_out() -> None:
     assert len(second.peers) == 1
 
 
-def test_registration_does_not_claim_success_on_a_dead_shim(
+def test_registration_does_not_claim_success_on_a_dead_webhud(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Status 0 is a transport failure, not a server yes; the card must exit, not start polling."""
@@ -287,7 +287,7 @@ def test_registration_does_not_claim_success_on_a_dead_shim(
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     with pytest.raises(SystemExit):
-        sim.run(shim_url="http://127.0.0.1:1", card_id="c1",
+        sim.run(webhud_url="http://127.0.0.1:1", card_id="c1",
                 key=Ed25519PrivateKey.generate(), auto="accept", poll_interval=0.01)
 
 
@@ -327,7 +327,7 @@ def _drive(monkeypatch: pytest.MonkeyPatch, answers: list[tuple[int, dict]],
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     with pytest.raises(_StopCard):
-        sim.run(shim_url="http://shim", card_id="c1", key=Ed25519PrivateKey.generate(),
+        sim.run(webhud_url="http://shim", card_id="c1", key=Ed25519PrivateKey.generate(),
                 auto="accept", poll_interval=1.0)
     return urls, sleeps
 
@@ -338,7 +338,7 @@ def test_card_sends_back_the_cursor_it_was_given(monkeypatch: pytest.MonkeyPatch
     assert urls[1] == "http://shim/v1/intents/pending?since=ab12.3"
 
 
-def test_card_polls_the_whole_queue_from_a_1_0_shim(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_card_polls_the_whole_queue_from_a_1_0_webhud(monkeypatch: pytest.MonkeyPatch) -> None:
     urls, _ = _drive(monkeypatch, [(200, {"prompts": []})] * 3)
     assert set(urls) == {"http://shim/v1/intents/pending"}
 

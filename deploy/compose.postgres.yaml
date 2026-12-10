@@ -1,0 +1,47 @@
+# Optional overlay: the WebHUD's app database on Postgres instead of SQLite.
+#
+#   deploy/mint-secrets.sh                                     # also writes appdb_password and appdb_pgpass
+#   docker compose -f deploy/compose.yaml -f deploy/compose.postgres.yaml up -d --build
+#
+# The app database holds the web app's own state: preferences, saved panel layouts and onboarding
+# progress (src/trading_live_claude/execution/webhud_store.py). It never holds a trading fact. Journals,
+# the ledger, the kill-switch sentinels and the approval store stay in the state directory, so this
+# overlay changes nothing about trading. Without it the WebHUD keeps the same tables in
+# /data/webhud.db (SQLite), which suits one host.
+#
+# The password is a secret file, never part of the URL: Postgres reads appdb_password at first start,
+# and the WebHUD's driver (libpq) reads appdb_pgpass through PGPASSFILE. The database is not published
+# on any port; only the WebHUD reaches it, on the compose network.
+
+services:
+  appdb:
+    image: ${APPDB_IMAGE:-postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94}
+    environment:
+      POSTGRES_USER: webhud
+      POSTGRES_DB: webhud
+      POSTGRES_PASSWORD_FILE: /run/secrets/appdb_password
+    secrets: [appdb_password]
+    volumes:
+      - appdb-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "webhud", "-d", "webhud"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  webhud:
+    depends_on:
+      appdb: {condition: service_healthy}
+    environment:
+      TRADECARD_APP_DB_URL: postgresql+psycopg://webhud@appdb:5432/webhud
+      PGPASSFILE: /run/secrets/appdb_pgpass
+    secrets: [webhud_token, metrics_token, appdb_pgpass]
+
+secrets:
+  appdb_password: {file: ./secrets/appdb_password}
+  appdb_pgpass: {file: ./secrets/appdb_pgpass}
+
+volumes:
+  appdb-data:

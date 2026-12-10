@@ -101,13 +101,13 @@ machine's hard-wired emergency stop circuit.
 
 ## TradeCard bridge (optional, read-only)
 
-Point the agent at the trading repository's approval shim and it shows the card's queue to viewers:
+Point the agent at the trading repository's WebHUD and it shows the card's queue to viewers:
 `GET /v1/bridge/prompts` lists pending prompts as the card shows them, and `POST /v1/bridge/check` takes
 what the card's screen reads (`broker`, `action`, `symbol`, `shares`, `entry`, `notional`, optionally
 `fingerprint` and `account`) and says whether a queued prompt matches. Neither answers a prompt.
 
-Add `PORTOS_SHIM_URL=http://127.0.0.1:8787` and `PORTOS_SHIM_TOKEN=<the shim's bridge token>` to
-`/etc/portos/agent.env`. Use the shim's `--bridge-token`, never its full token: the bridge token opens the
+Add `PORTOS_WEBHUD_URL=http://127.0.0.1:8787` and `PORTOS_WEBHUD_TOKEN=<the WebHUD's bridge token>` to
+`/etc/portos/agent.env`. Use the WebHUD's `--bridge-token`, never its full token: the bridge token opens the
 queue view and nothing else. Plain http is allowed only to this machine; use https or a local tunnel
 otherwise. `python -m portos_agent bridge prompts|check` does the same from a shell. Contract and
 security model: `docs/PORTOS_BRIDGE.md` and `contracts/portos_bridge.v1.json` in the trading repository.
@@ -122,8 +122,8 @@ portos_agent/
   state.py      settings and app registry (persisted), process state, sensors, alerts
   system.py     metrics, network links, journal, read-only diagnostics, the gated actuator
   server.py     routing, auth, dry run, handlers
-  bridge.py     read-only client for the TradeCard shim's bridge (contract v1)
-  card_check.py compares what the card's screen shows with the shim's queue
+  bridge.py     read-only client for the TradeCard WebHUD's bridge (contract v1)
+  card_check.py compares what the card's screen shows with the WebHUD's queue
 scripts/        device scripts behind commands.example.json, their config example and polkit rule
 tools/          make_bundle.py: builds signed app packages and agent releases (build machine)
 tests/          agent behaviour (dry run, actuation, persistence, live alerts) and the device scripts

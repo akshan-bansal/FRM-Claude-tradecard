@@ -1,4 +1,4 @@
-"""The desk panel's live link: the shim serves the page, and the page reads the running session.
+"""The desk panel's live link: the WebHUD serves the page, and the page reads the running session.
 
 What these cover, in the order the wiring runs:
 
@@ -101,12 +101,12 @@ def test_page_is_served_to_an_authorised_reader(built_page: Path) -> None:
     assert r.headers["cache-control"] == "no-store"
 
 
-def test_page_needs_the_token_when_the_shim_has_one(built_page: Path) -> None:
+def test_page_needs_the_token_when_the_webhud_has_one(built_page: Path) -> None:
     """The page is journal-derived, so reaching the port must not be enough to read it."""
     assert client(built_page, token="tok").get("/v1/desk/page").status_code == 401
 
 
-def test_page_is_open_when_the_shim_is_open(built_page: Path) -> None:
+def test_page_is_open_when_the_webhud_is_open(built_page: Path) -> None:
     assert client(built_page).get("/v1/desk/page").status_code == 200
 
 

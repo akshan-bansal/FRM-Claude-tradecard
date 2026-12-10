@@ -1,6 +1,6 @@
 """The Port.os bridge: GET /v1/bridge/prompts, its token scope, and agreement with contracts/portos_bridge.v1.json.
 
-No network and no broker: prompts are published straight into an in-memory store, as the shim tests do.
+No network and no broker: prompts are published straight into an in-memory store, as the WebHUD tests do.
 """
 
 from __future__ import annotations
@@ -187,7 +187,7 @@ def _clean_env(monkeypatch) -> None:
 
 def _run_cli(monkeypatch, argv: list[str]) -> dict:
     seen: dict = {}
-    monkeypatch.setattr(approval_cli, "run_shim", lambda store, registry, **kw: seen.update(kw))
+    monkeypatch.setattr(approval_cli, "run_webhud", lambda store, registry, **kw: seen.update(kw))
     approval_cli.main(argv)
     return seen
 
@@ -212,22 +212,22 @@ def test_cli_refuses_unsafe_bridge_tokens(monkeypatch, argv) -> None:
 
 
 # --------------------------------------------------------------------------------------------- #
-# end to end: the Port.os agent's own client against the real shim on a socket                 #
+# end to end: the Port.os agent's own client against the real WebHUD on a socket                 #
 # --------------------------------------------------------------------------------------------- #
 
 AGENT_DIR = ROOT / "OS-InvestmentIntelligenceDashboard" / "Port.os" / "agent"
 
 
-def test_the_portos_agent_reads_the_real_shim(tmp_path: Path, monkeypatch) -> None:
+def test_the_portos_agent_reads_the_real_webhud(tmp_path: Path, monkeypatch) -> None:
     import socket
     import time
     import urllib.error
     import urllib.request
 
-    from trading_live_claude.execution.approval_server import start_shim_thread
+    from trading_live_claude.execution.approval_server import start_webhud_thread
 
     monkeypatch.syspath_prepend(str(AGENT_DIR))
-    from portos_agent.bridge import BridgeError, ShimClient
+    from portos_agent.bridge import BridgeError, WebHUDClient
     from portos_agent.card_check import CardReading, check_card
 
     reg = CardRegistry()
@@ -235,7 +235,7 @@ def test_the_portos_agent_reads_the_real_shim(tmp_path: Path, monkeypatch) -> No
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    start_shim_thread(store, reg, "127.0.0.1", port, writeup_dir=tmp_path, auth_token=FULL,
+    start_webhud_thread(store, reg, "127.0.0.1", port, writeup_dir=tmp_path, auth_token=FULL,
                       metrics_token=READ, bridge_token=BRIDGE, state_dir=tmp_path)
     url = f"http://127.0.0.1:{port}"
     for _ in range(100):
@@ -251,7 +251,7 @@ def test_the_portos_agent_reads_the_real_shim(tmp_path: Path, monkeypatch) -> No
     with urllib.request.urlopen(req, timeout=5) as resp:
         published = json.loads(resp.read())
 
-    client = ShimClient(url, BRIDGE)
+    client = WebHUDClient(url, BRIDGE)
     (view,) = client.pending()
     assert view.intent_id == published["intent_id"] and view.fingerprint == published["fingerprint"]
     # What the firmware puts on rows 0 to 4 is cut from the same signed string.
@@ -263,4 +263,4 @@ def test_the_portos_agent_reads_the_real_shim(tmp_path: Path, monkeypatch) -> No
     assert not tampered.ok and tampered.mismatches == ("shares",)
 
     with pytest.raises(BridgeError, match="refused"):
-        ShimClient(url, READ).prompts()          # the metrics token does not open the bridge
+        WebHUDClient(url, READ).prompts()          # the metrics token does not open the bridge

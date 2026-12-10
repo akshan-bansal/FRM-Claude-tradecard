@@ -302,6 +302,52 @@ Synthetic only (FRED is blocked here):
 
 Next: `--data data` on the eight underlyings, gauss and fhs. See `BSM_Spectral/RECONSTRUCTION.md`.
 
+### Forward-look Monte Carlo: GJR-GARCH into a wider book of simulators, a wider HMM latent space  🔴 next session
+Asked 2026-12-10: route the GJR-GARCH through a wider book of stochastic simulations, use them to widen the
+HMM's latent-space representation, and embed all of it in one forward-looking Monte Carlo that is
+precise as well as powerful. Builds on `bsm_hmm.py` and the post-GBM queue above, and stays research
+until you decide a gate reads it.
+
+1. **The book.** One interface for every member, `fit(rows before origin)` and then
+   `simulate(fit, origin, H, n, seed)` returning h-day state paths (S, v) in the engine's units:
+   - GJR-GARCH(1,1) with filtered historical shocks (`bsm_event.fit_gjr` / `gjr_filter`): the baseline,
+     and the route every other member is scored against;
+   - the post-GBM members: log-OU for the vol index, 3/2 for VIX/OVX, multi-timescale OU and rough vol,
+     and the operational-time clock (crypto weekends);
+   - Heston and Bates (jumps), so options reprice off a stochastic-vol law;
+   - the 4-D HMM itself.
+2. **Wider latent space.** Each member contributes its one-step-ahead standardised residual as an HMM
+   observation, as `z` does for GJR today (e.g. `z_ou`, a jump indicator, vol-of-vol). A dimension is
+   kept by the rule the atoms already follow: only if it earns held-out log-likelihood beyond two
+   block-bootstrap standard errors. Atoms stay capped at 10, and every GJR input stays the forecast made
+   before the day.
+3. **The forward-look Monte Carlo.**
+   - **Mixture:** a mixture over the book, conditioned on the HMM's filtered regime at the origin, with
+     member weights set by walk-forward held-out log score (stacking). A member that does not earn its
+     weight gets 0 and stays listed, never dropped.
+   - **Book revaluation:** paths revalue the journal's actual positions, read from `state/`, never
+     recomputed.
+   - **Outputs:** P&L fan per horizon, VaR and ES, drawdown distribution, and the probability of reaching
+     the kill-switch drawdown before H.
+4. **Precision.**
+   - **Variance reduction:** common random numbers across members, antithetic draws, a control variate
+     from GJR's closed-form h-day variance, and Sobol quasi-random draws for the Gaussian legs.
+   - **Reported error:** each VaR and ES comes with its Monte Carlo standard error (sectioning).
+   - **Recording:** n and seeds are recorded with every run.
+5. **Validation:** walk-forward, non-overlapping windows on the eight underlyings (`--data data`, section
+   2). Score Kupiec, Christoffersen, pinball, CRPS and `paired_power` against GJR scaled and path and
+   against today's HMM. Synthetic evidence is labelled synthetic; FRED is blocked here.
+6. **Wiring:**
+   - `bsm_event.py` is untouched (its hash is `risk_check_version`), and no gate reads the Monte Carlo.
+   - A CLI command writes a run to `state/` and the WebHUD serves the newest one read-only
+     (`/v1/sim/forward`, never computed on request).
+   - The web app's Monte Carlo page (`/app/simulations` in `contracts/webhud_routes.v1.json`) draws it,
+     marked research.
+
+Done when the mixture's 5- and 10-day 99% VaR is inside its Kupiec band held out on equities, BTC and
+ETH, it beats GJR path on pinball (or it says where not), and `BSM_Spectral/RECONSTRUCTION.md` records
+the weights and the evidence.
+
 ### Order types: minimise spread and slippage
 Every order is a market order (`Router.submit` hard-codes `OrderType.MARKET`); `PaperBroker` ignores
 `orderType`. Styles per venue and asset class in `trading.yaml`: `market`; `marketable_limit` (far touch
@@ -423,22 +469,22 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   journaled with verdict `S`; on the card a SETTINGS menu and NVS-enforced Tier-A rules.
 - Hardware: no schematic, BOM or PCB; no secure element (key in NVS; target ATECC608A or the S3 DS
   peripheral); no power path or enclosure; no display or input sourcing; no RF certification or antenna.
-- Firmware: no TLS card↔shim; no deep sleep; no CENTER detail view (`GET /intel/{ref}`); trust-on-first-use
+- Firmware: no TLS card↔WebHUD; no deep sleep; no CENTER detail view (`GET /intel/{ref}`); trust-on-first-use
   pairing; no OTA; no factory reset; no fault UI; no passbook search; no long-press handling.
 - VS engine: rules only (no optional LLM narrator); no confidence or attribution; no historical-comparison
   clause; no verdict feedback loop; `state/intel_writeups/` grows unbounded; no FR/EN; strategies don't
   emit `score` / `rank` / `r_multiple`.
 - API: no SSE/WebSocket push, admin listing, rate limiting or CORS controls; mTLS per card is the
   production target.
-- UX: no onboarding, queue preview, "why" screen, haptics or LED, PIN, timeout warning, passbook filter,
+- Card UX (the web app's onboarding is `/signup`, landed 2026-12-10): no on-device onboarding, queue preview, "why" screen, haptics or LED, PIN, timeout warning, passbook filter,
   language or accessibility sizing.
 - Connectivity: Wi-Fi only; no status indicator, offline queue, on-device network config, mDNS,
-  captive-portal handling, shim handoff or card→shim health telemetry; no scripted remote path.
+  captive-portal handling, WebHUD handoff or card→WebHUD health telemetry; no scripted remote path.
 - Sequencing: firmware → secure element once firmware signs via I²C → strategy `MarketContext` adoption →
   UX and connectivity once the card is physical.
 - Port.os bridge (v1 read-only landed 2026-12-09, `docs/PORTOS_BRIDGE.md`): device-side writes (hold,
   cancel; each a scoped token plus a `LedgerEvent` first); a bridge token in `deploy/compose.yaml` and
-  `mint-secrets.sh`; the card reporting its own screen; one telemetry and token story across the shim and
+  `mint-secrets.sh`; the card reporting its own screen; one telemetry and token story across the WebHUD and
   the agent; the EmergentExtraction adapter, once its code is in reach.
 - Desk panel ATLAS (landed 2026-12-09, SPEC_VERSION 1.3.0): every meter bound to a chart and a BI function,
   `/v1/atlas/{bindings,meters/{id},query}`, the Port.os Desk Panel rows run (400/400). Open: 13 of 120 meters
@@ -447,6 +493,17 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   desk scope belongs with the token-scope fix; the Desk Assistant could answer from `/v1/atlas/query` with
   the rows, once a read-scoped token opens the atlas routes.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
+- WebHUD web app (landed 2026-12-10; the shim renamed WebHUD, old names kept as aliases; `webhud/`, 46 pages
+  in `contracts/webhud_routes.v1.json`, app database SQLite or Postgres, onboarding at `/signup`). Open:
+  - Prove the Intel drawer's focus trap, Esc and focus return in a browser: the test session had no
+    `intel_ref` rows, so the drawer never opened. Code is `useFocusTrap`; the check is in the UX audit list.
+  - `/app/simulations` names `/v1/sim/forward` as its future source: the forward-look Monte Carlo above.
+  - The zip's write controls (live-mode toggle, kill reset, intent buttons) were left out on purpose and
+    stay out: each would be a scoped token and a `LedgerEvent` first, like the bridge writes.
+  - The full token opens the app's own writes (prefs, layouts, onboarding) as well as everything else; a
+    desk scope belongs with the token-scope fix above.
+  - Taste nit: on the Command centre a meter card's "Show readings" wraps under its source line when the
+    source is long (Drawdown), and sits beside it otherwise (NAV).
 
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
@@ -484,6 +541,6 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   the old loss tail.
 - **`disaster` posts no signals** and is out of the persistence domains.
 - **TradeCard: zero vendor infrastructure** (GitHub Releases + Pages, user-chosen push relay,
-  single-owner shim). Keep the `feat/tradecard-approval` branch and its worktree at
+  single-owner WebHUD). Keep the `feat/tradecard-approval` branch and its worktree at
   `C:/Users/PC/Downloads/FRM-Claude-tradecard`; don't propose deleting either.
 - **Keep `Components\BSM_Spectral.pre-subtree.git`.**

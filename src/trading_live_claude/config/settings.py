@@ -145,7 +145,7 @@ class Settings(BaseSettings):
     require_card: bool = False
     card_shim_port: int = 8787
     card_shim_host: str = "127.0.0.1"        # loopback; a LAN address reaches the card or desk from a device
-    card_attach: bool = False                # wrap for the card but bind no port: a shim is already running
+    card_attach: bool = False                # wrap for the card but bind no port: a WebHUD is already running
     card_ttl_seconds: float = Field(default=90.0, gt=0.0)
     require_basket: bool | None = None       # None: on whenever require_card is on
     # Paper only: close the book when the session stops. A money session never closes itself.
@@ -383,7 +383,18 @@ def _load_trading_yaml(path: Path | None = None) -> dict[str, Any]:
         data = yaml.safe_load(resolved.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError:
         return {}
+    for alias, field in _TRADING_KNOB_ALIASES.items():
+        if alias in data:
+            data[field] = data.pop(alias)    # the WebHUD spelling wins over the recorded one
     return {k: v for k, v in data.items() if k in _TRADING_KNOB_FIELDS}
+
+
+# trading.yaml spellings that land on a recorded field. The fields keep their names because session
+# plans and the AQO settings fingerprint record them: renaming the field would restart the paper count.
+_TRADING_KNOB_ALIASES: dict[str, str] = {
+    "webhud_port": "card_shim_port",
+    "webhud_host": "card_shim_host",
+}
 
 
 def write_trading_yaml(updates: dict[str, Any], path: Path | None = None) -> None:

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 # Where the desk's data files (the meter catalogue) are found: the checkout, or, where the package is
-# installed as a wheel (the shim image), the directory TRADECARD_ASSET_ROOT names. Without it an image
+# installed as a wheel (the WebHUD image), the directory TRADECARD_ASSET_ROOT names. Without it an image
 # resolved the catalogue inside site-packages, found none, and served an atlas of 0 meters.
 REPO_ROOT = Path(os.environ.get("TRADECARD_ASSET_ROOT") or Path(__file__).resolve().parents[3])
 OVERLAY_MAX_AGE_S = 3600.0   # the live overlay refreshes every 15 min; an older row is not "current"
@@ -70,7 +70,7 @@ def session_stats(store: Any, state_dir: Path | None, session_id: str | None,
 
     Prompt counts come from ``state/approval.db`` (which carries ``issued_at``, so response time is
     measured, not asserted), scoped to prompts issued since ``started_at``: when the session wired its
-    card. A shim that was not told (a standalone one) falls back to the session's first equity mark,
+    card. A WebHUD that was not told (a standalone one) falls back to the session's first equity mark,
     which can miss a prompt issued before the first poll marked, and ``prompt_scope`` says which.
     Without either the counts cover the whole store.
     """

@@ -1,4 +1,4 @@
-"""HTTP-level tests for the approval shim — pending, response, /intel/{ref}."""
+"""HTTP-level tests for the WebHUD — pending, response, /intel/{ref}."""
 from __future__ import annotations
 
 import base64
@@ -15,7 +15,7 @@ from trading_live_claude.execution.approval import (
     CardRegistry,
     InMemoryApprovalStore,
 )
-from trading_live_claude.execution.approval_server import start_shim_thread
+from trading_live_claude.execution.approval_server import start_webhud_thread
 
 
 def _find_free_port() -> int:
@@ -46,7 +46,7 @@ def _get(url):
 
 
 @pytest.fixture
-def shim(tmp_path, monkeypatch):
+def webhud(tmp_path, monkeypatch):
     from trading_live_claude.intel import vs_engine
     writeup_dir = tmp_path / "writeups"
     writeup_dir.mkdir()
@@ -57,7 +57,7 @@ def shim(tmp_path, monkeypatch):
     registry = CardRegistry()
     store = InMemoryApprovalStore(registry)
     port = _find_free_port()
-    start_shim_thread(store, registry, "127.0.0.1", port)
+    start_webhud_thread(store, registry, "127.0.0.1", port)
     import time
     for _ in range(50):
         try:
@@ -69,35 +69,35 @@ def shim(tmp_path, monkeypatch):
            "writeup_dir": writeup_dir}
 
 
-def test_intel_endpoint_returns_writeup(shim):
+def test_intel_endpoint_returns_writeup(webhud):
     ref = "vs_test_abc"
     payload = {"intel_ref": ref, "thesis": "unit test", "warnings": []}
-    (shim["writeup_dir"] / f"{ref}.json").write_text(json.dumps(payload))
-    status, body = _get(f"{shim['url']}/v1/intel/{ref}")
+    (webhud["writeup_dir"] / f"{ref}.json").write_text(json.dumps(payload))
+    status, body = _get(f"{webhud['url']}/v1/intel/{ref}")
     assert status == 200
     assert body["thesis"] == "unit test"
 
 
-def test_intel_endpoint_404_for_unknown(shim):
-    status, _ = _get(f"{shim['url']}/v1/intel/vs_nope")
+def test_intel_endpoint_404_for_unknown(webhud):
+    status, _ = _get(f"{webhud['url']}/v1/intel/vs_nope")
     assert status == 404
 
 
 @pytest.mark.parametrize("bad", ["..", "../etc", "a/b", "a\\b", ""])
-def test_intel_endpoint_rejects_path_traversal(shim, bad):
+def test_intel_endpoint_rejects_path_traversal(webhud, bad):
     import urllib.parse
-    url = f"{shim['url']}/v1/intel/{urllib.parse.quote(bad, safe='')}"
+    url = f"{webhud['url']}/v1/intel/{urllib.parse.quote(bad, safe='')}"
     status, _ = _get(url)
     assert status in (400, 404)
 
 
-def test_publish_and_respond_flow(shim):
+def test_publish_and_respond_flow(webhud):
     key = Ed25519PrivateKey.generate()
     pem = key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    status, _ = _post(f"{shim['url']}/v1/card/register",
+    status, _ = _post(f"{webhud['url']}/v1/card/register",
                       {"card_id": "c1", "pubkey_pem": pem.decode()})
     assert status == 201
 
@@ -107,14 +107,14 @@ def test_publish_and_respond_flow(shim):
         "risk_dollars": 7.80, "account_number": "paper-001",
         "broker": "ib", "ttl_seconds": 5,
     }
-    status, prompt = _post(f"{shim['url']}/v1/intents", intent_body)
+    status, prompt = _post(f"{webhud['url']}/v1/intents", intent_body)
     assert status == 201
     assert prompt["broker"] == "ib"
     assert "canonical" in prompt
 
     sig = key.sign(prompt["canonical"].encode())
     status, resp = _post(
-        f"{shim['url']}/v1/intents/{prompt['intent_id']}/response",
+        f"{webhud['url']}/v1/intents/{prompt['intent_id']}/response",
         {"decision": "ACCEPT", "card_id": "c1",
          "signature": base64.b64encode(sig).decode()},
     )
@@ -122,29 +122,29 @@ def test_publish_and_respond_flow(shim):
     assert resp["accepted"] is True
 
 
-def test_revoke_card(shim):
+def test_revoke_card(webhud):
     key = Ed25519PrivateKey.generate()
     pem = key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    status, _ = _post(f"{shim['url']}/v1/card/register",
+    status, _ = _post(f"{webhud['url']}/v1/card/register",
                       {"card_id": "cX", "pubkey_pem": pem.decode()})
     assert status == 201
-    assert "cX" in shim["registry"].card_ids()
+    assert "cX" in webhud["registry"].card_ids()
 
-    req = urllib.request.Request(f"{shim['url']}/v1/card/cX", method="DELETE")
+    req = urllib.request.Request(f"{webhud['url']}/v1/card/cX", method="DELETE")
     try:
         with urllib.request.urlopen(req, timeout=5) as r:
             body = json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         body = json.loads((e.read() or b"{}").decode())
     assert body["revoked"] is True
-    assert "cX" not in shim["registry"].card_ids()
+    assert "cX" not in webhud["registry"].card_ids()
 
 
 @pytest.fixture
-def shim_auth(tmp_path, monkeypatch):
+def webhud_auth(tmp_path, monkeypatch):
     from trading_live_claude.intel import vs_engine
     writeup_dir = tmp_path / "writeups"
     writeup_dir.mkdir()
@@ -156,8 +156,8 @@ def shim_auth(tmp_path, monkeypatch):
     store = InMemoryApprovalStore(registry)
     port = _find_free_port()
     token = "s3cret-token-x"
-    from trading_live_claude.execution.approval_server import start_shim_thread
-    start_shim_thread(store, registry, "127.0.0.1", port, auth_token=token)
+    from trading_live_claude.execution.approval_server import start_webhud_thread
+    start_webhud_thread(store, registry, "127.0.0.1", port, auth_token=token)
     import time
     for _ in range(50):
         try:
@@ -190,24 +190,24 @@ def _get_auth(url, token):
         return e.code, json.loads((e.read() or b"{}").decode())
 
 
-def test_auth_healthz_public_even_when_required(shim_auth):
-    status, body = _get(f"{shim_auth['url']}/healthz")
+def test_auth_healthz_public_even_when_required(webhud_auth):
+    status, body = _get(f"{webhud_auth['url']}/healthz")
     assert status == 200
     assert body["ok"] is True
 
 
-def test_auth_rejects_missing_bearer(shim_auth):
-    status, _ = _get(f"{shim_auth['url']}/v1/intents/pending")
+def test_auth_rejects_missing_bearer(webhud_auth):
+    status, _ = _get(f"{webhud_auth['url']}/v1/intents/pending")
     assert status == 401
 
 
-def test_auth_rejects_wrong_bearer(shim_auth):
-    status, _ = _get_auth(f"{shim_auth['url']}/v1/intents/pending", "not-the-token")
+def test_auth_rejects_wrong_bearer(webhud_auth):
+    status, _ = _get_auth(f"{webhud_auth['url']}/v1/intents/pending", "not-the-token")
     assert status == 401
 
 
-def test_auth_accepts_correct_bearer(shim_auth):
-    status, body = _get_auth(f"{shim_auth['url']}/v1/intents/pending", shim_auth["token"])
+def test_auth_accepts_correct_bearer(webhud_auth):
+    status, body = _get_auth(f"{webhud_auth['url']}/v1/intents/pending", webhud_auth["token"])
     assert status == 200
     assert body["prompts"] == []
 
@@ -216,36 +216,36 @@ def test_auth_accepts_correct_bearer(shim_auth):
 # passbook                                                                    #
 # --------------------------------------------------------------------------- #
 
-def _publish_and_respond(shim, key, card_id, decision):
+def _publish_and_respond(webhud, key, card_id, decision):
     intent_body = {
         "symbol": "AAA", "action": "Buy", "shares": 1, "entry": 10.0,
         "stop": 9.0, "target": 11.0, "strategy": "t",
         "risk_dollars": 0.5, "account_number": "p1",
         "broker": "ib", "ttl_seconds": 5,
     }
-    _, prompt = _post(f"{shim['url']}/v1/intents", intent_body)
+    _, prompt = _post(f"{webhud['url']}/v1/intents", intent_body)
     sig = key.sign(prompt["canonical"].encode())
     _post(
-        f"{shim['url']}/v1/intents/{prompt['intent_id']}/response",
+        f"{webhud['url']}/v1/intents/{prompt['intent_id']}/response",
         {"decision": decision, "card_id": card_id,
          "signature": base64.b64encode(sig).decode()},
     )
     return prompt["intent_id"]
 
 
-def test_passbook_returns_resolved_prompts_newest_first(shim):
+def test_passbook_returns_resolved_prompts_newest_first(webhud):
     key = Ed25519PrivateKey.generate()
     pem = key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    _post(f"{shim['url']}/v1/card/register",
+    _post(f"{webhud['url']}/v1/card/register",
           {"card_id": "cp", "pubkey_pem": pem.decode()})
 
-    id_a = _publish_and_respond(shim, key, "cp", "ACCEPT")
-    id_b = _publish_and_respond(shim, key, "cp", "DECLINE")
+    id_a = _publish_and_respond(webhud, key, "cp", "ACCEPT")
+    id_b = _publish_and_respond(webhud, key, "cp", "DECLINE")
 
-    status, body = _get(f"{shim['url']}/v1/passbook")
+    status, body = _get(f"{webhud['url']}/v1/passbook")
     assert status == 200
     ids = [e["intent_id"] for e in body["entries"]]
     verdicts = [e["verdict"] for e in body["entries"]]
@@ -256,37 +256,37 @@ def test_passbook_returns_resolved_prompts_newest_first(shim):
         assert e["card_id"] == "cp"
 
 
-def test_passbook_pagination(shim):
+def test_passbook_pagination(webhud):
     key = Ed25519PrivateKey.generate()
     pem = key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    _post(f"{shim['url']}/v1/card/register",
+    _post(f"{webhud['url']}/v1/card/register",
           {"card_id": "cp", "pubkey_pem": pem.decode()})
-    ids = [_publish_and_respond(shim, key, "cp", "ACCEPT") for _ in range(5)]
+    ids = [_publish_and_respond(webhud, key, "cp", "ACCEPT") for _ in range(5)]
 
-    status, body = _get(f"{shim['url']}/v1/passbook?limit=2&offset=0")
+    status, body = _get(f"{webhud['url']}/v1/passbook?limit=2&offset=0")
     assert status == 200
     assert len(body["entries"]) == 2
     assert [e["intent_id"] for e in body["entries"]] == [ids[4], ids[3]]
 
-    status, body = _get(f"{shim['url']}/v1/passbook?limit=2&offset=2")
+    status, body = _get(f"{webhud['url']}/v1/passbook?limit=2&offset=2")
     assert [e["intent_id"] for e in body["entries"]] == [ids[2], ids[1]]
 
 
-def test_passbook_rejects_bad_params(shim):
+def test_passbook_rejects_bad_params(webhud):
     # FastAPI validates query params via pydantic and returns 422
     # (Unprocessable Entity) for a type mismatch. Either 4xx is fine — the
     # request is malformed and does not reach the store.
-    status, _ = _get(f"{shim['url']}/v1/passbook?limit=abc")
+    status, _ = _get(f"{webhud['url']}/v1/passbook?limit=abc")
     assert status in (400, 422)
 
 
-def test_passbook_requires_auth(shim_auth):
-    status, _ = _get(f"{shim_auth['url']}/v1/passbook")
+def test_passbook_requires_auth(webhud_auth):
+    status, _ = _get(f"{webhud_auth['url']}/v1/passbook")
     assert status == 401
-    status, body = _get_auth(f"{shim_auth['url']}/v1/passbook", shim_auth["token"])
+    status, body = _get_auth(f"{webhud_auth['url']}/v1/passbook", webhud_auth["token"])
     assert status == 200
     assert body["entries"] == []
 
@@ -304,16 +304,16 @@ def _fetch_spec(url):
         return r.status, r.headers, json.loads(r.read().decode())
 
 
-def test_openapi_is_public(shim_auth):
+def test_openapi_is_public(webhud_auth):
     # No bearer at all.
-    status, headers, spec = _fetch_spec(shim_auth["url"])
+    status, headers, spec = _fetch_spec(webhud_auth["url"])
     assert status == 200
     assert headers.get("ETag")
     assert spec["openapi"].startswith("3.1")
 
 
-def test_openapi_shape_looks_like_openapi(shim):
-    status, _, spec = _fetch_spec(shim["url"])
+def test_openapi_shape_looks_like_openapi(webhud):
+    status, _, spec = _fetch_spec(webhud["url"])
     assert status == 200
     assert "info" in spec and "title" in spec["info"] and "version" in spec["info"]
     assert "paths" in spec and spec["paths"]
@@ -347,11 +347,11 @@ def _walk_refs(node, acc=None):
     return acc
 
 
-def test_openapi_covers_every_live_route(shim):
-    # Drift guard: every route the shim actually serves must appear in the spec.
+def test_openapi_covers_every_live_route(webhud):
+    # Drift guard: every route the WebHUD actually serves must appear in the spec.
     # /healthz and /openapi.json stay unversioned (bootstrap surfaces); every
     # other route lives under /v1/….
-    _, _, spec = _fetch_spec(shim["url"])
+    _, _, spec = _fetch_spec(webhud["url"])
 
     # /openapi.json is deliberately omitted from its own spec (self-
     # documentation is redundant); /healthz stays visible for tooling.
@@ -380,7 +380,7 @@ def test_openapi_covers_every_live_route(shim):
     assert not unversioned_leaks, f"unversioned routes leaked: {unversioned_leaks}"
 
 
-def test_legacy_unversioned_path_still_works(shim):
+def test_legacy_unversioned_path_still_works(webhud):
     """Deprecation window — legacy callers get an answer, not a 404. When the
     window closes and legacy paths are removed, delete this test."""
     key = Ed25519PrivateKey.generate()
@@ -388,25 +388,25 @@ def test_legacy_unversioned_path_still_works(shim):
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    status, _ = _post(f"{shim['url']}/card/register",
+    status, _ = _post(f"{webhud['url']}/card/register",
                       {"card_id": "legacy1", "pubkey_pem": pem.decode()})
     assert status == 201
     # And the versioned path still resolves against the same in-process store.
-    status, _ = _post(f"{shim['url']}/v1/card/register",
+    status, _ = _post(f"{webhud['url']}/v1/card/register",
                       {"card_id": "legacy1", "pubkey_pem": pem.decode()})
     assert status == 201
 
 
-def test_openapi_version_is_10(shim):
-    _, _, spec = _fetch_spec(shim["url"])
+def test_openapi_version_is_10(webhud):
+    _, _, spec = _fetch_spec(webhud["url"])
     assert spec["info"]["version"].startswith("1.")
 
 
-def test_openapi_etag_304(shim):
-    _, headers, _ = _fetch_spec(shim["url"])
+def test_openapi_etag_304(webhud):
+    _, headers, _ = _fetch_spec(webhud["url"])
     etag = headers.get("ETag")
     assert etag
-    req = urllib.request.Request(f"{shim['url']}/openapi.json",
+    req = urllib.request.Request(f"{webhud['url']}/openapi.json",
                                  headers={"If-None-Match": etag})
     try:
         with urllib.request.urlopen(req, timeout=5) as r:
@@ -416,7 +416,7 @@ def test_openapi_etag_304(shim):
     assert status == 304
 
 
-def test_passbook_captures_expired(shim):
+def test_passbook_captures_expired(webhud):
     # Publish an intent that will expire before a response comes.
     intent_body = {
         "symbol": "AAA", "action": "Buy", "shares": 1, "entry": 10.0,
@@ -424,23 +424,23 @@ def test_passbook_captures_expired(shim):
         "risk_dollars": 0.5, "account_number": "p1",
         "broker": "ib", "ttl_seconds": 0.05,
     }
-    _post(f"{shim['url']}/v1/intents", intent_body)
+    _post(f"{webhud['url']}/v1/intents", intent_body)
     import time
     time.sleep(0.2)
     # A pending() call sweeps expired; passbook() then returns the record.
-    _get(f"{shim['url']}/v1/intents/pending")
-    status, body = _get(f"{shim['url']}/v1/passbook")
+    _get(f"{webhud['url']}/v1/intents/pending")
+    status, body = _get(f"{webhud['url']}/v1/passbook")
     assert status == 200
     assert body["entries"]
     assert body["entries"][0]["verdict"] == "EXPIRED"
     assert body["entries"][0]["card_id"] is None
 
 
-def test_publish_rejects_unknown_broker(shim):
+def test_publish_rejects_unknown_broker(webhud):
     # Unknown broker is now caught by pydantic's Literal validation and
     # returns 422 (Unprocessable Entity) instead of the old handler's 400.
     # Either 4xx is a client-side rejection before the store sees anything.
-    status, body = _post(f"{shim['url']}/v1/intents", {
+    status, body = _post(f"{webhud['url']}/v1/intents", {
         "symbol": "X", "action": "Buy", "shares": 1, "entry": 1.0,
         "stop": 0.9, "target": 1.1, "strategy": "t", "risk_dollars": 0.1,
         "account_number": "a", "broker": "robinhood",
@@ -456,9 +456,9 @@ def test_publish_rejects_unknown_broker(shim):
 # Metrics endpoints                                                           #
 # --------------------------------------------------------------------------- #
 
-def test_stats_endpoint_returns_valid_shape(shim):
+def test_stats_endpoint_returns_valid_shape(webhud):
     """GET /v1/stats returns equity, approval, and gate metrics."""
-    status, body = _get(f"{shim['url']}/v1/stats")
+    status, body = _get(f"{webhud['url']}/v1/stats")
     assert status == 200
     # Check required fields
     assert "session_id" in body
@@ -483,14 +483,14 @@ def test_stats_endpoint_returns_valid_shape(shim):
     assert isinstance(body["intents_total"], int)
 
 
-def test_stats_reports_no_equity_when_it_has_no_journal(shim):
-    """A shim with no journal has no equity to report, so it must not invent one.
+def test_stats_reports_no_equity_when_it_has_no_journal(webhud):
+    """A WebHUD with no journal has no equity to report, so it must not invent one.
 
     This test used to assert starting_equity == 100_000: a plausible default that a dashboard could
     not distinguish from a measurement. The endpoint reports those fields as null and names them in
     `placeholders`, while the verdict counts, which the store really does know, stay real.
     """
-    status, body = _get(f"{shim['url']}/v1/stats")
+    status, body = _get(f"{webhud['url']}/v1/stats")
     assert status == 200
     assert body["starting_equity"] is None and body["session_equity"] is None
     assert body["overlay_scalar"] is None and body["session_id"] is None
@@ -499,9 +499,9 @@ def test_stats_reports_no_equity_when_it_has_no_journal(shim):
     assert body["intents_total"] == 0        # measured, not placeheld
 
 
-def test_conviction_matrix_returns_valid_shape(shim):
+def test_conviction_matrix_returns_valid_shape(webhud):
     """Sparse grid of walk-forward scores: one value per validated pair, null elsewhere."""
-    status, body = _get(f"{shim['url']}/v1/conviction-matrix")
+    status, body = _get(f"{webhud['url']}/v1/conviction-matrix")
     assert status == 200
     assert "symbols" in body
     assert "strategies" in body
@@ -528,11 +528,11 @@ def test_conviction_matrix_returns_valid_shape(shim):
     assert "unbounded" in body["metric"]
 
 
-def test_conviction_matrix_lists_only_walk_forward_validated_symbols(shim):
+def test_conviction_matrix_lists_only_walk_forward_validated_symbols(webhud):
     """It used to list SPY and BTC/USD, neither of which has ever been walk-forward validated."""
     from trading_live_claude.analysis.universe import WALK_FORWARD_VALIDATED
 
-    status, body = _get(f"{shim['url']}/v1/conviction-matrix")
+    status, body = _get(f"{webhud['url']}/v1/conviction-matrix")
     assert status == 200
     symbols = body["symbols"]
     assert symbols, "the registry ships validated names, so this should not be empty"
@@ -542,25 +542,25 @@ def test_conviction_matrix_lists_only_walk_forward_validated_symbols(shim):
     assert "BTC/USD" not in symbols
 
 
-def test_stats_metrics_reflect_passbook(shim):
+def test_stats_metrics_reflect_passbook(webhud):
     """Stats endpoint should reflect decisions in passbook."""
     key = Ed25519PrivateKey.generate()
     pem = key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    _post(f"{shim['url']}/v1/card/register",
+    _post(f"{webhud['url']}/v1/card/register",
           {"card_id": "cm", "pubkey_pem": pem.decode()})
 
     # Publish and accept 2 intents
     for _ in range(2):
-        _publish_and_respond(shim, key, "cm", "ACCEPT")
+        _publish_and_respond(webhud, key, "cm", "ACCEPT")
 
     # Publish and decline 1 intent
-    _publish_and_respond(shim, key, "cm", "DECLINE")
+    _publish_and_respond(webhud, key, "cm", "DECLINE")
 
     # Check stats reflect the decisions
-    status, body = _get(f"{shim['url']}/v1/stats")
+    status, body = _get(f"{webhud['url']}/v1/stats")
     assert status == 200
     assert body["intents_total"] == 3
     assert body["intents_approved"] == 2
@@ -575,18 +575,18 @@ def test_stats_metrics_reflect_passbook(shim):
 # expired unapproved. These tests fail if a venue tag is dropped from the Literal again.
 
 @pytest.mark.parametrize("venue", ["ib", "ib_web", "kraken", "questrade", "paper", "global"])
-def test_pending_serializes_every_venue_tag(shim, venue):
+def test_pending_serializes_every_venue_tag(webhud, venue):
     body = {
         "symbol": "XIC.TO", "action": "Buy", "shares": 12, "entry": 31.05,
         "stop": 30.40, "target": 32.10, "strategy": "test",
         "risk_dollars": 7.80, "account_number": "paper-001",
         "broker": venue, "ttl_seconds": 30,
     }
-    status, prompt = _post(f"{shim['url']}/v1/intents", body)
+    status, prompt = _post(f"{webhud['url']}/v1/intents", body)
     assert status == 201, prompt
     assert prompt["broker"] == venue
     # The 500 was on the *read* side, so the publish passing is not enough.
-    status, pending = _get(f"{shim['url']}/v1/intents/pending")
+    status, pending = _get(f"{webhud['url']}/v1/intents/pending")
     assert status == 200, pending
     assert venue in [p["broker"] for p in pending["prompts"]]
     # ...and the canonical the card signs carries the same tag in field 0.

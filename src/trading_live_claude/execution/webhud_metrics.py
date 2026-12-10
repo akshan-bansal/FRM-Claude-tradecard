@@ -1,4 +1,4 @@
-"""Prometheus exposition for the shim's ``GET /metrics``.
+"""Prometheus exposition for the WebHUD's ``GET /metrics``.
 
 The text format (0.0.4) written by hand: no client library to pin, a handful of gauges. What it covers
 is the approval queue and the state directory the trading processes share. Host figures (CPU, memory,
@@ -61,9 +61,9 @@ def exposition(
     now: Callable[[], float] = time.time,
 ) -> str:
     out: list[str] = []
-    out += _family("tradecard_build_info", "Shim build: package version and wire spec version.",
+    out += _family("tradecard_build_info", "WebHUD build: package version and wire spec version.",
                    [({"version": _version(), "spec_version": spec_version}, 1)])
-    out += _family("tradecard_start_time_seconds", "When this shim started, unix seconds.",
+    out += _family("tradecard_start_time_seconds", "When this WebHUD started, unix seconds.",
                    [({}, round(started_at, 3))])
     out += _family("tradecard_prompts_pending", "Approval prompts waiting for a card decision.",
                    [({}, len(store.pending()))])

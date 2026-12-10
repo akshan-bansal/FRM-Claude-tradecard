@@ -128,7 +128,8 @@ _O_INTEL_REFRESH = typer.Option(None, help="Seconds between overlay refreshes.")
 _O_CARD = typer.Option(
     None, "--require-card/--no-require-card", help="A TradeCard must ACCEPT every order.",
 )
-_O_CARD_PORT = typer.Option(None, help="Port for the approval shim under --require-card.")
+# --card-shim-*: the names from before the shim was renamed WebHUD (2026-12-10), kept as aliases.
+_O_CARD_PORT = typer.Option(None, "--webhud-port", "--card-shim-port", help="Port for the WebHUD under --require-card.")
 _O_CARD_TTL = typer.Option(None, help="Seconds a card prompt stays open.")
 _O_BASKET = typer.Option(
     None, "--require-basket/--no-require-basket", help="Entries need a card-signed basket for this venue.",
@@ -143,12 +144,12 @@ _O_TRANSPORT = typer.Option(
 
 
 _O_CARD_HOST = typer.Option(
-    None, help="Interface the approval shim binds. Loopback by default; set a LAN address deliberately to reach the "
+    None, "--webhud-host", "--card-shim-host", help="Interface the WebHUD binds. Loopback by default; set a LAN address deliberately to reach the "
                "card or the desk panel from a device.")
 _O_CARD_ATTACH = typer.Option(
-    None, "--card-attach/--card-own-shim",
-    help="Wrap the router for card approval but do NOT bind a port: attach to a shim already running on "
-         "state/approval.db (scripts/approval_shim.py --db ...). This is how QT, Kraken and IB share one port and token.")
+    None, "--card-attach/--card-own-webhud", " /--card-own-shim",
+    help="Wrap the router for card approval but do NOT bind a port: attach to a WebHUD already running on "
+         "state/approval.db (scripts/webhud.py --db ...). This is how QT, Kraken and IB share one port and token.")
 _O_FLATTEN = typer.Option(
     None, "--flatten-on-exit/--no-flatten-on-exit",
     help="PAPER ONLY. Close every open position through the Router when the session stops, so its last journal row "

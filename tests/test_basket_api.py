@@ -1,4 +1,4 @@
-"""Shim basket endpoints: analyse, propose, then only a card signature makes it an approval."""
+"""WebHUD basket endpoints: analyse, propose, then only a card signature makes it an approval."""
 from __future__ import annotations
 
 from pathlib import Path

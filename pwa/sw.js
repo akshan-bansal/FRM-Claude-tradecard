@@ -1,7 +1,7 @@
 // Minimal service worker — cache the shell (index.html + manifest) so the
 // PWA opens instantly on a return visit and works offline for the empty
 // state. API requests are NEVER cached — every /v1 call goes to the
-// user's own shim, live.
+// user's own WebHUD, live.
 const CACHE = "tradecard-shell-v1";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest"];
 

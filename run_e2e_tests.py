@@ -74,7 +74,7 @@ def run_tests() -> None:
     print("""
 ╔════════════════════════════════════════════════════════════════════════════╗
 ║           E2E APPROVAL SYSTEM TEST SUITE                                   ║
-║  InvestmentEngine → ApprovalRouter → Shim → Card Simulator                ║
+║  InvestmentEngine → ApprovalRouter → WebHUD → Card Simulator                ║
 ╚════════════════════════════════════════════════════════════════════════════╝
     """)
 
@@ -351,7 +351,7 @@ def run_tests() -> None:
 1. STATELESS PROMPT VERIFICATION
    ─────────────────────────────
    Signatures on canonical bytes enable cryptographic proof without server
-   state. Perfect for distributed card approval, recovery after shim crashes.
+   state. Perfect for distributed card approval, recovery after WebHUD crashes.
 
    Implementation: Card signs prompt.canonical; verifier checks signature
    independently using card's public key from registry.
@@ -374,7 +374,7 @@ def run_tests() -> None:
 
 4. REPLAY JOURNAL FOR FAULT TOLERANCE
    ────────────────────────────────
-   All approval decisions logged to SQLite with timestamps. Shim restart
+   All approval decisions logged to SQLite with timestamps. WebHUD restart
    can query journal to reconcile state: "did this order get approved before
    the crash?" Deterministic replay ensures idempotency.
 

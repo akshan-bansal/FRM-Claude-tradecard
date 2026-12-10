@@ -22,6 +22,7 @@ on:
       - "OS-InvestmentIntelligenceDashboard/Port.os Desktop.html"
       - "OS-InvestmentIntelligenceDashboard/Port.os/agent/**"
       - "contracts/**"
+      - "webhud/**"
       - ".github/workflows/**"
   pull_request:
     paths:
@@ -37,6 +38,7 @@ on:
       - "OS-InvestmentIntelligenceDashboard/Port.os Desktop.html"
       - "OS-InvestmentIntelligenceDashboard/Port.os/agent/**"
       - "contracts/**"
+      - "webhud/**"
       - ".github/workflows/**"
 
 concurrency:
@@ -62,18 +64,34 @@ jobs:
 
       - name: Install from uv.lock
         # --frozen installs exactly the locked versions and hashes, and never re-resolves. Only the
-        # extras these slices need: the shim, quant (test_vs_engine reaches statsmodels through intel),
+        # extras these slices need: the WebHUD, quant (test_vs_engine reaches statsmodels through intel),
         # graph, and dev for pytest, pytest-cov (pyproject's addopts pass --cov), pytest-asyncio, respx.
-        run: uv sync --frozen --extra shim --extra quant --extra graph --extra dev
+        run: uv sync --frozen --extra webhud --extra quant --extra graph --extra dev
+
+      - name: Set up Node for the web app
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.21.1"   # the version deploy/Dockerfile's NODE_IMAGE builds with
+
+      - name: Build the WebHUD web app
+        # npm ci installs exactly package-lock.json. tsc runs first, so a type error fails here. The
+        # route tests then read the built index.html and assets, not only the source.
+        working-directory: webhud
+        run: npm ci --no-audit --no-fund && npx tsc --noEmit -p . && npm run build
 
       - name: Run tradecard tests
+        env:
+          TRADECARD_WEB_APP: ${{ github.workspace }}/webhud/dist
         run: |
           uv run --frozen --no-sync python -m pytest \
             tests/test_approval_router.py \
             tests/test_vs_engine.py \
-            tests/test_approval_shim.py \
+            tests/test_webhud.py \
+            tests/test_webhud_routes.py \
+            tests/test_webhud_store.py \
+            tests/test_one_port_webhud.py \
             tests/test_approval_sqlite.py \
-            tests/test_shim_telemetry.py \
+            tests/test_webhud_telemetry.py \
             tests/test_portos_bridge.py \
             tests/test_atlas_bi.py \
             tests/test_deploy_pins.py \

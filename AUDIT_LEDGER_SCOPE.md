@@ -81,7 +81,7 @@ RISK_CHECK ───────────────── Router._gate verd
    └─ KILL_SWITCH_TRIPPED ── halt state entered/cleared
 INTENT_CREATED ───────────── intent_id minted HERE; emitted by Router.announce_intent
    ├─ INTENT_QUEUED ──────── SessionRouter held it (venue closed); RELEASED / EXPIRED later
-INTENT_SENT ──────────────── published to the approval shim
+INTENT_SENT ──────────────── published to the WebHUD
 INTENT_DISPLAYED ─────────── device fetched/rendered it (currently unrecorded)
 APPROVED / REJECTED / EXPIRED
 SIGNED ───────────────────── signature bytes + verifying key id, PERSISTED

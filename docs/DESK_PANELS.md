@@ -19,12 +19,12 @@ normalizes where a shared key genuinely exists.
 ## One port, three brokers (built 2026-09-29)
 
 All three loops write prompts and card pubkeys to the same `state/approval.db`, so the store was
-already shared; what collided was the HTTP surface — every loop booted its own shim on 8787 with its
+already shared; what collided was the HTTP surface — every loop booted its own WebHUD on 8787 with its
 own token. Now:
 
 ```bash
-# one shim, owning the port, the token and the desk panel, declaring all three books
-python scripts/approval_shim.py --db state/approval.db --state-dir state --session-id <primary> \
+# one WebHUD, owning the port, the token and the desk panel, declaring all three books
+python scripts/webhud.py --db state/approval.db --state-dir state --session-id <primary> \
   --book ib:<equity-session>:CAD:equity \
   --book kraken:<kr-session>:USD:crypto \
   --book ib:<ib-session>:USD:derivatives
@@ -36,7 +36,7 @@ python scripts/paper_ib.py     ... --require-card --card-attach
 ```
 
 One card, one token, one panel, three books. A loop run without `--card-attach` still boots its own
-shim and declares its own single book, which is the old behaviour.
+WebHUD and declares its own single book, which is the old behaviour.
 
 ## Panel 1 — DESKS (fully denormalized, by brokerage x asset class)
 

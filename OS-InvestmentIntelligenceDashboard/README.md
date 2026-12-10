@@ -29,7 +29,7 @@ every aggregate and the remaining scope is stated on the page.
 ## Live feedback from a running session
 
 The file above is the last build. To watch trades as they happen, open the panel **from the session
-that is running**: whatever boots the card shim also serves this page.
+that is running**: whatever boots the card WebHUD also serves this page.
 
 ```bash
 python scripts/paper_kraken.py --interval 20 --require-card --card-shim-port 8787 --card-ttl 120
@@ -43,10 +43,10 @@ Either one prints `desk panel LIVE at http://127.0.0.1:8787/desk`. Open that. Th
 the session's own approval store over `/v1/intents/pending` and `/v1/stats`: the queue fills as the
 router puts intents in front of the card, a prompt takes the screen with its fingerprint and TTL,
 and a LIVE SESSION strip shows equity, drawdown, pending and decided counts and the card's measured
-response time. A figure the shim cannot source is left blank and named, never substituted.
+response time. A figure the WebHUD cannot source is left blank and named, never substituted.
 
 Reaching the panel from the 8" device means binding an interface it can see —
-`--card-shim-host 192.168.x.x` — which is a deliberate choice, not the default. If the shim was
+`--card-shim-host 192.168.x.x` — which is a deliberate choice, not the default. If the WebHUD was
 started with a token, the page asks for it once per browser tab; it is never put in the URL.
 
 **The panel is read-only.** It shows the prompt and its fingerprint so you can compare them against
