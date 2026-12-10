@@ -213,7 +213,8 @@ class IntelHistory:
 
 def append_snapshot(snapshot: IntelSnapshot,
                     decisions: Mapping[Any, OverlayDecision] | None = None,
-                    path: str | Path | None = None) -> None:
+                    path: str | Path | None = None, *,
+                    market_inputs: Mapping[str, Any] | None = None) -> None:
     """Append one observed snapshot to the journal. Call this from EVERY path that obtains one.
 
     The journal is the only point-in-time record this project will ever have of the OSINT feed — the
@@ -225,6 +226,10 @@ def append_snapshot(snapshot: IntelSnapshot,
     Degraded snapshots ARE written (with their flag) so gaps in the feed are themselves on the
     record; :func:`load_journal` filters them out when deriving features. Failures here never
     propagate — losing one journal line must not break a trading loop.
+
+    ``market_inputs`` (the shadow VIX term, credit and correlation readings, computed on the trading
+    thread) rides under its own key with its own ``as_of``. It never enters ``snapshot``, so the
+    interpret, overlay and :func:`is_real_read` readers see the row exactly as before.
     """
     try:
         snap = asdict(snapshot)
@@ -237,6 +242,8 @@ def append_snapshot(snapshot: IntelSnapshot,
                 c: {"scalar": d.scalar, "halt": d.halt_new_entries, "reasons": list(d.reasons)}
                 for c, d in decisions.items()
             }
+        if market_inputs:
+            rec["market_inputs"] = dict(market_inputs)
         p = Path(path) if path is not None else default_overlay_journal()
         p.parent.mkdir(parents=True, exist_ok=True)
         with p.open("a", encoding="utf-8") as fh:

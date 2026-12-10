@@ -243,6 +243,11 @@ class IBBroker(Broker):
                  client_id=self._client_id, account=self._account)
         return self._ib
 
+    @property
+    def connected(self) -> bool:
+        """Whether the socket is up now. False before the first call and after a failed connect."""
+        return self._ib is not None and self._connected
+
     def close(self) -> None:
         if self._ib is not None and self._connected:
             try:

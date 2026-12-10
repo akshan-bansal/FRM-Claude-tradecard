@@ -78,6 +78,7 @@ from ..strategies.base import Strategy
 from ..venues import currency_of
 from .alerter import AlertConfig, Alerter
 from .live_loop import LiveMonitor, MonitorEvent, monitor_policy
+from .market_inputs_feed import JOURNAL_NAME, MarketInputsReader, append_market_inputs
 
 log = get_logger(__name__)
 
@@ -248,6 +249,8 @@ class SessionPlan:
     working_order_check_seconds: float
     intel_overlay: bool
     intel_refresh_seconds: float
+    market_inputs: bool
+    market_inputs_ib_client_id: int
     hedge_symbol: str
     daily_budget: tuple[int, float] | None
     paper_equity: float | None
@@ -421,6 +424,8 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         working_order_check_seconds=float(settings.working_order_check_seconds),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
         intel_refresh_seconds=float(pick(o.intel_refresh, settings.intel_refresh_seconds)),
+        market_inputs=bool(settings.market_inputs),
+        market_inputs_ib_client_id=int(settings.market_inputs_ib_client_id),
         hedge_symbol="UUP" if o.hedge else (settings.hedge_symbol if o.hedge is None else ""),
         daily_budget=((settings.autonomous_daily_max_trades, settings.autonomous_daily_max_notional_usd)
                       if autonomous else None),
@@ -720,6 +725,48 @@ class RefreshingBias:
             self._ledger.append("ALLOCATION_REFRESHED", {"weights": weights})
 
 
+def _market_inputs_ib(settings: Any, client_id: int) -> Any:
+    """The read-only IB socket a non-IB session opens for the shadow market inputs. Places no order."""
+    from ..brokers.ib import IBBroker
+    port = settings.ib_paper_port if settings.ib_use_paper else settings.ib_live_port
+    return IBBroker(host=settings.ib_host, port=port, client_id=client_id, enable_live_orders=False,
+                    readonly_market_data=True)
+
+
+def market_inputs_reader(settings: Any, plan: SessionPlan, *, feed: Broker, market: MarketData,
+                         symbols: Sequence[str], overlay_for: Any, state_dir: Path,
+                         emit: Emit = _quiet) -> MarketInputsReader | None:
+    """The between-polls reader of the shadow market inputs, or ``None`` when the plan turns them off.
+
+    An IB socket session reads the five IB symbols through its own feed, on the trading thread it already uses.
+    Any other session (Kraken, or IB over Client Portal or the connector, which have no index form) opens a
+    read-only IB connection of its own under ``market_inputs_ib_client_id``. With the overlay on, the readings
+    ride on its journal rows; with it off, they go to ``state/market_inputs.jsonl``.
+    """
+    if not plan.market_inputs:
+        emit("market inputs OFF (turned off).")
+        return None
+    from ..brokers.ib import IBBroker
+    own = not isinstance(feed, IBBroker)
+    ib = _market_inputs_ib(settings, plan.market_inputs_ib_client_id) if own else feed
+    offer = getattr(overlay_for, "offer_market_inputs", None)
+    journal = state_dir / JOURNAL_NAME
+
+    def _to_journal(payload: dict[str, Any]) -> None:
+        append_market_inputs(payload, journal)
+
+    reader = MarketInputsReader(
+        macro=MarketData(ib, cache=CandleCache(Path(settings.data_cache_dir) / "market_inputs")), watchlist=market,
+        symbols=symbols, refresh_seconds=plan.intel_refresh_seconds, sink=offer if callable(offer) else _to_journal,
+        macro_broker=ib, owns_macro_broker=own)
+    source = (f"a read-only IB connection (client id {plan.market_inputs_ib_client_id})" if own
+              else "the session's IB feed")
+    emit(f"market inputs ON (shadow; no gate reads them): VIX/VIX3M, HYG/IEF, LQD/IEF from {source}, lambda1/N over "
+         f"{len(symbols)} names; every {plan.intel_refresh_seconds:g}s into "
+         f"{'the overlay journal rows' if callable(offer) else journal}.")
+    return reader
+
+
 # ---------------------------------------------------------------- alerts
 
 def build_alerter(settings: Any) -> Alerter:
@@ -782,6 +829,7 @@ class Session:
     close_symbols: tuple[str, ...] = ()
     trim_to_slots: bool = False
     emit: Emit = _quiet
+    market_inputs: MarketInputsReader | None = None
 
     def _install_stop_handlers(self) -> None:
         """Ctrl-C and SIGTERM finish the poll and leave through the loop's ``finally``. A hard kill cannot
@@ -817,6 +865,8 @@ class Session:
                 self.keepalive.stop()
             if hasattr(self.feed, "close"):
                 self.feed.close()
+            if self.market_inputs is not None:
+                self.market_inputs.close()
         if survivors:
             raise SessionError(f"working orders still open at the broker, cancel them by hand: {survivors}")
 
@@ -1015,6 +1065,8 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
                                                          emit=emit)
     if overlay_for is None:
         emit("intel overlay OFF " + ("(no WORLDMONITOR_API_KEY)." if plan.intel_overlay else "(turned off)."))
+    inputs_reader = market_inputs_reader(settings, plan, feed=feed, market=market, symbols=symbols,
+                                         overlay_for=overlay_for, state_dir=state_dir, emit=emit)
     weight_bias = venue_weight_bias(plan.venue, market, symbols, overlay_for, emit=emit)
     if plan.allocator_refresh_seconds > 0:
         weight_bias = RefreshingBias(lambda: venue_weight_bias(plan.venue, market, symbols, overlay_for), weight_bias,
@@ -1112,6 +1164,8 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         **{**monitor_policy(settings), "forced_exits": plan.forced_exits},
     )
     monitor_ref.append(monitor)
+    if inputs_reader is not None:
+        monitor.between_polls.append(inputs_reader.maybe_refresh)
     emit(f"{label} {plan.mode} on {plan.venue}: {len(symbols)} symbols, plan {plan.fingerprint()}.")
     _announce(plan, session_id, state_dir, emit)
     for sym in symbols:
@@ -1120,7 +1174,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         emit(f"audit ledger ON: {ledger.dir} stream {plan.stream}")
     session = Session(plan=plan, monitor=monitor, router=router, exec_broker=exec_broker, market=market,
                       ledger=ledger, feed=feed, keepalive=keepalive, close_symbols=tuple(close_symbols),
-                      trim_to_slots=trim_to_slots, emit=emit)
+                      trim_to_slots=trim_to_slots, emit=emit, market_inputs=inputs_reader)
     if getattr(router, "working", None) is not None:
         monitor.before_exit = session._cancel_working        # before the flatten, so nothing fills behind it
     return session

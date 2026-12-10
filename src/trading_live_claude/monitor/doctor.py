@@ -58,6 +58,9 @@ def wiring_rows(settings: Any) -> list[Row]:
             "off: an IB warning prompt rejects the order"),
         Row("intel", "WORLDMONITOR_API_KEY", _secret(settings, "worldmonitor_api_key"), "overlay and thesis trims, every runner"),
         Row("intel", "elevated_in edges", _edges(state_dir), "persistence gate cannot fire without them"),
+        Row("intel", "market_inputs / market_inputs_ib_client_id",
+            f"{settings.market_inputs} / {settings.market_inputs_ib_client_id}",
+            "shadow only: VIX term, credit z, lambda1/N journaled each overlay refresh; Kraken reads IB read-only"),
         Row("risk", "limits", f"heat {settings.portfolio_heat_cap:.1%}, drawdown {settings.max_drawdown_kill_switch:.1%}, "
             f"daily loss {settings.daily_loss_limit_pct:.1%}, leverage {settings.max_gross_leverage:.2f}x", "every runner"),
         Row("risk", "forced_exits (paper / money)", f"{settings.forced_exits} / {settings.forced_exits_money}",

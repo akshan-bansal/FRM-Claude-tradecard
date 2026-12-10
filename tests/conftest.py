@@ -60,6 +60,24 @@ def _no_fx_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(session, "_home_rates", lambda *_a, **_k: SimpleNamespace(rate=lambda _c: 1.0))
 
 
+@pytest.fixture(autouse=True)
+def _no_market_inputs_ib(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test opens the read-only IB socket the market inputs use: a TWS on the desk must never answer a test."""
+    from trading_live_claude.brokers.base import BrokerError
+    from trading_live_claude.monitor import session
+
+    class _NoIB:
+        connected = False
+
+        def candles(self, *_a: object, **_k: object) -> list[object]:
+            raise BrokerError("no IB in tests")
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(session, "_market_inputs_ib", lambda *_a, **_k: _NoIB())
+
+
 @pytest.fixture()
 def random_walk_df() -> pd.DataFrame:
     rng = np.random.default_rng(seed=42)

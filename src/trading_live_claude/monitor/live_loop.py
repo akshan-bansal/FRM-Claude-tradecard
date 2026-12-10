@@ -299,6 +299,9 @@ class LiveMonitor:
         # runaway allocator can't leverage past a sane cap.
         self.weight_bias_for = weight_bias_for
         self._weight_bias_last: dict[str, float] = {}
+        # Zero-arg calls run between polls on this thread, after the allocator refresh (the shadow market inputs).
+        # Each is guarded on its own, so one that fails neither stops the loop nor skips the others.
+        self.between_polls: list[Callable[[], None]] = []
         # Cross-path tier 3: graph-persistence entry gate. Same shape as ``overlay_for`` (returns
         # a halt decision + reason), but grounded in the intel graph's ``edge_persistence`` query
         # rather than the current-poll overlay scalar. Enforces "the same 6x reading across five
@@ -1737,6 +1740,11 @@ class LiveMonitor:
                     refresh = getattr(self.weight_bias_for, "maybe_refresh", None)
                     if callable(refresh):
                         refresh()
+                    for hook in self.between_polls:
+                        try:
+                            hook()
+                        except Exception as e:
+                            log.warning("monitor.between_polls.failed", error=str(e))
                 except Exception as e:  # pragma: no cover
                     log.exception("monitor.step.error", error=str(e))
                 i += 1

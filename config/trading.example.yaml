@@ -65,6 +65,8 @@ poll_interval_seconds: 300
 strategy_map: ""                  # SYM=strategy,SYM=strategy
 intel_overlay: true               # on whenever WORLDMONITOR_API_KEY is set
 intel_refresh_seconds: 900
+market_inputs: true               # shadow only: VIX term, credit z, watchlist lambda1/N journaled; no gate reads them
+market_inputs_ib_client_id: 43    # the read-only IB connection a Kraken session opens for them; not ib_client_id
 require_card: false
 card_shim_port: 8787
 card_shim_host: 127.0.0.1         # a LAN address reaches the card or desk from a device

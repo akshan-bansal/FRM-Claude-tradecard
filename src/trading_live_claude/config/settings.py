@@ -147,6 +147,10 @@ class Settings(BaseSettings):
     strategy_map: str = ""                   # SYM=strategy,SYM=strategy
     intel_overlay: bool = True               # on whenever WORLDMONITOR_API_KEY is set
     intel_refresh_seconds: float = Field(default=900.0, ge=30.0)
+    # Shadow market inputs (VIX/VIX3M, HYG/IEF and LQD/IEF z-scores, the watchlist's lambda1/N): computed between
+    # polls at the overlay cadence and journaled; no gate reads them. A Kraken session reads IB read-only for them.
+    market_inputs: bool = True
+    market_inputs_ib_client_id: int = Field(default=43, ge=0)
     require_card: bool = False
     card_shim_port: int = 8787
     card_shim_host: str = "127.0.0.1"        # loopback; a LAN address reaches the card or desk from a device
@@ -343,6 +347,8 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "strategy_map",
     "intel_overlay",
     "intel_refresh_seconds",
+    "market_inputs",
+    "market_inputs_ib_client_id",
     "require_card",
     "card_shim_port",
     "card_shim_host",

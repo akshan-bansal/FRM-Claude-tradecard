@@ -75,6 +75,7 @@ def test_a_money_plan_differs_from_paper_only_where_it_must(venue: str) -> None:
     {"risk_pct_per_trade": 0.005}, {"risk_model": "atr"}, {"heat_aggregation": "sum"}, {"corr_lead_lag": 0},
     {"respect_market_hours": False}, {"entry_triggers": {"AAA": "both"}},
     {"poll_interval_seconds": 60}, {"intel_overlay": False}, {"intel_refresh_seconds": 120.0},
+    {"market_inputs": False}, {"market_inputs_ib_client_id": 44},
     {"require_card": True}, {"card_ttl_seconds": 30.0}, {"require_basket": True}, {"spectral_var_cap": 0.005},
     {"spectral_var_level": 0.95}, {"spectral_var_horizon": 5}, {"spectral_var_tail_k": {"ib": 6.0}},
     {"hedge_symbol": "UUP"},
@@ -327,6 +328,52 @@ def test_a_paper_session_is_built_and_runs_with_every_layer_wired(tmp_path: Path
     assert rows[1]["payload"]["fingerprint"] == plan.fingerprint()
     assert session_plans(all_rows(tmp_path / "ledger"))[0]["fingerprint"] == plan.fingerprint()
     assert plan.fingerprint() in capsys.readouterr().out
+
+
+def test_a_session_journals_the_shadow_market_inputs_between_polls(tmp_path: Path, capsys: Any) -> None:
+    """On by default. With no overlay they get their own journal; IB being absent is recorded, not imputed."""
+    settings = _settings(tmp_path)
+    session = build_session(settings, _plan(settings), feed=_Feed(), book=_book(), emit=print)  # type: ignore[arg-type]
+    reader = session.market_inputs
+    assert reader is not None and session.monitor.between_polls == [reader.maybe_refresh]
+    assert "market inputs ON (shadow; no gate reads them)" in capsys.readouterr().out
+
+    def _boom() -> None:
+        raise RuntimeError("a broken hook")
+
+    session.monitor.between_polls.insert(0, _boom)           # one failing hook does not skip the next
+    closed: list[bool] = []
+    reader._macro_broker.close = lambda: closed.append(True)  # type: ignore[attr-defined]
+    session.run(1)
+    rows = [json.loads(line) for line in (tmp_path / "market_inputs.jsonl").read_text(encoding="utf-8").splitlines()]
+    inputs = rows[0]["market_inputs"]["inputs"]
+    assert inputs["vix_term"]["value"] is None and "no IB in tests" in inputs["vix_term"]["reason"]
+    assert inputs["corr_lambda1"]["reason"] == "1 names have closes, need 3"     # one symbol, AAA
+    assert closed == [True]                                   # the read-only connection it opened is closed
+
+
+def test_market_inputs_off_builds_no_reader(tmp_path: Path, capsys: Any) -> None:
+    settings = _settings(tmp_path, market_inputs=False)
+    session = build_session(settings, _plan(settings), feed=_Feed(), book=_book(), emit=print)  # type: ignore[arg-type]
+    assert session.market_inputs is None and session.monitor.between_polls == []
+    assert "market inputs OFF" in capsys.readouterr().out
+
+
+def test_an_ib_socket_session_reads_the_market_inputs_through_its_own_feed(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from trading_live_claude.brokers.ib import IBBroker
+
+    def _no_second_connection(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("an IB socket session must not open a second connection")
+
+    monkeypatch.setattr(sess, "_market_inputs_ib", _no_second_connection)
+    settings = _settings(tmp_path)
+    lines: list[str] = []
+    feed = IBBroker()                                         # never connected: building the reader makes no call
+    reader = sess.market_inputs_reader(settings, _plan(settings), feed=feed, market=None,  # type: ignore[arg-type]
+                                       symbols=["AAA"], overlay_for=None, state_dir=tmp_path, emit=lines.append)
+    assert reader is not None and "from the session's IB feed" in lines[0]
+    reader.close()                                            # the session's feed is the session's to close
 
 
 def test_a_session_says_its_prices_are_in_the_home_currency(tmp_path: Path, capsys: Any) -> None:

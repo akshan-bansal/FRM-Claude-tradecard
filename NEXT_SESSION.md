@@ -3808,6 +3808,16 @@ Mechanics are easy; both open questions are about trust, so they are yours.
            actually hurts a 5-name book: everything moving together.
        Each new input needs coverage stats and a percentile distribution recorded before any
        thesis is written on it, so step 2's gates have something to sit on.
+       **Status 2026-12-10: recorded in shadow, read by no gate.** `IBBroker.candles` reads `^VIX`/`^VIX3M`
+       as CBOE indexes (`723a16b`); `intel/market_inputs.py` computes `vix_term` (ratio + 252-day
+       percentile), `hyg_ief_z`/`lqd_ief_z` (log price-ratio z over 252 days) and `corr_lambda1`
+       (lambda1/N over 20 returns of the session's own symbols, percentile over 252 windows) (`eabff43`);
+       `monitor/market_inputs_feed.py` reads them on the trading thread between polls at the overlay
+       cadence, through a day-keyed candle cache, and journals them under `market_inputs` on the next
+       overlay row, or in `state/market_inputs.jsonl` with the overlay off. `market_inputs` (default
+       on) and `market_inputs_ib_client_id` (43: a Kraken session's read-only IB connection) are plan
+       knobs. Needs the CBOE index subscription on the desk; never run against IB from the container.
+       Next: the heartbeat reads them; then the coverage and percentile record above, before any thesis.
     4. **Score the layer before expanding it.** Nothing has ever measured whether a thesis trim
        helped. Replay the corpus, tag each thesis ONSET (not each firing read — the de-duplicated
        alert stream is what acts), and compare forward returns of that thesis's `THEME_EXEMPLARS`
