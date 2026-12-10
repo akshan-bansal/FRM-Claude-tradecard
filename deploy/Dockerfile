@@ -68,6 +68,9 @@ WORKDIR /app
 
 # The Port.os page the shim serves at /hud (its device card reads /v1/device once served).
 COPY ["OS-InvestmentIntelligenceDashboard/Port.os Desktop.html", "/app/pages/portos.html"]
+# The atlas's 120-meter catalogue, found through TRADECARD_ASSET_ROOT (the package is a wheel here,
+# so the checkout-relative path the code falls back to does not exist).
+COPY OS-InvestmentIntelligenceDashboard/meter_catalog.csv /app/OS-InvestmentIntelligenceDashboard/meter_catalog.csv
 # The paper runners deploy/compose.yaml starts from this same image (entrypoint overridden there).
 # /work is their working directory: logs and the candle cache land there, the state goes to /data.
 # World-writable with the sticky bit, because compose runs them as the host user that owns state/.
@@ -88,9 +91,17 @@ EXPOSE 8787
 ENV TRADECARD_DB=/data/approval.db \
     TRADECARD_WRITEUP_DIR=/data/intel_writeups \
     TRADECARD_STATE_DIR=/data \
+    STATE_DIR=/data \
+    TRADECARD_ASSET_ROOT=/app \
     TRADECARD_HUD_PAGE=/app/pages/portos.html \
     TRADECARD_HOST=0.0.0.0 \
     TRADECARD_PORT=8787
+
+# The atlas routes load Settings for the gate limits, and loading Settings creates its directories
+# (state, logs, data/cache, reports, config) relative to the working directory. STATE_DIR=/data keeps
+# Settings on the shared state; /work, writable like the runners', takes the rest. From /app, which this
+# user cannot write, every /v1/atlas route returned 500 (found by the compose run of 2026-12-10).
+WORKDIR /work
 
 # tradecard-shim reads every TRADECARD_* variable itself, so the entrypoint is exec form with no
 # shell and no flags: PID 1 is the shim (proper SIGTERM handling), and the token never appears in the

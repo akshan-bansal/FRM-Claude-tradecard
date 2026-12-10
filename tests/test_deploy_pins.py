@@ -63,6 +63,13 @@ def test_one_state_directory_for_every_trading_process() -> None:
     dockerfile = (ROOT / "deploy/Dockerfile").read_text()
     assert "TRADECARD_DB=/data/approval.db" in dockerfile                  # what --card-attach expects
     assert "TRADECARD_STATE_DIR=/data" in dockerfile
+    # Settings (read by the atlas routes) on the same directory, from a working directory it can write
+    assert "STATE_DIR=/data \\" in dockerfile and "\nWORKDIR /work\n" in dockerfile
+    assert SERVICES["shim"]["environment"]["TRADECARD_DESK_PAGE"] == "/app/pwa/desk.html"
+    assert "../pwa:/app/pwa:ro" in SERVICES["shim"]["volumes"]
+    # the atlas catalogue ships in the image and the package finds it there, not in site-packages
+    assert "meter_catalog.csv /app/OS-InvestmentIntelligenceDashboard/meter_catalog.csv" in dockerfile
+    assert "TRADECARD_ASSET_ROOT=/app" in dockerfile
 
 
 def test_prometheus_holds_only_the_read_token() -> None:

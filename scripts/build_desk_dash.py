@@ -573,7 +573,7 @@ def atlas(state: Path) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, 
     if not meters:
         return [], {}, {}
     snaps: dict[str, Any] = {}
-    pin = {"text": f"CATALOGUE {cat_id} · {DESK_CATALOG.as_posix()} — what the atlas defines. Every "
+    pin = {"text": f"Catalogue {cat_id} · {DESK_CATALOG.as_posix()} — what the atlas defines. Every "
                    "reading on this tab comes from a snapshot of the journals, or from nothing."}
     try:
         snap = meters_snapshot(state, ROOT)

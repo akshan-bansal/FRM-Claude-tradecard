@@ -194,6 +194,8 @@ def parse(text: str, rows: Sequence[Mapping[str, Any]], *, now: datetime | None 
         raise QueryRefused("say which meter to chart, e.g. 'drawdown over the last 6 hours'")
     if len(text) > 300:
         raise QueryRefused("the request is longer than 300 characters")
+    if not rows:                   # no catalogue on this host: nothing can be named, so refuse plainly
+        raise QueryRefused("this host has no meter catalogue, so no meter can be charted")
     stripped = VERBS.sub(" ", text, count=1)
     try:
         return _parse(text, stripped, rows, now)

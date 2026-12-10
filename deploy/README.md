@@ -89,6 +89,9 @@ docker compose -f deploy/compose.yaml --profile ib up -d       # + IB Gateway (I
 - **Paper only.** No service sets `EXECUTION_MODE`; the runners' PaperBroker simulates every fill; the
   gateway is fixed to `TRADING_MODE=paper` with `READ_ONLY_API=yes`. The autonomous daemon is not part of
   the stack. `tests/test_deploy_pins.py` holds these, and every image's digest, in place.
+- **The desk page.** `/desk` serves `pwa/desk.html`, built on the host from the journals:
+  `python scripts/build_desk_dash.py`. The shim reads it through a read-only mount of `pwa/`, so a
+  rebuild shows on the next load; until it exists, `/desk` says the page is not built yet.
 - **Tokens.** The HUD and Prometheus hold `deploy/secrets/metrics_token` (read scope only); the card and
   the desk hold `deploy/secrets/shim_token`. Both reach the shim as files, never as flags.
 - **The card.** Runners start without it. Add it with

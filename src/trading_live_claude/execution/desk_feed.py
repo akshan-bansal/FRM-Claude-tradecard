@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import socket
 import sqlite3
 import statistics
@@ -21,7 +22,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# Where the desk's data files (the meter catalogue) are found: the checkout, or, where the package is
+# installed as a wheel (the shim image), the directory TRADECARD_ASSET_ROOT names. Without it an image
+# resolved the catalogue inside site-packages, found none, and served an atlas of 0 meters.
+REPO_ROOT = Path(os.environ.get("TRADECARD_ASSET_ROOT") or Path(__file__).resolve().parents[3])
 OVERLAY_MAX_AGE_S = 3600.0   # the live overlay refreshes every 15 min; an older row is not "current"
 # The ATLAS tab's 120 meters, the ids audit.meters reports against. config/meter_catalog.csv belongs to
 # scripts/atlas.py and reports/atlas.html; the page refuses a whole snapshot over an id it does not define.

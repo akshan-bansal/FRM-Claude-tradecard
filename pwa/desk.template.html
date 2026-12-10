@@ -1530,10 +1530,10 @@ function mtRender() {
         <div class="mt-val ${x ? "has" : ""}">${esc(v)}</div>
         <div class="mt-st">${esc(x ? (x.unit ?? r.unit) : r.unit)}</div>
         <div class="mt-st">${esc(x ? x.status : "no data")}</div>
-        <div class="mt-st">${esc(MT_BIND[r.id] ? MT_BIND[r.id].chart.toUpperCase() : "")}</div></button>`;
+        <div class="mt-st">${esc(MT_BIND[r.id] ? MT_BIND[r.id].chart : "")}</div></button>`;
     }).join("");
     return `<section aria-label="${esc(g)}"><div class="head">${String(i + 1).padStart(2, "0")} ·
-      ${esc(g.toUpperCase())}<span class="n">${rows.length}</span></div>
+      ${esc(g)}<span class="n">${rows.length}</span></div>
       <div class="mt-tiles">${tiles}</div></section>`;
   }).join("");
   $("mt-grid").innerHTML = html || `<p class="mt-empty">No meter matches ${esc(q)}.</p>`;
@@ -1788,7 +1788,7 @@ function biChart(reps, opt = {}) {
 function biKpis(rep, ask) {
   if (!rep.kpis || !rep.kpis.length) return "";
   return `<div class="bi-kpis">${rep.kpis.map((k) => `<div class="bi-kpi${ask && ask.key === k.key ? " ask" : ""}">
-    <div class="l">${esc(k.label.toUpperCase())}${ask && ask.key === k.key ? " · ASKED" : ""}</div>
+    <div class="l">${esc(k.label)}${ask && ask.key === k.key ? " · asked" : ""}</div>
     <div class="v">${esc(biNum(k.value, k.unit))} <span class="u">${esc(biUnit(k.unit))}</span></div>
     <div class="h">${esc(k.how)}${k.at ? " · " + esc(String(k.at).slice(0, 19).replace("T", " ")) : ""}</div></div>`).join("")}</div>`;
 }
@@ -1803,7 +1803,7 @@ function biTable(reps, open) {
 }
 
 function biReport(rep, opt = {}) {
-  const head = `<p class="bi-q"><b>${esc(String(rep.chart).toUpperCase())} · ${esc(String(rep.family).toUpperCase())}</b>${esc(rep.question)}</p>`;
+  const head = `<p class="bi-q"><b>${esc(String(rep.chart))} · ${esc(String(rep.family))}</b>${esc(rep.question)}</p>`;
   if (rep.status !== "OBSERVED") {
     return { html: head + `<p class="bi-none">NO DATA · ${esc(rep.reason)}</p>`, wires: [] };
   }
@@ -1857,7 +1857,7 @@ function mtAnswer(ans) {
   if (ans.layout === "overlay" && obs.length) {
     const c = biChart(obs);
     wires.push(c.wire);
-    html += `<div class="bi-svg">${c.html}</div>` + S.map((s) => `<p class="bi-q"><b>${esc(s.meter)} · ${esc(String(s.chart).toUpperCase())} · ${esc(String(s.family).toUpperCase())}</b>${esc(s.question)}</p>`
+    html += `<div class="bi-svg">${c.html}</div>` + S.map((s) => `<p class="bi-q"><b>${esc(s.meter)} · ${esc(String(s.chart))} · ${esc(String(s.family))}</b>${esc(s.question)}</p>`
       + (s.status === "OBSERVED" ? biKpis(s, s.figure) : `<p class="bi-none">NO DATA · ${esc(s.reason)}</p>`)).join("")
       + biTable(obs);
   } else if (ans.layout === "table") {
@@ -1866,7 +1866,7 @@ function mtAnswer(ans) {
     html += `<div class="bi-mult">${S.map((s) => {
       const r = biReport(s, { W: 440, H: 128, ask: s.figure });
       wires.push(...r.wires);
-      return `<section><div class="head">${esc(s.meter)} · ${esc(String(s.label).toUpperCase())}<span class="n">${esc(biUnit(s.unit) || s.unit)}</span></div>
+      return `<section><div class="head">${esc(s.meter)} · ${esc(String(s.label))}<span class="n">${esc(biUnit(s.unit) || s.unit)}</span></div>
         <div class="body">${r.html}</div></section>`;
     }).join("")}</div>` + biTable(obs);
   }
@@ -2028,7 +2028,7 @@ function renderBasketAnalysis() {
   $("bk-analysis-sec").hidden = !rep;
   if (!rep) return;
   const sc = rep.scope;
-  $("bk-an-scope").textContent = `${v.toUpperCase()} · ${sc.symbols} symbols · ${sc.walk_forward} walk-forward · ${sc.in_sample_only} in-sample only · ${
+  $("bk-an-scope").textContent = `${(BK_VENUES.find(([k]) => k === v) || [v, v])[1]} · ${sc.symbols} symbols · ${sc.walk_forward} walk-forward · ${sc.in_sample_only} in-sample only · ${
     sc.no_evidence} no evidence · ${sc.with_stats} with return statistics · ${sc.refused} refused by policy`;
   const ev = (e) => e.kind === "walk_forward"
     ? `<td>WALK-FORWARD ${esc(e.tier)}</td><td class="r">${bkNum(e.oos_score)}</td><td class="r">${bkNum(e.wfe)}</td>

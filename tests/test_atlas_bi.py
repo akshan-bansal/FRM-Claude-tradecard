@@ -218,6 +218,27 @@ def test_unreadable_requests_are_refused(rows: list[dict[str, Any]], text: str) 
     assert body["refused"] and all(c["meter"] in {r["id"] for r in rows} for c in body["candidates"])
 
 
+@pytest.mark.parametrize("text", ["meter 88", "drawdown over the last 6 hours"])
+def test_a_host_without_the_catalogue_refuses_rather_than_fails(text: str) -> None:
+    """The shim image once had no catalogue: 'meter 88' raised max() of nothing, a 500."""
+    with pytest.raises(QueryRefused) as exc:
+        parse(text, [], now=NOW)
+    assert "no meter catalogue" in exc.value.to_dict()["refused"]
+
+
+def test_an_installed_package_finds_the_catalogue_through_the_asset_root(tmp_path: Path) -> None:
+    """Installed as a wheel the checkout-relative path is inside site-packages; TRADECARD_ASSET_ROOT wins."""
+    import subprocess
+    src = ROOT / "OS-InvestmentIntelligenceDashboard" / "meter_catalog.csv"
+    (tmp_path / "OS-InvestmentIntelligenceDashboard").mkdir()
+    (tmp_path / "OS-InvestmentIntelligenceDashboard" / "meter_catalog.csv").write_bytes(src.read_bytes())
+    code = ("from trading_live_claude.execution import desk_feed as d; "
+            "print(d.REPO_ROOT, len(d.catalog_rows()[1]))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                         env={"TRADECARD_ASSET_ROOT": str(tmp_path), "PATH": "/usr/bin:/bin"}).stdout.split()
+    assert out == [str(tmp_path), "120"]
+
+
 def test_too_many_meters_are_refused(rows: list[dict[str, Any]]) -> None:
     text = " and ".join(f"meter {i}" for i in range(1, MAX_METERS + 2))
     with pytest.raises(QueryRefused):

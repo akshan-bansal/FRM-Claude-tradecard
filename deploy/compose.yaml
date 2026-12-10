@@ -44,9 +44,14 @@ services:
     <<: *trading
     volumes:
       - ${TRADECARD_STATE:-../state}:/data
+      # The desk page is built on the host from the journals (python scripts/build_desk_dash.py writes
+      # pwa/desk.html), so it cannot ship in the image. The folder is mounted rather than the file: a
+      # missing file would make Docker create a directory in its place. Not built yet, /desk says so.
+      - ../pwa:/app/pwa:ro
     environment:
       TRADECARD_AUTH_TOKEN_FILE: /run/secrets/shim_token
       TRADECARD_METRICS_TOKEN_FILE: /run/secrets/metrics_token
+      TRADECARD_DESK_PAGE: /app/pwa/desk.html
     secrets: [shim_token, metrics_token]
     ports: ["127.0.0.1:${TRADECARD_PORT:-8787}:8787"]
 
