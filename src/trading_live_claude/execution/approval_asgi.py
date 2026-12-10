@@ -826,67 +826,145 @@ def create_app(
     # The page is journal-derived (equity, fills, P&L), so reaching the port must not be enough to
     # read it. The shell keeps the token in sessionStorage and writes the page into the document.
 
-    def _shell(*, title: str, brand: str, page_url: str, cfg: dict[str, object], need_token: str) -> Response:
+    # The shell's look follows the page it opens: QuantPort's carbon and cyan for the desk, Port.os's
+    # steel greys (light, with its own dark variant) for the HUD. One interactive colour each.
+    shell_themes = {
+        "quantport": (
+            ":root{color-scheme:dark;--bg:#111318;--surface:#1A202B;--field:#222B3A;--line:#2B3547;"
+            "--ink:#F9FAFB;--ink-2:#B4BED0;--accent:#22D3EE;--on-accent:#111318;--err:#FF7A70;"
+            "--display:'Sora','IBM Plex Sans',system-ui,sans-serif}"
+        ),
+        "portos": (
+            ":root{color-scheme:light dark;--bg:#E9EBEE;--surface:#F6F7F8;--field:#FFFFFF;--line:#B3B8BF;"
+            "--ink:#1E2227;--ink-2:#4A525C;--accent:#1F5FA8;--on-accent:#FFFFFF;--err:#C2362F;"
+            "--display:'IBM Plex Sans',system-ui,sans-serif}"
+            "@media (prefers-color-scheme:dark){:root{--bg:#111316;--surface:#1A1D21;--field:#22262B;"
+            "--line:#2A2E34;--ink:#E3E6EA;--ink-2:#9AA2AD;--accent:#5B9BE6;--on-accent:#0B0D10;--err:#F0857E}}"
+        ),
+    }
+    shell_css = (
+        "[hidden]{display:none!important}*{box-sizing:border-box}"
+        "body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--bg);"
+        "color:var(--ink);font:400 16px/1.5 'IBM Plex Sans',system-ui,-apple-system,sans-serif;"
+        "padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}"
+        "main{width:min(400px,100%);display:grid;gap:12px}"
+        ".card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px;display:grid;gap:16px}"
+        ".mark{font:600 20px/1.2 var(--display);letter-spacing:-.02em}.mark span{color:var(--accent)}"
+        ".mark em{font-style:normal;color:var(--ink-2)}"
+        "h1{margin:0;font-size:16px;font-weight:600;line-height:1.25}"
+        "#msg{margin:0;color:var(--ink-2);min-height:24px}#msg[data-kind=err]{color:var(--ink)}"
+        "form{display:grid;gap:8px}label{font-size:14px;font-weight:500}"
+        "input,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);"
+        "border-radius:8px;min-height:44px;padding:8px 12px;width:100%}"
+        "input[aria-invalid=true]{border-color:var(--err)}"
+        "textarea{font:400 14px/1.5 'IBM Plex Mono',ui-monospace,Menlo,monospace;min-height:96px}"
+        ".help{margin:0;font-size:14px;color:var(--ink-2)}.err{margin:0;font-size:14px;color:var(--err)}"
+        "button{font:600 16px/1.2 'IBM Plex Sans',system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;"
+        "cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent)}"
+        "button.quiet{background:transparent;color:var(--ink);border-color:var(--line)}"
+        "form button{margin-top:8px}#acts{display:flex;gap:8px;flex-wrap:wrap}"
+        ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
+        ".foot{margin:0;font-size:12px;color:var(--ink-2);text-align:center}"
+    )
+    # Scoped: document.write hands the document to the built page but keeps this Window, so a name
+    # declared here would still be declared when the page's own script runs, and two `const $` in
+    # one scope is a SyntaxError that kills the whole page. Copy follows the house rules: say what
+    # happened and the next step, never blame the reader, and keep the raw status behind a button.
+    shell_js = (
+        "<script>(function(){\n"
+        "const CFG=__CFG__;const KEY='tc.shim.token';const PAGE=__PAGE__;const NEED=__NEED__;\n"
+        "const $=(i)=>document.getElementById(i);\n"
+        "let held=null,detail='';\n"
+        "const getTok=()=>{try{return sessionStorage.getItem(KEY);}catch(e){return held;}};\n"
+        "const setTok=(v)=>{held=v;try{v?sessionStorage.setItem(KEY,v):sessionStorage.removeItem(KEY);}catch(e){}};\n"
+        "function say(text,kind){const m=$('msg');m.textContent=text;m.dataset.kind=kind||'';}\n"
+        "function fieldError(text){$('te').textContent=text;$('te').hidden=!text;"
+        "$('t').setAttribute('aria-invalid',text?'true':'false');}\n"
+        "function trouble(text,info){detail=info;say(text,'err');$('acts').hidden=false;$('dt').hidden=true;"
+        "$('copy').textContent='Copy error details';$('retry').focus();}\n"
+        "async function load(busy){\n"
+        "  $('acts').hidden=true;$('dt').hidden=true;\n"
+        "  const tok=getTok();\n"
+        "  const wait=setTimeout(()=>say(busy),150);\n"
+        "  let r;\n"
+        "  try{ r=await fetch(PAGE,{headers:tok?{Authorization:'Bearer '+tok}:{},cache:'no-store'}); }\n"
+        "  catch(e){ clearTimeout(wait); trouble('The shim is not answering. Check that the session is still"
+        " running, then try again.','GET '+PAGE+' failed: '+e.message); return; }\n"
+        "  clearTimeout(wait);\n"
+        "  if(r.status===401){ setTok(null); $('f').hidden=false; $('t').value='';\n"
+        "    say(tok?'The shim did not accept that token. Paste the token the session printed at launch.':NEED);\n"
+        "    $('t').focus(); return; }\n"
+        "  if(!r.ok){ const body=(await r.text()).slice(0,600);\n"
+        "    trouble(r.status===404?'This shim has no page to serve yet. Build the page on the host, then try"
+        " again.':'The shim could not serve the page. Try again in a moment.',"
+        "'GET '+PAGE+' returned '+r.status+'\\n'+body); return; }\n"
+        "  const html=await r.text();\n"
+        "  const pre='<scr'+'ipt>window.__SHIM__='+JSON.stringify(CFG)+';</scr'+'ipt>';\n"
+        "  document.open(); document.write(pre+html); document.close();\n"
+        "}\n"
+        "$('t').addEventListener('blur',()=>{ if(!$('f').hidden&&!$('t').value.trim()) fieldError('Paste the"
+        " shim token to unlock.'); });\n"
+        "$('t').addEventListener('focus',()=>fieldError(''));\n"
+        "$('t').addEventListener('input',()=>fieldError(''));\n"
+        "$('f').addEventListener('submit',(e)=>{ e.preventDefault(); const v=$('t').value.trim();\n"
+        "  if(!v){ $('t').focus(); fieldError('Paste the shim token to unlock.'); return; }\n"
+        "  setTok(v); $('f').hidden=true; say(''); load('Unlocking…'); });\n"
+        "$('retry').addEventListener('click',()=>{ say(''); load('Connecting to the shim…'); });\n"
+        "$('copy').addEventListener('click',async()=>{\n"
+        "  try{ await navigator.clipboard.writeText(detail); $('copy').textContent='Copied'; }\n"
+        "  catch(e){ const d=$('dt'); d.hidden=false; d.value=detail; d.focus(); d.select(); } });\n"
+        "load('Connecting to the shim…');\n"
+        "})();</script>"
+    )
+
+    def _shell(*, title: str, brand: str, heading: str, unlock: str, page_url: str, cfg: dict[str, object],
+               need_token: str, help_text: str, foot: str, theme: str) -> Response:
         """A public page that carries no data: it fetches ``page_url`` with the token held in this
         tab's sessionStorage and writes the page into the document."""
+        js = (shell_js.replace("__CFG__", json.dumps(cfg)).replace("__PAGE__", json.dumps(page_url))
+              .replace("__NEED__", json.dumps(need_token)))
         shell = (
-            "<!doctype html><meta charset=utf-8>"
-            "<meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<!doctype html><html lang=en><meta charset=utf-8>"
+            "<meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>"
             f"<title>{title}</title>"
-            "<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0b1417;"
-            "color:#e6eef0;font:13px ui-monospace,Menlo,monospace}"
-            "form{display:none;gap:8px;margin-top:14px}form.on{display:flex}"
-            "input,button{font:inherit;color:#e6eef0;background:#172c35;border:1px solid #213d48;"
-            "border-radius:2px;padding:8px 10px}button{cursor:pointer}"
-            "p{color:#7d99a3;letter-spacing:.1em}</style>"
-            f"<main><div style='letter-spacing:.14em'>{brand}"
-            "</div><p id=msg>CONNECTING TO THE SHIM…</p>"
-            "<form id=f><input id=t type=password placeholder='shim token' autocomplete='off'>"
-            "<button>UNLOCK</button></form></main>"
-            # Scoped: document.write hands the document to the built page but keeps this Window, so
-            # a name declared here would still be declared when the page's own script runs, and two
-            # `const $` in one scope is a SyntaxError that kills the whole page.
-            "<script>(function(){\n"
-            f"const CFG={json.dumps(cfg)};const KEY='tc.shim.token';\n"
-            "const $=(i)=>document.getElementById(i);\n"
-            "async function load(){\n"
-            "  const tok=sessionStorage.getItem(KEY);\n"
-            "  let r;\n"
-            f"  try{{ r=await fetch('{page_url}',{{headers:tok?{{Authorization:'Bearer '+tok}}:{{}}}});}}\n"
-            "  catch(e){ $('msg').textContent='SHIM UNREACHABLE — '+e.message; return; }\n"
-            "  if(r.status===401){ sessionStorage.removeItem(KEY);\n"
-            f"    $('msg').textContent='{need_token}';\n"
-            "    $('f').className='on'; $('t').focus(); return; }\n"
-            "  if(!r.ok){ $('msg').textContent='SHIM RETURNED '+r.status+' — '+(await r.text()).slice(0,160); return; }\n"
-            "  const html=await r.text();\n"
-            "  const pre='<scr'+'ipt>window.__SHIM__='+JSON.stringify(CFG)+';</scr'+'ipt>';\n"
-            "  document.open(); document.write(pre+html); document.close();\n"
-            "}\n"
-            "$('f').addEventListener('submit',(e)=>{e.preventDefault();\n"
-            "  sessionStorage.setItem(KEY,$('t').value.trim()); $('f').className='';\n"
-            "  $('msg').textContent='UNLOCKING…'; load();});\n"
-            "load();\n"
-            "})();</script>"
+            "<link rel=stylesheet href='https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&"
+            "family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@600&display=swap'>"
+            f"<style>{shell_themes[theme]}{shell_css}</style>"
+            f"<main><div class=card><div class=mark>{brand}</div><h1>{heading}</h1>"
+            "<p id=msg role=status aria-live=polite></p>"
+            "<form id=f hidden novalidate><label for=t>Shim token</label>"
+            "<input id=t type=password autocomplete=off spellcheck=false aria-describedby='th te'>"
+            f"<p id=th class=help>{help_text}</p><p id=te class=err hidden></p>"
+            f"<button>{unlock}</button></form>"
+            "<div id=acts hidden><button type=button id=retry>Try again</button>"
+            "<button type=button id=copy class=quiet>Copy error details</button></div>"
+            "<textarea id=dt readonly hidden aria-label='Error details'></textarea></div>"
+            f"<p class=foot>{foot}</p></main>"
+            f"{js}"
         )
         return Response(shell, media_type="text/html; charset=utf-8",
                         headers={"Cache-Control": "no-store"})
 
     @app.get("/desk", include_in_schema=False)
     def desk_shell() -> Response:
-        return _shell(title="QuantPort.io", brand="QUANTPORT<span style='color:#3fb8c4'>.IO</span>",
-                      page_url="/v1/desk/page",
+        return _shell(title="QuantPort.io", brand="Quant<span>Port</span><em>.io</em>", heading="Desk panel",
+                      unlock="Unlock desk", page_url="/v1/desk/page", theme="quantport",
                       cfg={"spec": SPEC_VERSION, "auth_required": auth_token is not None, "poll_seconds": 2},
-                      need_token="THIS SHIM NEEDS ITS TOKEN. The session printed it at launch.")
+                      need_token="This desk is locked. Paste the shim token to open it.",
+                      help_text="The session printed it when it started. It is kept in this tab only.",
+                      foot="The panel only reads. A prompt is answered on the card, where it is signed.")
 
     # The Port.os HUD rides the same pattern. Its page is static; what makes it live is /v1/device,
     # which the page polls once it finds window.__SHIM__. Opened as a file it shows labelled samples.
 
     @app.get("/hud", include_in_schema=False)
     def hud_shell() -> Response:
-        return _shell(title="Port.os", brand="PORT<span style='color:#3fb8c4'>.OS</span>",
-                      page_url="/v1/hud/page",
+        return _shell(title="Port.os", brand="Port<span>.os</span>", heading="Device HUD",
+                      unlock="Unlock HUD", page_url="/v1/hud/page", theme="portos",
                       cfg={"spec": SPEC_VERSION, "auth_required": auth_token is not None, "device_seconds": 5},
-                      need_token="THIS SHIM NEEDS A TOKEN. The read-only metrics token is enough.")
+                      need_token="This HUD is locked. Paste a shim token to open it.",
+                      help_text="The read-only metrics token is enough. It is kept in this tab only.",
+                      foot="Read scope: this host's device card, the HUD page and the metrics.")
 
     @app.get("/v1/hud/page", include_in_schema=False, dependencies=[ReadAuth])
     def hud_page_route() -> Response:

@@ -353,15 +353,15 @@ def integrity_model(state: Path, orders: list[dict[str, Any]]) -> dict[str, Any]
     card_rej = sum(1 for r in rejected if any(str(x).startswith("card:") for x in r.get("reasons") or []))
     verdicts = collections.Counter(str(p["verdict"]) for p in prompts if p["verdict"])
     funnel = [
-        ["PROMPTS PUT TO THE CARD", len(prompts), "approval.db"],
-        ["CARD ACCEPT", verdicts["ACCEPT"], "approval.db"],
-        ["CARD DECLINE", verdicts["DECLINE"], "approval.db"],
-        ["EXPIRED UNANSWERED", verdicts["EXPIRED"], "approval.db"],
-        ["GATE REFUSALS", len(rejected) - card_rej, "rejected.jsonl"],
-        ["CARD REFUSALS", card_rej, "rejected.jsonl"],
-        ["ORDERS ROUTED", len(orders), "orders.jsonl"],
-        ["ORDERS ACCEPTED", sum(1 for r in orders if r.get("accepted")), "orders.jsonl"],
-        ["FILLS", len(fills), "paper_fills.jsonl"],
+        ["Prompts put to the card", len(prompts), "approval.db"],
+        ["Card accept", verdicts["ACCEPT"], "approval.db"],
+        ["Card decline", verdicts["DECLINE"], "approval.db"],
+        ["Expired unanswered", verdicts["EXPIRED"], "approval.db"],
+        ["Gate refusals", len(rejected) - card_rej, "rejected.jsonl"],
+        ["Card refusals", card_rej, "rejected.jsonl"],
+        ["Orders routed", len(orders), "orders.jsonl"],
+        ["Orders accepted", sum(1 for r in orders if r.get("accepted")), "orders.jsonl"],
+        ["Fills", len(fills), "paper_fills.jsonl"],
     ]
     tape: list[tuple[str, str, str, str]] = []
     for p in prompts:

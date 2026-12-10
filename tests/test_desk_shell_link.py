@@ -65,7 +65,7 @@ def test_shell_is_public_and_leaks_nothing(built_page: Path) -> None:
     and no secret of its own.
     """
     body = client(built_page, token="s3cr3t").get("/desk").text
-    assert "QUANTPORT" in body
+    assert "Quant<span>Port</span>" in body
     assert "s3cr3t" not in body
     assert "DATA" not in body          # no baked page content in the public shell
     assert '"auth_required": true' in body or '"auth_required":true' in body

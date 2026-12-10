@@ -1,19 +1,24 @@
 <title>QuantPort.io</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@600&display=swap" />
 <style>
+  /* QuantPort tokens: carbon ground, steel surfaces with hairline edges, one cyan accent for what can
+     be acted on. Type: Sora for the mark and the order on a prompt, IBM Plex Sans for the interface with
+     tabular figures, IBM Plex Mono only where characters are compared one by one (hashes, ids, symbols
+     typed in). Three text sizes: 12px meta, 14px content, 16px emphasis; nothing smaller. */
   :root {
     color-scheme: dark;
-    --ground: #0b1417; --surface: #12222a; --surface-2: #172c35; --line: #213d48;
-    --ink: #e6eef0; --ink-2: #b9cbd1; --muted: #7d99a3;
+    --ground: #111318; --surface: #1A202B; --surface-2: #222B3A; --line: #2B3547;
+    --ink: #F9FAFB; --ink-2: #B4BED0; --muted: #8B97AB;
     /* dataviz reference palette, dark steps, fixed slot order */
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
     --s5: #d55181; --s7: #9085e9; --s8: #e66767;
     /* sequential: one hue, blue 600 -> 100 (darker = smaller on this ground) */
     --q1: #184f95; --q2: #256abf; --q3: #3987e5; --q4: #6da7ec; --q5: #9ec5f4; --q6: #cde2fb;
     --good: #0ca30c; --warn: #fab219; --serious: #ec835a; --crit: #d03b3b;
-    --accent: #3fb8c4;
+    --accent: #22D3EE;
     --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
     --sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --display: "Sora", "IBM Plex Sans", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   /* .takeover sets display, which outranks the UA rule for [hidden]; without this the prompt
@@ -21,229 +26,254 @@
   [hidden] { display: none !important; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans);
-         font-size: 13px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
-  .panel { min-height: 100%; padding-block: 11px; padding-left: 14px; padding-right: 14px;
-           display: grid; gap: 9px; grid-template-rows: auto auto auto 1fr auto; max-width: 1280px; margin: 0 auto; }
+         font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  b, strong { font-weight: 600; }
+  .mono { font-family: var(--mono); }
+  .panel { min-height: 100%; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px));
+           display: grid; gap: 12px; grid-template-rows: auto auto auto 1fr auto; max-width: 1280px; margin: 0 auto; }
+  .panel > * { min-width: 0; }
 
-  .bar { display: flex; align-items: baseline; gap: 13px; flex-wrap: wrap; }
-  .mark { font-family: var(--mono); font-weight: 600; font-size: 14px; letter-spacing: 0.14em; }
+  .bar { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+  .mark { font-family: var(--display); font-weight: 600; font-size: 20px; letter-spacing: -0.02em; line-height: 1.2; }
   .mark span { color: var(--accent); }
-  .draft { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--warn);
-           border: 1px solid var(--warn); border-radius: 2px; padding: 2px 6px; }
-  .stat { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .mark em { font-style: normal; color: var(--muted); }
+  .draft { font-size: 12px; font-weight: 500; color: var(--warn);
+           border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: 6px; padding: 4px 8px; }
+  .stat { font-size: 12px; color: var(--muted); white-space: nowrap; }
   .stat b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
   .grow { flex: 1 1 auto; }
 
-  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
-  .tabs button { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.14em; min-height: 36px;
-                 padding: 0 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 2px 2px 0 0;
-                 background: transparent; color: var(--muted); cursor: pointer; }
-  .tabs button[aria-selected="true"] { color: var(--ink); background: var(--surface);
-                 border-color: var(--line); margin-bottom: -1px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto;
+          scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .tabs button { flex: 0 0 auto; font: 500 14px/1.2 var(--sans); min-height: 44px; padding: 0 16px;
+                 border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted);
+                 cursor: pointer; white-space: nowrap; }
+  .tabs button:hover { color: var(--ink-2); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .tabs button.link { color: var(--accent); }
   .tabs .grow { border: 0; }
 
-  .kpis { display: grid; gap: 7px; grid-template-columns: repeat(6, 1fr); }
-  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
-  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 7px 9px; }
-  .kpi.lead { border-color: var(--accent); }
+  .kpis { display: grid; gap: 8px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px;
+         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+  .kpi.lead { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
   .kpi.ref { opacity: 0.7; }
-  .kpi .l { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.12em; color: var(--muted); }
-  .kpi .v { font-family: var(--mono); font-size: 18px; font-variant-numeric: tabular-nums; margin-top: 1px; }
-  .kpi .sub { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+  .kpi .l { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: var(--muted); }
+  .kpi .v { font-size: 20px; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .kpi .sub { font-size: 12px; color: var(--muted); }
   .v.neg, .neg { color: var(--crit); } .v.pos { color: var(--good); }
 
-  .cols2 { display: grid; gap: 9px; grid-template-columns: 1.5fr 1fr; align-items: start; }
-  .cols2even { display: grid; gap: 9px; grid-template-columns: 1fr 1fr; align-items: start; }
-  @media (max-width: 1000px) { .cols2, .cols2even { grid-template-columns: 1fr; } }
-  .col { display: grid; gap: 9px; align-content: start; }
+  .cols2 { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+  .cols2even { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 1000px) { .cols2, .cols2even { grid-template-columns: minmax(0, 1fr); } }
+  .col { display: grid; gap: 12px; align-content: start; min-width: 0; }
 
-  section { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }
-  .head { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-bottom: 1px solid var(--line);
-          font-family: var(--mono); font-size: 9px; letter-spacing: 0.13em; color: var(--muted); }
-  .head .n { margin-left: auto; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .head button.link { min-height: 0; border: 0; background: none; color: var(--muted); font-size: 9px;
-                      letter-spacing: 0.1em; padding: 0 0 0 7px; cursor: pointer; font-family: var(--mono); }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 0;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+  .head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 16px;
+          border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
+  .head .n { margin-left: auto; color: var(--ink-2); font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums;
+             text-align: right; }
+  .head button.link { min-height: 44px; border: 0; background: none; color: var(--ink-2); font: 500 14px var(--sans);
+                      padding: 0 12px; cursor: pointer; border-radius: 6px; white-space: nowrap; }
+  .head button.link:hover { color: var(--ink); }
   .head button.link[aria-pressed="true"] { color: var(--accent); }
-  .body { padding: 8px 10px; }
-  .legend { display: flex; gap: 11px; flex-wrap: wrap; font-family: var(--mono); font-size: 9.5px; color: var(--muted); margin-bottom: 4px; }
-  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .body { padding: 12px 16px; }
+  .legend { display: flex; gap: 8px 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   svg { display: block; width: 100%; height: auto; overflow: visible; }
-  .tick { font-family: var(--mono); font-size: 8.5px; fill: var(--muted); }
+  /* Charts draw in their own units and scale to their box. --k (set by fitCharts) is units per screen
+     pixel, so each label below renders at 12px at least, whatever width the chart is drawn at. */
+  svg text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .tick { font-size: max(8.5px, calc(12px * var(--k, 0))); fill: var(--muted); }
   .grid { stroke: var(--line); stroke-width: 1; }
-  .dlabel { font-family: var(--mono); font-size: 9px; fill: var(--ink-2); }
-  .axis { font-family: var(--mono); font-size: 8.5px; fill: var(--muted); letter-spacing: 0.08em; }
+  .dlabel { font-size: max(9px, calc(12px * var(--k, 0))); fill: var(--ink-2); }
+  .axis { font-size: max(8.5px, calc(12px * var(--k, 0))); fill: var(--muted); letter-spacing: 0.04em; }
+  svg[data-fit] text:not([class]) { font-size: max(8px, calc(12px * var(--k, 0))); }
 
-  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 10.5px; }
-  th { text-align: left; font-weight: 400; font-size: 8.5px; letter-spacing: 0.11em; color: var(--muted); padding: 0 6px 4px 0; }
-  td { padding: 3px 6px 3px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-  td.num, th.num { text-align: right; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 600; font-size: 12px; letter-spacing: 0.04em; color: var(--muted); padding: 0 12px 8px 0; }
+  td { padding: 8px 12px 8px 0; border-top: 1px solid var(--line); }
+  td.num, th.num, td.r, th.r { text-align: right; }
   .flagged td { color: var(--muted); }
-  .wrap { overflow-x: auto; }
-  .note { font-size: 10px; color: var(--muted); margin: 5px 0 0; }
-  .pill { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.08em; border: 1px solid var(--line);
-          border-radius: 2px; padding: 1px 5px; color: var(--muted); }
+  .wrap, .tbl-wrap, .chart-x { overflow-x: auto; }
+  .chart-x { overflow-y: hidden; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .note { font-size: 12px; line-height: 1.4; color: var(--muted); margin: 8px 0 0; }
+  .pill { font-size: 12px; font-weight: 500; border: 1px solid var(--line);
+          border-radius: 4px; padding: 0 4px; color: var(--muted); }
   .pill.noise { border-color: var(--warn); color: var(--warn); }
   .pill.thin { border-color: var(--serious); color: var(--serious); }
 
-  .stream { display: grid; grid-template-columns: auto 1fr auto; gap: 3px 8px; align-items: center;
-            font-family: var(--mono); font-size: 10.5px; padding: 5px 0; border-top: 1px solid var(--line); }
+  .stream { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; align-items: center;
+            font-size: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
   .stream:first-child { border-top: 0; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
   .dot.bad { background: var(--crit); } .dot.idle { background: var(--muted); }
-  .stream .meta { grid-column: 2 / -1; color: var(--muted); font-size: 9.5px; }
+  .stream .meta { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
 
-  .tape { font-family: var(--mono); font-size: 10px; max-height: 168px; overflow-y: auto; }
-  .ev { display: grid; grid-template-columns: 42px 1fr auto; gap: 6px; padding: 3px 0;
-        border-top: 1px solid var(--line); align-items: baseline; }
+  .tape { font-size: 14px; max-height: 208px; overflow-y: auto; }
+  .ev { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; padding: 4px 0;
+        border-top: 1px solid var(--line); align-items: baseline; font-variant-numeric: tabular-nums; }
   .ev:first-child { border-top: 0; }
-  .ev .t, .ev .s { color: var(--muted); }
+  .ev .t, .ev .s { color: var(--muted); font-size: 12px; }
   .e.sig { color: var(--accent); } .e.fill { color: var(--good); }
   .e.rej { color: var(--crit); } .e.trim { color: var(--warn); }
 
-  .takeover { position: fixed; inset: 0; background: rgba(6, 12, 14, 0.93); display: grid;
-              place-items: center; padding: 20px; z-index: 40; }
-  .card-prompt { width: min(720px, 100%); background: var(--surface); border: 1px solid var(--accent);
-                 border-left: 4px solid var(--accent); border-radius: 3px; padding: 18px 20px; display: grid; gap: 12px; }
-  .ribbon { font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; color: var(--warn);
-            border: 1px solid var(--warn); border-radius: 2px; padding: 2px 6px; justify-self: start; }
+  .takeover { position: fixed; inset: 0; background: rgba(17, 19, 24, 0.94); display: grid;
+              place-items: center; padding: 16px; z-index: 40; overflow-y: auto; }
+  .card-prompt { width: min(720px, 100%); background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--line));
+                 border-radius: 12px; padding: 24px; display: grid; gap: 16px;
+                 box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  .card-prompt:focus { outline: none; }
+  .card-prompt:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .tk-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .ribbon { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--warn);
+            border: 1px solid var(--warn); border-radius: 6px; padding: 4px 8px; justify-self: start; }
   .ribbon.live { color: var(--accent); border-color: var(--accent); }
-  .card-prompt .order { display: flex; align-items: baseline; gap: 11px; flex-wrap: wrap; font-family: var(--mono); }
-  .side { font-weight: 600; letter-spacing: 0.05em; } .side.buy { color: var(--good); } .side.sell { color: var(--crit); }
-  .sym { font-size: 26px; font-weight: 600; } .qty { font-size: 19px; font-variant-numeric: tabular-nums; }
-  .venue { margin-left: auto; font-size: 9.5px; letter-spacing: 0.1em; color: var(--muted);
-           border: 1px solid var(--line); padding: 1px 6px; border-radius: 2px; }
-  .kv { display: grid; grid-template-columns: 86px 1fr; gap: 3px 12px; font-family: var(--mono); font-size: 12px; margin: 0; }
-  .kv dt { color: var(--muted); letter-spacing: 0.08em; } .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
-  .hash { font-size: 21px; font-weight: 600; letter-spacing: 0.1em; color: var(--accent); }
-  .ttl { display: flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .tk-close { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line);
+              background: transparent; color: var(--ink-2); font: 500 14px var(--sans); cursor: pointer; }
+  .tk-close:hover { color: var(--ink); border-color: var(--muted); }
+  .card-prompt .order { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .side { font-weight: 600; font-size: 16px; } .side.buy { color: var(--good); } .side.sell { color: var(--crit); }
+  .sym { font-family: var(--display); font-size: 28px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; }
+  .qty { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .venue { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted);
+           border: 1px solid var(--line); padding: 0 8px; border-radius: 4px; }
+  .kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; font-size: 14px; margin: 0; align-items: baseline; }
+  .kv dt { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0.04em; } .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .hash { font-family: var(--mono); font-size: 22px; font-weight: 500; letter-spacing: 0.08em; color: var(--accent); overflow-wrap: anywhere; }
+  .ttl { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .meter { flex: 1 1 auto; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
   .meter i { display: block; height: 100%; background: var(--warn); }
-  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  button.big { font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: 0.1em;
-           min-height: 54px; border-radius: 2px; cursor: pointer; color: var(--ink);
+  .acts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  button.big { font: 600 16px/1.2 var(--sans); min-height: 56px; border-radius: 10px; cursor: pointer; color: var(--ink);
            background: transparent; border: 1px solid var(--line); }
+  button.big:hover { border-color: var(--muted); }
   button.big.ok { border-color: var(--good); color: var(--good); }
   button.big.no { border-color: var(--crit); color: var(--crit); }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #tk-intel { display: grid; gap: 8px; font-family: var(--mono); font-size: 11.5px; max-height: 34vh; overflow: auto; }
-  #tk-intel h4 { margin: 0 0 2px; font-size: 9.5px; font-weight: 500; letter-spacing: 0.12em; color: var(--muted); }
-  #tk-intel ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  button.big[disabled] { cursor: progress; opacity: 0.7; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible,
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #tk-intel { display: grid; gap: 8px; font-size: 14px; max-height: 34vh; overflow: auto; }
+  #tk-intel h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
+  #tk-intel ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
   #tk-intel li::before { content: "· "; color: var(--muted); }
   #tk-intel li.warn { color: var(--warn); }
-  .queued { font-family: var(--mono); font-size: 10px; color: var(--muted); text-align: center; }
+  .queued { font-size: 12px; color: var(--muted); text-align: center; }
 
-  footer { display: flex; gap: 13px; flex-wrap: wrap; font-family: var(--mono); font-size: 9.5px;
-           color: var(--muted); border-top: 1px solid var(--line); padding-top: 7px; }
+  footer { display: flex; gap: 4px 16px; flex-wrap: wrap; font-size: 12px;
+           color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
   footer b { color: var(--ink-2); font-weight: 500; }
   .tip { position: fixed; pointer-events: none; z-index: 50; background: var(--surface-2);
-         border: 1px solid var(--line); border-radius: 2px; padding: 6px 8px; font-family: var(--mono);
-         font-size: 10px; color: var(--ink); white-space: pre; }
+         border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 12px;
+         font-variant-numeric: tabular-nums; color: var(--ink); white-space: pre; }
   .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-           background: var(--surface-2); border: 1px solid var(--warn); color: var(--ink); font-family: var(--mono);
-           font-size: 11px; padding: 9px 13px; border-radius: 2px; z-index: 60; max-width: min(620px, calc(100% - 28px)); }
-  @media (prefers-reduced-motion: no-preference) { .meter i { transition: width 1s linear; } }
+           background: var(--surface-2); border: 1px solid var(--warn); color: var(--ink);
+           font-size: 14px; padding: 12px 16px; border-radius: 8px; z-index: 60; max-width: min(620px, calc(100% - 32px)); }
   /* ---- atlas: the 120-meter evidence catalogue, folded in from its own page ---- */
   .mt-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .mt-bar select, .mt-bar input, .mt-bar .file, .mt-bar button, dialog.mt button {
-           font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; color: var(--ink);
-           background: var(--surface-2); border: 1px solid var(--line); border-radius: 2px;
-           padding: 5px 8px; cursor: pointer; }
-  .mt-bar input { min-width: 170px; cursor: text; letter-spacing: 0; }
-  .mt-legend { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto;
-           font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.1em; color: var(--muted); }
-  .mt-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
-  .mt-grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fill, minmax(286px, 1fr)); }
-  .mt-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 5px; }
-  .mt-tile { background: transparent; border: 0; border-radius: 2px; padding: 4px 1px; min-width: 0;
+           font: 400 14px var(--sans); color: var(--ink); min-height: 44px;
+           background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px;
+           padding: 0 12px; cursor: pointer; }
+  .mt-bar .file { display: inline-flex; align-items: center; }
+  .mt-bar .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mt-find { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+  .mt-bar input { min-width: 200px; cursor: text; }
+  .mt-bar button:hover, dialog.mt button:hover { border-color: var(--muted); }
+  .mt-legend { display: flex; gap: 4px 12px; flex-wrap: wrap; margin-left: auto; font-size: 12px; color: var(--muted); }
+  .mt-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .mt-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+  .mt-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 8px; }
+  .mt-tile { background: transparent; border: 0; border-radius: 6px; padding: 4px 2px; min-width: 0; min-height: 44px;
            text-align: center; color: inherit; font: inherit; cursor: pointer; }
   .mt-tile:hover, .mt-tile:focus-visible { background: var(--surface-2); }
-  .mt-tile svg { display: block; width: 100%; height: 38px; }
-  .mt-id { font-family: var(--mono); font-size: 8px; color: var(--muted); }
-  .mt-label { font-size: 9.5px; line-height: 1.15; min-height: 22px; color: var(--ink-2); }
-  .mt-val { font-family: var(--mono); font-size: 10.5px; font-variant-numeric: tabular-nums;
-           min-height: 14px; overflow-wrap: anywhere; color: var(--muted); }
+  .mt-tile svg { display: block; width: 100%; height: 40px; }
+  .mt-id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .mt-label { font-size: 12px; line-height: 1.25; min-height: 30px; color: var(--ink-2); overflow-wrap: anywhere; hyphens: auto; }
+  .mt-val { font-size: 14px; font-variant-numeric: tabular-nums;
+           min-height: 20px; overflow-wrap: anywhere; color: var(--muted); }
   .mt-val.has { color: var(--ink); }
-  .mt-st { font-family: var(--mono); font-size: 7.5px; letter-spacing: 0.05em; color: var(--muted); }
-  .mt-empty { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 14px; }
-  dialog.mt { width: min(680px, 92vw); padding: 16px 18px; color: var(--ink);
-           background: var(--surface); border: 1px solid var(--accent); border-radius: 3px; }
-  dialog.mt::backdrop { background: rgba(6, 12, 14, 0.88); }
-  dialog.mt h3 { margin: 0 0 11px; font-family: var(--mono); font-size: 13px; letter-spacing: 0.06em; }
-  dialog.mt dl { display: grid; grid-template-columns: 104px 1fr; gap: 5px 12px; margin: 0;
-           font-family: var(--mono); font-size: 11px; }
-  dialog.mt dt { color: var(--muted); letter-spacing: 0.07em; }
+  .mt-st { font-size: 12px; color: var(--muted); }
+  .mt-empty { font-size: 14px; color: var(--muted); padding: 16px; }
+  dialog.mt { width: min(680px, calc(100vw - 32px)); padding: 24px; color: var(--ink);
+           background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  dialog.mt::backdrop { background: rgba(17, 19, 24, 0.88); }
+  dialog.mt h3 { margin: 0 0 12px; font-family: var(--display); font-size: 18px; font-weight: 600; line-height: 1.25; }
+  dialog.mt dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 14px; }
+  dialog.mt dt { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0.04em; }
   dialog.mt dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   dialog.mt a { color: var(--accent); }
-  dialog.mt .close { margin-top: 13px; text-align: right; }
+  dialog.mt .close { margin-top: 16px; text-align: right; }
   dialog.mt { max-height: 92vh; overflow-y: auto; }
   /* ---- atlas: each meter's bound chart + BI function, and the plain-words chart query ---- */
-  .mt-ask { display: flex; gap: 8px; margin-top: 9px; }
+  .mt-ask { display: flex; gap: 8px; margin-top: 12px; }
   .mt-ask input, .mt-ask button, .bi-win button, .bi-cand, .bi-tog {
-           font-family: var(--mono); font-size: 10.5px; color: var(--ink); background: var(--surface-2);
-           border: 1px solid var(--line); border-radius: 2px; padding: 5px 8px; cursor: pointer; }
+           font: 400 14px var(--sans); color: var(--ink); background: var(--surface-2); min-height: 44px;
+           border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; cursor: pointer; }
   .mt-ask input { flex: 1; min-width: 0; cursor: text; }
-  .mt-ask button { color: var(--accent); letter-spacing: 0.08em; }
-  .mt-eg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .mt-eg button { font-family: var(--mono); font-size: 9.5px; color: var(--muted); background: none;
-           border: 1px dashed var(--line); border-radius: 2px; padding: 3px 7px; cursor: pointer; }
+  .mt-ask button { color: var(--accent); font-weight: 500; }
+  .mt-eg { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .mt-eg button { font: 400 12px var(--sans); color: var(--ink-2); background: none; min-height: 44px;
+           border: 1px dashed var(--line); border-radius: 8px; padding: 0 12px; cursor: pointer; }
   .mt-eg button:hover, .bi-cand:hover, .bi-tog:hover, .bi-win button:hover { color: var(--ink); border-color: var(--accent); }
-  .bi-win { display: flex; gap: 4px; margin: 12px 0 0; }
+  .bi-win { display: flex; gap: 4px; margin: 12px 0 0; flex-wrap: wrap; }
   .bi-win button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-  .bi-q { font-size: 11px; color: var(--ink-2); margin: 12px 0 6px; }
-  .bi-q b { font-family: var(--mono); font-size: 9px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted);
-           margin-right: 7px; }
+  .bi-q { font-size: 14px; color: var(--ink-2); margin: 12px 0 8px; }
+  .bi-q b { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); margin-right: 8px; }
   .bi-svg svg { display: block; width: 100%; height: auto; touch-action: none; }
-  .bi-none { font-family: var(--mono); font-size: 10.5px; color: var(--muted); border: 1px dashed var(--line);
-           border-radius: 2px; padding: 9px 10px; margin: 6px 0 0; }
-  .bi-kpis { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); margin-top: 8px; }
-  .bi-kpi { border: 1px solid var(--line); border-radius: 2px; padding: 5px 7px; min-width: 0; }
+  .bi-none { font-size: 14px; color: var(--muted); border: 1px dashed var(--line);
+           border-radius: 8px; padding: 12px 16px; margin: 8px 0 0; }
+  .bi-kpis { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); margin-top: 8px; }
+  .bi-kpi { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0; }
   .bi-kpi.ask { border-color: var(--accent); }
-  .bi-kpi .l { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.1em; color: var(--muted); }
-  .bi-kpi .v { font-family: var(--mono); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .bi-kpi .u { font-size: 9px; color: var(--muted); }
-  .bi-kpi .h { font-size: 9px; line-height: 1.25; color: var(--muted); margin-top: 2px; }
-  .bi-read { font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin: 0 0 6px; }
+  .bi-kpi .l { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: var(--muted); }
+  .bi-kpi .v { font-size: 16px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .bi-kpi .u { font-size: 12px; color: var(--muted); }
+  .bi-kpi .h { font-size: 12px; line-height: 1.35; color: var(--muted); margin-top: 4px; }
+  .bi-read { font-size: 14px; color: var(--ink-2); margin: 0 0 8px; }
   .bi-read b { color: var(--ink); font-weight: 500; }
-  .bi-mult { display: grid; gap: 9px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .bi-mult { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
   .bi-mult section { background: var(--ground); }
   .bi-tbl { max-height: 240px; overflow: auto; margin-top: 8px; }
-  .bi-cands { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
-  .bi-tog { font-size: 9.5px; margin-top: 8px; }
-  #mt-answer { margin-top: 10px; }
+  .bi-cands { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .bi-tog { margin-top: 8px; }
+  #mt-answer { margin-top: 12px; }
 
   /* the atlas kept a print path when it was its own page; printing repaints the tokens light
      and drops the chrome, so whichever tab is open prints as a document. */
   @media print {
     :root { color-scheme: light;
-            --ground: #fff; --surface: #fff; --surface-2: #f3f6f6; --line: #c4d0d4;
-            --ink: #101717; --ink-2: #32464c; --muted: #5c7076; }
+            --ground: #fff; --surface: #fff; --surface-2: #f3f5f8; --line: #c9d0db;
+            --ink: #111318; --ink-2: #2B3547; --muted: #5b6577; --accent: #0e7490; }
     .tabs, .mt-bar, .takeover, .tip, .toast, .draft { display: none !important; }
     .panel { min-height: 0; max-width: none; }
     .mt-grid { grid-template-columns: repeat(3, 1fr); }
-    section, .kpi { break-inside: avoid; }
+    section, .kpi { break-inside: avoid; box-shadow: none; }
   }
 
 /* ---- GRAPH tab ------------------------------------------------------------------ */
-.gwrap{overflow-x:auto; background:var(--ground); border:1px solid var(--line); border-radius:2px;
-       padding:6px; margin:10px 0;}
+.gwrap{overflow-x:auto; background:var(--ground); border:1px solid var(--line); border-radius:8px;
+       padding:8px; margin:12px 0;}
 #g-svg{display:block; min-width:700px; width:100%; height:auto;}
 #g-svg .gnode{fill:var(--surface); stroke:var(--ink); stroke-width:1.2;}
-#g-svg .glabel{font-family:var(--mono); font-size:11px; fill:var(--ink); text-anchor:middle;}
-#g-svg .gcount{font-family:var(--mono); font-size:9.5px; fill:var(--muted); text-anchor:middle;}
+#g-svg .glabel{font-size:max(11px, calc(12px * var(--k, 0))); fill:var(--ink); text-anchor:middle;}
+#g-svg .gcount{font-size:max(9.5px, calc(12px * var(--k, 0))); fill:var(--muted); text-anchor:middle;}
 #g-svg .gedge{fill:none; stroke:var(--muted); opacity:.55; stroke-linecap:round;}
 #g-svg .gedge.exec{stroke:var(--accent); opacity:.8;}
-#g-svg .gpred{font-family:var(--mono); font-size:9px; fill:var(--muted); text-anchor:middle;}
-.glegend{display:flex; flex-wrap:wrap; gap:14px; align-items:center; font-family:var(--mono);
-         font-size:10px; color:var(--muted); letter-spacing:.06em;}
-.glegend i{display:inline-block; width:16px; height:3px; margin-right:5px; vertical-align:middle;}
+#g-svg .gpred{font-size:max(9px, calc(12px * var(--k, 0))); fill:var(--muted); text-anchor:middle;}
+.glegend{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; font-size:12px; color:var(--muted);}
+.glegend i{display:inline-block; width:16px; height:3px; margin-right:4px; vertical-align:middle;}
 .glegend i.gk-obs{background:var(--muted);} .glegend i.gk-exec{background:var(--accent);}
-.gnote{font-size:12px; line-height:1.5; color:var(--muted); margin:6px 0;}
+.gnote{font-size:14px; line-height:1.5; color:var(--ink-2); margin:8px 0; max-width:75ch;}
 .gnote b{color:var(--ink);}
 .gnote.gwarn{border-left:2px solid var(--warn); padding-left:8px;}
-.gpower{display:flex; flex-direction:column; gap:3px; margin:10px 0;}
-.gpower .row{display:grid; grid-template-columns:5.5rem 1fr 4rem; align-items:center; gap:8px;
-             font-family:var(--mono); font-size:10px; color:var(--muted);}
-.gpower .bar{height:8px; background:var(--ground); border:1px solid var(--line); border-radius:1px;}
+.gpower{display:flex; flex-direction:column; gap:4px; margin:12px 0;}
+.gpower .row{display:grid; grid-template-columns:6rem minmax(0,1fr) 4rem; align-items:center; gap:8px;
+             font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums;}
+.gpower .bar{height:8px; background:var(--ground); border:1px solid var(--line); border-radius:2px;}
 .gpower .bar i{display:block; height:100%; background:var(--muted);}
 .gpower .row.exec .bar i{background:var(--accent);}
 .gpower .val{text-align:right; color:var(--ink);}
@@ -251,7 +281,7 @@
 
 <div class="panel">
   <div class="bar">
-    <div class="mark">QUANTPORT<span>.IO</span></div>
+    <div class="mark">Quant<span>Port</span><em>.io</em></div>
     <div class="draft" id="mode-chip">—</div>
     <div class="grow"></div>
     <div class="stat" id="kill-chip">kill-switch <b>—</b></div>
@@ -262,15 +292,15 @@
   </div>
 
   <div class="tabs" role="tablist">
-    <button role="tab" id="tab-basket" aria-selected="true" aria-controls="v-basket">BASKET</button>
-    <button role="tab" id="tab-ib" aria-selected="false" aria-controls="v-ib">IB ACCESS</button>
-    <button role="tab" id="tab-approvals" aria-selected="false" aria-controls="v-approvals">APPROVALS</button>
-    <button role="tab" id="tab-book" aria-selected="false" aria-controls="v-book">BOOK</button>
-    <button role="tab" id="tab-integrity" aria-selected="false" aria-controls="v-integrity">INTEGRITY</button>
-    <button role="tab" id="tab-atlas" aria-selected="false" aria-controls="v-atlas">ATLAS</button>
-    <button role="tab" id="tab-graph" aria-selected="false" aria-controls="v-graph">GRAPH</button>
-    <button role="tab" id="tab-oasis" aria-selected="false" aria-controls="v-oasis">OASIS</button>
-    <button class="link" id="show-prompt" style="align-self:center">▸ SHOW A PROMPT</button>
+    <button role="tab" id="tab-basket" aria-selected="true" aria-controls="v-basket">Basket</button>
+    <button role="tab" id="tab-ib" aria-selected="false" aria-controls="v-ib">IB access</button>
+    <button role="tab" id="tab-approvals" aria-selected="false" aria-controls="v-approvals">Approvals</button>
+    <button role="tab" id="tab-book" aria-selected="false" aria-controls="v-book">Book</button>
+    <button role="tab" id="tab-integrity" aria-selected="false" aria-controls="v-integrity">Integrity</button>
+    <button role="tab" id="tab-atlas" aria-selected="false" aria-controls="v-atlas">Atlas</button>
+    <button role="tab" id="tab-graph" aria-selected="false" aria-controls="v-graph">Graph</button>
+    <button role="tab" id="tab-oasis" aria-selected="false" aria-controls="v-oasis">Oasis</button>
+    <button class="link" id="show-prompt" style="align-self:center">▸ Show a prompt</button>
     <div class="grow"></div>
   </div>
 
@@ -281,7 +311,7 @@
   <div id="v-basket" role="tabpanel" aria-labelledby="tab-basket">
     <div class="col">
       <section aria-label="Basket selection">
-        <div class="head">BASKET <span class="n" id="bk-scope">&mdash;</span></div>
+        <div class="head">Basket <span class="n" id="bk-scope">&mdash;</span></div>
         <div class="body">
           <p class="gnote">Choose which symbols each brokerage may <b>open new positions</b> in, run the
           repo's engines over them, and put the basket to the card. A session started with the basket
@@ -292,7 +322,7 @@
         </div>
       </section>
       <section aria-label="Basket analysis" id="bk-analysis-sec" hidden>
-        <div class="head">ANALYSIS <span class="n" id="bk-an-scope">&mdash;</span></div>
+        <div class="head">Analysis <span class="n" id="bk-an-scope">&mdash;</span></div>
         <div class="body" id="bk-analysis"></div>
       </section>
     </div>
@@ -301,20 +331,20 @@
   <!-- ======================= 1 · APPROVALS ======================= -->
   <div id="v-approvals" role="tabpanel" aria-labelledby="tab-approvals" hidden>
     <section aria-label="Live session" id="live-strip" hidden style="margin-bottom:9px">
-      <div class="head">CARD SHIM · LIVE <span class="n" id="live-src"></span></div>
+      <div class="head">Card shim · live <span class="n" id="live-src"></span></div>
       <div class="body"><div class="kpis" id="live-kpis"></div>
         <p class="note" id="live-note"></p></div>
     </section>
     <div class="cols2">
       <div class="col">
         <section aria-label="Pending approvals">
-          <div class="head">AWAITING APPROVAL <span class="n" id="pending-n"></span></div>
+          <div class="head">Awaiting approval <span class="n" id="pending-n"></span></div>
           <div class="body"><div id="pending"></div>
             <p class="note">A prompt takes over the screen when it arrives; this is what waits behind
               it. Each row carries the fingerprint of the exact bytes the card signs.</p></div>
         </section>
         <section aria-label="Card response time">
-          <div class="head">CARD RESPONSE TIME <span class="n" id="lat-n"></span></div>
+          <div class="head">Card response time <span class="n" id="lat-n"></span></div>
           <div class="body">
             <div class="legend"><span><i style="background:var(--s3)"></i>ACCEPT</span>
               <span><i style="background:var(--s8)"></i>DECLINE</span>
@@ -324,30 +354,30 @@
           </div>
         </section>
         <section aria-label="Approvals by symbol">
-          <div class="head">APPROVALS BY SYMBOL <span class="n" id="asym-n"></span></div>
+          <div class="head">Approvals by symbol <span class="n" id="asym-n"></span></div>
           <div class="body"><div id="asym"></div></div>
         </section>
       </div>
       <div class="col">
         <section aria-label="Verdict mix">
-          <div class="head">VERDICT MIX <span class="n" id="verd-n"></span></div>
+          <div class="head">Verdict mix <span class="n" id="verd-n"></span></div>
           <div class="body"><div id="verdict"></div><p class="note" id="verd-note"></p></div>
         </section>
         <section aria-label="Re-verifiability of past approvals">
-          <div class="head">RE-VERIFIABILITY</div>
+          <div class="head">Re-verifiability</div>
           <div class="body">
             <div class="kpis" id="reverify" style="grid-template-columns:repeat(2,1fr)"></div>
             <p class="note" id="reverify-note"></p>
           </div>
         </section>
         <section aria-label="Registered cards">
-          <div class="head">REGISTERED CARDS <span class="n" id="cards-n"></span></div>
+          <div class="head">Registered cards <span class="n" id="cards-n"></span></div>
           <div class="body"><div class="wrap" id="cards"></div>
             <p class="note">A revoked card keeps its public key on file: revoking today must not erase
               the evidence that the key was valid when it signed.</p></div>
         </section>
         <section aria-label="Fingerprint continuity">
-          <div class="head">FINGERPRINT CONTINUITY</div>
+          <div class="head">Fingerprint continuity</div>
           <div class="body"><div class="wrap"><table><tbody>
             <tr><td>desk panel</td><td>shows the fingerprint the shim serves with each prompt</td><td class="num">ok</td></tr>
             <tr><td>card simulator</td><td>prints it over the exact bytes it signs</td><td class="num">ok</td></tr>
@@ -363,15 +393,15 @@
   <!-- ========================= 2 · BOOK ========================= -->
   <div id="v-book" role="tabpanel" aria-labelledby="tab-book" hidden>
     <section aria-label="Scope of these figures" style="margin-bottom:9px">
-      <div class="head">SCOPE <span class="n" id="scope-n"></span></div>
+      <div class="head">Scope <span class="n" id="scope-n"></span></div>
       <div class="body"><div id="scope"></div></div>
     </section>
     <div class="cols2">
       <div class="col">
         <section aria-label="Equity and drawdown">
-          <div class="head">EQUITY &amp; DRAWDOWN · <span id="curve-sid"></span>
+          <div class="head">Equity &amp; drawdown · <span id="curve-sid"></span>
             <span class="n" id="curve-span"></span>
-            <button class="link" id="curve-table" aria-pressed="false">TABLE</button></div>
+            <button class="link" id="curve-table" aria-pressed="false">Show table</button></div>
           <div class="body">
             <div class="legend"><span><i style="background:var(--s1)"></i>equity</span>
               <span><i style="background:var(--s2)"></i>drawdown from peak</span></div>
@@ -380,13 +410,13 @@
           </div>
         </section>
         <section aria-label="Realised P and L by symbol">
-          <div class="head">REALISED P&amp;L BY SYMBOL <span class="n" id="attr-n"></span>
-            <button class="link" id="attr-table" aria-pressed="false">TABLE</button></div>
+          <div class="head">Realised P&amp;L by symbol <span class="n" id="attr-n"></span>
+            <button class="link" id="attr-table" aria-pressed="false">Show table</button></div>
           <div class="body"><div id="attr"></div><div id="attr-tbl" hidden class="wrap"></div>
             <p class="note">Partial-sell aware: a reducing fill realises (fill − avg) × closed.</p></div>
         </section>
         <section aria-label="Return distribution">
-          <div class="head">RETURN DISTRIBUTION · <span id="rh-sid"></span> <span class="n" id="rh-n"></span></div>
+          <div class="head">Return distribution · <span id="rh-sid"></span> <span class="n" id="rh-n"></span></div>
           <div class="body">
             <div class="legend"><span><i style="background:var(--s8)"></i>negative marks</span>
               <span><i style="background:var(--s3)"></i>positive</span></div>
@@ -395,29 +425,29 @@
       </div>
       <div class="col">
         <section aria-label="Round-trip trades">
-          <div class="head">ROUND-TRIP TRADES <span class="n" id="tr-n"></span></div>
+          <div class="head">Round-trip trades <span class="n" id="tr-n"></span></div>
           <div class="body"><div class="kpis" id="trade-kpis" style="grid-template-columns:repeat(3,1fr)"></div>
             <div id="tradehist" style="margin-top:8px"></div><p class="note" id="tr-note"></p></div>
         </section>
         <section aria-label="Risk and return plane">
-          <div class="head">RISK / RETURN PLANE <span class="n" id="plane-n"></span></div>
+          <div class="head">Risk / return plane <span class="n" id="plane-n"></span></div>
           <div class="body">
             <div class="legend"><span><i style="background:var(--s3)"></i>positive Sortino</span>
               <span><i style="background:var(--s8)"></i>negative</span></div>
             <div id="plane"></div>
             <p class="note">Up and to the left is better; area is proportional to marks in the
-              session. Only sessions that closed flat appear — see SCOPE above.</p></div>
+              session. Only sessions that closed flat appear — see Scope above.</p></div>
         </section>
         <section aria-label="Gate denials">
-          <div class="head">GATE DENIALS <span class="n" id="rej-n"></span></div>
+          <div class="head">Gate denials <span class="n" id="rej-n"></span></div>
           <div class="body"><div id="rej"></div></div>
         </section>
         <section aria-label="By strategy">
-          <div class="head">BY STRATEGY <span class="n" id="strat-n"></span></div>
+          <div class="head">By strategy <span class="n" id="strat-n"></span></div>
           <div class="body"><div class="wrap" id="strat"></div></div>
         </section>
         <section aria-label="Fills by weekday and hour">
-          <div class="head">WHEN THE BOOK TRADES <span class="n" id="heat-n"></span></div>
+          <div class="head">When the book trades <span class="n" id="heat-n"></span></div>
           <div class="body"><div id="heat"></div>
             <p class="note">Every fill in the journal, by weekday and UTC hour. An empty cell is an hour
               with no fill, not an hour that was never reached.</p></div>
@@ -431,36 +461,36 @@
     <div class="cols2">
       <div class="col">
         <section aria-label="Ledger">
-          <div class="head">LEDGER <span class="n" id="ledger-n">—</span></div>
+          <div class="head">Ledger <span class="n" id="ledger-n">—</span></div>
           <div class="body"><div id="ledger"></div></div>
         </section>
       </div>
       <div class="col">
         <section aria-label="Signal to fill funnel">
-          <div class="head">SIGNAL TO FILL <span class="n">journals to date</span></div>
+          <div class="head">Signal to fill <span class="n">journals to date</span></div>
           <div class="body"><div id="funnel"></div>
             <p class="note">Counted from approval.db, rejected.jsonl, orders.jsonl and paper_fills.jsonl.
               Each journal spans every session that wrote to it, so the stages are totals, not one
               session's path.</p></div>
         </section>
         <section aria-label="Sessions ranked">
-          <div class="head">SESSIONS BY SORTINO / MAXDD <span class="n" id="rank-n"></span>
-            <button class="link" id="rank-table" aria-pressed="false">TABLE</button></div>
+          <div class="head">Sessions by Sortino / max DD <span class="n" id="rank-n"></span>
+            <button class="link" id="rank-table" aria-pressed="false">Show table</button></div>
           <div class="body"><div id="rank"></div><div id="rank-tbl" hidden class="wrap"></div>
             <p class="note">Primary objective is sortino_over_dd; Sharpe is reference only. Ranked over
               the fit sessions only: a session that never closed flat, or whose return is under 5bp,
               cannot produce a ratio worth ranking, so it is excluded rather than shown greyed.</p></div>
         </section>
         <section aria-label="Event tape">
-          <div class="head">EVENT TAPE <span class="n" id="tape-n">—</span></div>
+          <div class="head">Event tape <span class="n" id="tape-n">—</span></div>
           <div class="body"><div class="tape" id="tape"></div></div>
         </section>
         <section aria-label="Venue mix">
-          <div class="head">VENUE MIX <span class="n" id="ven-n"></span></div>
+          <div class="head">Venue mix <span class="n" id="ven-n"></span></div>
           <div class="body"><div id="ven"></div></div>
         </section>
         <section aria-label="What this record does not prove">
-          <div class="head">WHAT THIS RECORD DOES NOT PROVE</div>
+          <div class="head">What this record does not prove</div>
           <div class="body"><div class="wrap"><table><tbody>
             <tr><td>chain</td><td>none: the journals are plain appends, so an edit leaves no trace</td></tr>
             <tr><td>timestamps</td><td>host clock, unattested; the card has no clock</td></tr>
@@ -476,7 +506,7 @@
   <div id="v-graph" role="tabpanel" aria-labelledby="tab-graph" hidden>
     <div class="col">
       <section aria-label="Intel graph model">
-        <div class="head">INTEL GRAPH MODEL
+        <div class="head">Intel graph model
           <span class="n"><span id="g-edges">0</span> edges over <span id="g-nodes">0</span> nodes</span></div>
         <div class="body">
           <p class="gnote">Vertices are node <b>types</b>, not instances. As the journal grows, an
@@ -492,10 +522,10 @@
             </svg>
           </div>
           <div class="glegend">
-            <span><i class="gk-obs"></i>OBSERVATION</span>
-            <span><i class="gk-exec"></i>EXECUTION</span>
-            <span class="gth">THICKNESS = EDGE COUNT (log)</span>
-            <span class="gth">VERTEX AREA = DISTINCT NODES</span>
+            <span><i class="gk-obs"></i>Observation</span>
+            <span><i class="gk-exec"></i>Execution</span>
+            <span class="gth">Thickness = edge count (log)</span>
+            <span class="gth">Vertex area = distinct nodes</span>
           </div>
           <p class="gnote" id="g-excluded" hidden></p>
           <p class="gnote gwarn"><b>Thickness is edge count, never summed weight.</b>
@@ -506,8 +536,8 @@
           Per-predicate sums are listed below with their own units and are not compared.</p>
           <div class="tbl-wrap">
             <table id="g-tbl">
-              <thead><tr><th>SUBJECT</th><th>PREDICATE</th><th>OBJECT</th>
-                <th class="r">EDGES</th><th class="r">&Sigma; WEIGHT</th></tr></thead>
+              <thead><tr><th>Subject</th><th>Predicate</th><th>Object</th>
+                <th class="r">Edges</th><th class="r">&Sigma; weight</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -520,7 +550,7 @@
   <div id="v-oasis" role="tabpanel" aria-labelledby="tab-oasis" hidden>
     <div class="col">
       <section aria-label="OASIS debate record">
-        <div class="head">OASIS DEBATE RECORD <span class="n" id="oa-scope">—</span></div>
+        <div class="head">Oasis debate record <span class="n" id="oa-scope">—</span></div>
         <div class="body">
           <p class="gnote">Two records. Simulation runs come back from the OASIS VM and are ingested into
           <span class="mono">state/oasis_runs.jsonl</span>; the specialist/adversary debate would read
@@ -538,7 +568,7 @@
   <div id="v-ib" role="tabpanel" aria-labelledby="tab-ib" hidden>
     <div class="col">
       <section aria-label="IB derivatives access">
-        <div class="head">IB DERIVATIVES ACCESS <span class="n" id="ib-scope">—</span></div>
+        <div class="head">IB derivatives access <span class="n" id="ib-scope">—</span></div>
         <div class="body">
           <p class="gnote">The IB futures book needs its own TWS or IB Gateway login with a listening
           port. This tab probes the ports at the moment the shim answers, so it is only drawn from a
@@ -555,20 +585,20 @@
   <div id="v-atlas" role="tabpanel" aria-labelledby="tab-atlas" hidden>
     <div class="col">
       <section aria-label="Evidence atlas controls">
-        <div class="head">EVIDENCE ATLAS · <span id="mt-defined">0</span> DEFINED METERS
+        <div class="head">Evidence atlas · <span id="mt-defined">0</span> defined meters
           <span class="n"><span id="mt-count">0</span> readings in snapshot</span></div>
         <div class="body">
           <div class="mt-bar">
             <select id="mt-mode" aria-label="Snapshot"></select>
-            <label class="file">LOAD MEASURED SNAPSHOT
-              <input id="mt-upload" type="file" accept="application/json,.json" hidden></label>
-            <input id="mt-search" placeholder="find a meter…" aria-label="Find a meter">
-            <button id="mt-print">PRINT / SAVE PDF</button>
+            <label class="file">Load measured snapshot
+              <input id="mt-upload" class="vh" type="file" accept="application/json,.json"></label>
+            <label class="mt-find" for="mt-search">Find a meter <input id="mt-search" type="search" placeholder="e.g. drawdown"></label>
+            <button id="mt-print">Print or save PDF</button>
             <div class="mt-legend">
-              <span><i id="lg-obs"></i>OBSERVED</span>
-              <span><i id="lg-stale"></i>STALE</span>
-              <span><i id="lg-hist"></i>HISTORICAL</span>
-              <span><i id="lg-none"></i>NO DATA · NO NEEDLE</span>
+              <span><i id="lg-obs"></i>Observed</span>
+              <span><i id="lg-stale"></i>Stale</span>
+              <span><i id="lg-hist"></i>Historical</span>
+              <span><i id="lg-none"></i>No data · no needle</span>
             </div>
           </div>
           <p class="note" id="mt-notice"></p>
@@ -576,12 +606,12 @@
         </div>
       </section>
       <section aria-label="Chart query">
-        <div class="head">CHART QUERY · ASK IN PLAIN WORDS<span class="n" id="mt-ask-src"></span></div>
+        <div class="head">Chart query · ask in plain words<span class="n" id="mt-ask-src"></span></div>
         <div class="body">
           <form class="mt-ask" id="mt-ask" role="search" autocomplete="off">
             <input id="mt-q" maxlength="300" aria-label="Chart request"
                    placeholder="e.g. drawdown over the last 6 hours · accepted vs declined today · meter 88">
-            <button type="submit">CHART</button>
+            <button type="submit">Draw chart</button>
           </form>
           <div class="mt-eg" id="mt-eg"></div>
           <div id="mt-answer" aria-live="polite"></div>
@@ -589,7 +619,7 @@
       </section>
       <div class="mt-grid" id="mt-grid"></div>
       <section aria-label="What the atlas does not claim">
-        <div class="head">WHAT THE ATLAS DOES NOT CLAIM</div>
+        <div class="head">What the atlas does not claim</div>
         <div class="body"><p class="note">The catalogue states what the code <b>defines</b>, not what has
           been observed: a meter with no measurement is drawn neutral and without a needle, and no value is
           substituted for it. Bounded meters print their endpoints; unbounded quantities show numbers only;
@@ -615,17 +645,18 @@
 </div>
 
 <div class="takeover" id="takeover" hidden>
-  <div class="card-prompt" role="dialog" aria-modal="true" aria-labelledby="tk-sym">
-    <div class="ribbon" id="tk-ribbon">DEMO — NOT A REAL PROMPT</div>
-    <div class="order"><span class="side buy" id="tk-side">BUY</span><span class="sym" id="tk-sym">—</span>
+  <div class="card-prompt" role="dialog" aria-modal="true" aria-labelledby="tk-sym" aria-describedby="tk-ribbon" tabindex="-1">
+    <div class="tk-top"><div class="ribbon" id="tk-ribbon">Demo — not a real prompt</div>
+      <button type="button" class="tk-close" id="tk-close">Close prompt</button></div>
+    <div class="order"><span class="side buy" id="tk-side">Buy</span><span class="sym" id="tk-sym">—</span>
       <span class="qty" id="tk-qty">—</span><span class="venue" id="tk-venue">—</span></div>
     <dl class="kv">
-      <dt>HASH</dt><dd class="hash" id="tk-hash">—</dd>
-      <dt>ENTRY</dt><dd id="tk-entry">—</dd>
-      <dt>NOTIONAL</dt><dd id="tk-notional">—</dd>
-      <dt>RISK</dt><dd id="tk-risk">—</dd>
-      <dt>STRATEGY</dt><dd id="tk-strategy">—</dd>
-      <dt>ACCOUNT</dt><dd id="tk-account">—</dd>
+      <dt>Hash</dt><dd class="hash" id="tk-hash">—</dd>
+      <dt>Entry</dt><dd id="tk-entry">—</dd>
+      <dt>Notional</dt><dd id="tk-notional">—</dd>
+      <dt>Risk</dt><dd id="tk-risk">—</dd>
+      <dt>Strategy</dt><dd id="tk-strategy">—</dd>
+      <dt>Account</dt><dd id="tk-account">—</dd>
     </dl>
     <p class="note" id="tk-thesis" hidden></p>
     <div id="tk-intel" hidden></div>
@@ -640,7 +671,7 @@
   <h3 id="mt-dtitle"></h3>
   <dl id="mt-dbody"></dl>
   <div id="mt-dbi"></div>
-  <div class="close"><button id="mt-close">CLOSE</button></div>
+  <div class="close"><button id="mt-close">Close</button></div>
 </dialog>
 
 <script>
@@ -676,18 +707,18 @@ document.addEventListener("pointerout", (e) => { if (e.target.closest("[data-tip
 const KS_PCT = (DATA.kill_switch || {}).threshold_pct;
 const NOFIT = "no session closed flat yet";
 $("kpis").innerHTML = [
-  m ? { l: "SORTINO / MAXDD", v: fmt(m.sod, 1), sub: "primary objective", lead: true, sign: m.sod }
-    : { l: "SORTINO / MAXDD", v: "—", sub: NOFIT, lead: true },
-  m ? { l: "SORTINO", v: fmt(m.sortino, 2), sub: "365d, downside only", sign: m.sortino }
-    : { l: "SORTINO", v: "—", sub: NOFIT },
-  m ? { l: "SHARPE", v: fmt(m.sharpe, 2), sub: "reference only", ref: true }
-    : { l: "SHARPE", v: "—", sub: "reference only", ref: true },
-  { l: "MAX DRAWDOWN", v: m ? pct(m.maxdd, 3) : "—",
+  m ? { l: "Sortino / max DD", v: fmt(m.sod, 1), sub: "primary objective", lead: true, sign: m.sod }
+    : { l: "Sortino / max DD", v: "—", sub: NOFIT, lead: true },
+  m ? { l: "Sortino", v: fmt(m.sortino, 2), sub: "365d, downside only", sign: m.sortino }
+    : { l: "Sortino", v: "—", sub: NOFIT },
+  m ? { l: "Sharpe", v: fmt(m.sharpe, 2), sub: "reference only", ref: true }
+    : { l: "Sharpe", v: "—", sub: "reference only", ref: true },
+  { l: "Max drawdown", v: m ? pct(m.maxdd, 3) : "—",
     sub: Number.isFinite(KS_PCT) ? `kill-switch at ${KS_PCT.toFixed(1)}%` : "kill-switch threshold unread" },
   T.profit_factor !== null && T.n
-    ? { l: "PROFIT FACTOR", v: fmt(T.profit_factor, 2), sub: `${T.n} closed trades`, sign: T.profit_factor - 1 }
-    : { l: "PROFIT FACTOR", v: "—", sub: T.n ? `${T.n} closed, no losing trade` : "no closed round trip" },
-  { l: "FILLS JOURNALLED", v: String(DATA.fill_count), sub: `${DATA.session_count} sessions` },
+    ? { l: "Profit factor", v: fmt(T.profit_factor, 2), sub: `${T.n} closed trades`, sign: T.profit_factor - 1 }
+    : { l: "Profit factor", v: "—", sub: T.n ? `${T.n} closed, no losing trade` : "no closed round trip" },
+  { l: "Fills journalled", v: String(DATA.fill_count), sub: `${DATA.session_count} sessions` },
 ].map((k) => `<div class="kpi${k.lead ? " lead" : ""}${k.ref ? " ref" : ""}"><div class="l">${k.l}</div>
     <div class="v ${k.sign === undefined ? "" : k.sign >= 0 ? "pos" : "neg"}">${k.v}</div>
     <div class="sub">${k.sub}</div></div>`).join("");
@@ -698,7 +729,7 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
   const sc = DATA.scope;
   $("scope-n").textContent = `${sc.sessions_used} of ${sc.sessions_seen} sessions`;
   $("scope").innerHTML = `<div class="wrap"><table>
-    <thead><tr><th>COVERED</th><th class="num">SESSIONS</th><th>EXCLUDED, AND WHY</th><th class="num">N</th></tr></thead>
+    <thead><tr><th>Covered</th><th class="num">Sessions</th><th>Excluded, and why</th><th class="num">N</th></tr></thead>
     <tbody>
       <tr><td>closed flat, ${sc.sessions_used} ranked</td><td class="num">${sc.sessions_used}</td>
         <td>${sc.excluded[0] ? sc.excluded[0][0] : "—"}</td>
@@ -718,7 +749,7 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
     $("curve-span").textContent = "";
     $("curve-table").hidden = true;
     return emptyNote("curve", "No session has closed flat with enough marks to draw. The equity of the "
-      + "session running now is on the APPROVALS tab's live strip; it joins this chart once it closes flat.");
+      + "session running now is on the Approvals tab's live strip; it joins this chart once it closes flat.");
   }
   const pts = DATA.curve.points, W = 640, H = 138, DH = 46, L = 50, R = 12, Tp = 8, B = 14;
   const eq = pts.map((p) => p[1]), dd = pts.map((p) => p[2] || 0);
@@ -754,7 +785,7 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
   svg.querySelector("#hit").addEventListener("pointerleave", () => {
     hideTip(); cross.setAttribute("x1", -9); cross.setAttribute("x2", -9);
   });
-  $("curve-tbl").innerHTML = `<table><thead><tr><th>TIME</th><th class="num">EQUITY</th><th class="num">DD</th></tr></thead><tbody>${
+  $("curve-tbl").innerHTML = `<table><thead><tr><th>Time</th><th class="num">Equity</th><th class="num">DD</th></tr></thead><tbody>${
     pts.map((p) => `<tr><td>${p[0]}</td><td class="num">${fmt(p[1])}</td><td class="num">${pct(p[2] || 0, 3)}</td></tr>`).join("")}</tbody></table>`;
 })();
 
@@ -775,7 +806,7 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
         <text class="tick" x="0" y="${y + 9}">${r.sym}</text>
         <text class="dlabel" x="${W - 2}" y="${y + 9}" text-anchor="end">${fmt(r.pnl, 0)}</text>`;
     }).join("")}</svg>`;
-  $("attr-tbl").innerHTML = `<table><thead><tr><th>SYMBOL</th><th class="num">REALISED</th><th class="num">FILLS</th></tr></thead><tbody>${
+  $("attr-tbl").innerHTML = `<table><thead><tr><th>Symbol</th><th class="num">Realised</th><th class="num">Fills</th></tr></thead><tbody>${
     rows.map((r) => `<tr><td>${r.sym}</td><td class="num">${fmt(r.pnl)}</td><td class="num">${r.fills}</td></tr>`).join("")}</tbody></table>`;
 })();
 
@@ -797,7 +828,7 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
 /* ---------------- risk/return plane ---------------- */
 (function plane() {
   const rows = DATA.plane;          // the builder has already dropped anything unfit to plot
-  if (!rows.length) { $("plane-n").textContent = "0 sessions"; return emptyNote("plane", "No session is fit to plot — see SCOPE above."); }
+  if (!rows.length) { $("plane-n").textContent = "0 sessions"; return emptyNote("plane", "No session is fit to plot — see Scope above."); }
   const W = 440, H = 230, L = 42, R = 14, Tp = 12, B = 30;
   const ddMax = Math.max(...rows.map((r) => r.dd)) * 1.15 || 0.01;
   const sAbs = Math.max(...rows.map((r) => Math.abs(r.sortino))) * 1.15 || 1;
@@ -809,8 +840,8 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
     <line class="grid" x1="${L}" x2="${L}" y1="${Tp}" y2="${H - B}"/>
     ${[0.25, 0.5, 0.75, 1].map((f) => `<text class="tick" x="${x(ddMax * f).toFixed(1)}" y="${H - B + 12}" text-anchor="middle">${pct(ddMax * f, 2)}</text>`).join("")}
     ${[-sAbs / 2, 0, sAbs / 2].map((v) => `<text class="tick" x="${L - 5}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${fmt(v, 1)}</text>`).join("")}
-    <text class="axis" x="${(L + (W - R)) / 2}" y="${H - 4}" text-anchor="middle">MAX DRAWDOWN →</text>
-    <text class="axis" x="${L - 34}" y="${Tp + 4}" >SORTINO ↑</text>
+    <text class="axis" x="${(L + (W - R)) / 2}" y="${H - 4}" text-anchor="middle">Max drawdown →</text>
+    <text class="axis" x="${L - 34}" y="${Tp + 4}" >Sortino ↑</text>
     ${rows.map((r) => {
       const rad = 3 + Math.sqrt(r.rows) * 0.5;
       const fill = r.sortino >= 0 ? "var(--s3)" : "var(--s8)";
@@ -851,9 +882,9 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
 (function trades() {
   $("tr-n").textContent = `${T.n} closed · ${T.open_now} excluded`;
   $("trade-kpis").innerHTML = [
-    { l: "WIN RATE", v: pct(T.win_rate, 0), sub: `${T.wins}W / ${T.losses}L` },
-    { l: "EXPECTANCY", v: fmt(T.expectancy, 2), sub: "per closed trade", sign: T.expectancy },
-    { l: "MEDIAN HOLD", v: `${fmt(T.median_mins, 0)}m`, sub: "open to flat" },
+    { l: "Win rate", v: pct(T.win_rate, 0), sub: `${T.wins}W / ${T.losses}L` },
+    { l: "Expectancy", v: fmt(T.expectancy, 2), sub: "per closed trade", sign: T.expectancy },
+    { l: "Median hold", v: `${fmt(T.median_mins, 0)}m`, sub: "open to flat" },
   ].map((k) => `<div class="kpi"><div class="l">${k.l}</div>
       <div class="v ${k.sign === undefined ? "" : k.sign >= 0 ? "pos" : "neg"}">${k.v}</div>
       <div class="sub">${k.sub}</div></div>`).join("");
@@ -880,7 +911,7 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
 /* ---------------- activity heatmap ---------------- */
 (function heat() {
   if (!DATA.heat.cells.length) { $("heat-n").textContent = "no fills"; return emptyNote("heat", "paper_fills.jsonl holds no fill."); }
-  const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const W = 440, cell = 15, L = 34, Tp = 14, H = Tp + 7 * cell + 16;
   const grid = new Map(DATA.heat.cells.map(([d, h, n]) => [`${d}-${h}`, n]));
   const steps = ["var(--q1)", "var(--q2)", "var(--q3)", "var(--q4)", "var(--q5)", "var(--q6)"];
@@ -896,14 +927,14 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
           height="${cell - 1.5}" rx="2" fill="${step}" stroke="var(--line)" stroke-width="${n ? 0 : 0.5}"
           data-tip="${d} ${String(hh).padStart(2, "0")}:00   ${n} fills"/>`;
       }).join("")}`).join("")}
-    <text class="axis" x="${L}" y="${H - 2}">HOUR, UTC →</text></svg>`;
+    <text class="axis" x="${L}" y="${H - 2}">Hour, UTC →</text></svg>`;
 })();
 
 /* ---------------- strategy table ---------------- */
 (function strat() {
   $("strat-n").textContent = `${DATA.strategies.length} strategies`;
-  $("strat").innerHTML = `<table><thead><tr><th>STRATEGY</th><th class="num">INTENTS</th>
-    <th class="num">ACCEPTED</th><th class="num">RATE</th><th>TOP REFUSAL</th></tr></thead><tbody>${
+  $("strat").innerHTML = `<table><thead><tr><th>Strategy</th><th class="num">Intents</th>
+    <th class="num">Accepted</th><th class="num">Rate</th><th>Top refusal</th></tr></thead><tbody>${
     DATA.strategies.map((s) => `<tr><td>${s.name}</td><td class="num">${s.n}</td><td class="num">${s.acc}</td>
       <td class="num">${pct(s.rate, 0)}</td><td>${s.top || "—"}</td></tr>`).join("")}</tbody></table>`;
 })();
@@ -941,8 +972,8 @@ $("prov").textContent = `paper_equity.csv · paper_fills.jsonl · orders.jsonl �
         <text class="tick" x="0" y="${y + 10}">${r.sid}</text>
         <text class="dlabel" x="${W - 2}" y="${y + 10}" text-anchor="end">${fmt(r.sod, 0)}</text>`;
     }).join("")}</svg>`;
-  $("rank-tbl").innerHTML = `<table><thead><tr><th>SESSION</th><th class="num">SOD</th><th class="num">SORTINO</th>
-    <th class="num">SHARPE</th><th class="num">MAXDD</th><th class="num">RET</th><th class="num">REALISED</th></tr></thead><tbody>${
+  $("rank-tbl").innerHTML = `<table><thead><tr><th>Session</th><th class="num">SOD</th><th class="num">Sortino</th>
+    <th class="num">Sharpe</th><th class="num">Max DD</th><th class="num">Ret</th><th class="num">Realised</th></tr></thead><tbody>${
     rows.map((r) => `<tr><td>${r.sid}</td><td class="num">${fmt(r.sod, 1)}</td>
       <td class="num">${fmt(r.sortino, 2)}</td><td class="num">${fmt(r.sharpe, 2)}</td>
       <td class="num">${pct(r.maxdd, 3)}</td><td class="num">${pct(r.ret, 3)}</td>
@@ -958,8 +989,8 @@ const IG = DATA.integrity;
   $("chain-chip").innerHTML = !L.present ? "chain <b>none — plain journals</b>"
     : bad.length ? `chain <b class="neg">${bad.length} stream(s) FAIL</b>` : "chain <b>verified at build</b>";
   $("ledger").innerHTML = L.present
-    ? `<div class="wrap"><table><thead><tr><th>STREAM</th><th class="num">ROWS</th><th>FIRST</th><th>LAST</th>
-        <th>CHAIN</th><th class="num">CARD SIGS</th></tr></thead><tbody>${C.map((c) => `<tr>
+    ? `<div class="wrap"><table><thead><tr><th>Stream</th><th class="num">Rows</th><th>First</th><th>Last</th>
+        <th>Chain</th><th class="num">Card sigs</th></tr></thead><tbody>${C.map((c) => `<tr>
         <td class="mono">${esc(c.stream)}</td><td class="num">${c.rows}</td><td class="mono">${esc(c.first)}</td>
         <td class="mono">${esc(c.last)}</td><td>${c.ok ? "ok" : `<span class="neg">${esc(c.reason)}</span>`}</td>
         <td class="num">${c.signatures_ok}${c.signatures_bad ? ` <span class="neg">/ ${c.signatures_bad} FAIL</span>` : ""}</td>
@@ -1005,14 +1036,15 @@ const A = DATA.approvals;
   const W = 420, H = 30, rows = order.map(([k, c]) => [k, A.verdicts[k] || 0, c]);
   let x = 0;
   $("verd-n").textContent = total + " decided prompts";
-  $("verdict").innerHTML = `<svg viewBox="0 0 ${W} ${H + 26}" role="img" aria-label="Verdict mix">
+  $("verdict").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verdict mix">
     ${rows.map(([k, n, c]) => {
       const w = (n / total) * W, r = `<rect x="${x.toFixed(1)}" y="0" width="${Math.max(0, w - 2).toFixed(1)}"
-        height="${H}" rx="3" fill="${c}" data-tip="${k}  ${n} of ${total}  ${((n / total) * 100).toFixed(0)}%"/>
-        <text class="dlabel" x="${(x + 4).toFixed(1)}" y="${H + 13}">${k} ${n}</text>
-        <text class="tick" x="${(x + 4).toFixed(1)}" y="${H + 24}">${((n / total) * 100).toFixed(0)}%</text>`;
+        height="${H}" rx="3" fill="${c}" data-tip="${k}  ${n} of ${total}  ${((n / total) * 100).toFixed(0)}%"/>`;
       x += w; return r;
-    }).join("")}</svg>`;
+    }).join("")}</svg>
+    <div class="legend" style="margin:8px 0 0">${rows.map(([k, n, c]) =>
+      `<span><i style="background:${c}"></i>${k} <b style="color:var(--ink);font-weight:500">${n}</b>
+        · ${((n / total) * 100).toFixed(0)}%</span>`).join("")}</div>`;
   $("verd-note").textContent = `${A.verdicts.EXPIRED || 0} prompts expired unanswered — each one is a `
     + `trade the desk intended and nobody approved. Accepted notional ${fmt(A.notional, 0)} across `
     + `${A.verdicts.ACCEPT || 0} approvals; prompt mode${A.modes.length === 1 ? "" : "s"} on record: `
@@ -1020,7 +1052,7 @@ const A = DATA.approvals;
 })();
 
 (function latency() {
-  const rows = A.decided, W = 420, H = 118, L = 28, R = 12, Tp = 10, B = 24;
+  const rows = A.decided, W = 420, H = 130, L = 28, R = 12, Tp = 10, B = 36;
   if (!rows.length) { $("lat-n").textContent = "nothing decided";
     $("lat-note").textContent = A.expired_rows ? `${A.expired_rows} expired; ${A.expired_note}` : "";
     return emptyNote("latency", "No prompt has been accepted or declined, so there is no response time to draw."); }
@@ -1037,19 +1069,22 @@ const A = DATA.approvals;
   $("latency").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Card response time against the granted TTL">
     <rect x="${L}" y="${Tp - 4}" width="${(W - L - R).toFixed(1)}" height="${H - Tp - B + 8}" rx="3"
           fill="var(--line)" fill-opacity="0.35" data-tip="TTL granted: ${ttl}s"/>
-    ${[0, 1, 5, 30, 120].filter((v) => v <= maxS).map((v) => `<line class="grid" x1="${x(v).toFixed(1)}"
-      x2="${x(v).toFixed(1)}" y1="${Tp - 4}" y2="${H - B + 4}"/>
-      <text class="tick" x="${x(v).toFixed(1)}" y="${H - B + 15}" text-anchor="middle">${v}s</text>`).join("")}
+    ${(() => { let last = -1e9; return [0, 1, 5, 30, 120].filter((v) => v <= maxS).map((v) => {
+      const tx = x(v), lab = tx - last >= 30;            // a label needs ~30 units clear of the last one
+      if (lab) last = tx;
+      return `<line class="grid" x1="${tx.toFixed(1)}" x2="${tx.toFixed(1)}" y1="${Tp - 4}" y2="${H - B + 4}"/>`
+        + (lab ? `<text class="tick" x="${tx.toFixed(1)}" y="${H - B + 17}" text-anchor="middle">${v}s</text>` : "");
+    }).join(""); })()}
     ${lanes.map((r) => `<circle cx="${x(r.s).toFixed(1)}" cy="${r.y.toFixed(1)}" r="4"
       fill="${r.v === "ACCEPT" ? "var(--s3)" : "var(--s8)"}" stroke="var(--surface)" stroke-width="1.5"
       data-tip="${r.sym}  ${r.v}  ${r.s}s of ${r.ttl}s (${(r.use * 100).toFixed(1)}%)"/>`).join("")}
-    <text class="axis" x="${L}" y="${H - 2}">RESPONSE TIME, LOG-FREE LINEAR SCALE</text></svg>`;
+    <text class="axis" x="${L}" y="${H - 2}">Response time, log-free linear scale</text></svg>`;
 })();
 
 (function reverify() {
   $("reverify").innerHTML = [
-    { l: "RE-VERIFIABLE", v: String(A.signed), sub: "signature on file", sign: A.signed },
-    { l: "VERDICT ONLY", v: String(A.unsigned_decided), sub: "no signature on file", sign: -1 },
+    { l: "Re-verifiable", v: String(A.signed), sub: "signature on file", sign: A.signed },
+    { l: "Verdict only", v: String(A.unsigned_decided), sub: "no signature on file", sign: -1 },
   ].map((k) => `<div class="kpi"><div class="l">${k.l}</div>
     <div class="v ${k.sign >= 0 ? "pos" : "neg"}">${k.v}</div><div class="sub">${k.sub}</div></div>`).join("");
   $("reverify-note").textContent = A.signature_column
@@ -1061,7 +1096,7 @@ const A = DATA.approvals;
 
 (function cards() {
   $("cards-n").textContent = A.cards.length + " registered";
-  $("cards").innerHTML = `<table><thead><tr><th>CARD</th><th>REGISTERED</th><th>STATUS</th></tr></thead>
+  $("cards").innerHTML = `<table><thead><tr><th>Card</th><th>Registered</th><th>Status</th></tr></thead>
     <tbody>${A.cards.map((c) => `<tr><td>${c.id}</td><td>${c.created}</td>
       <td>${c.revoked ? "revoked " + c.revoked : "active"}</td></tr>`).join("")}</tbody></table>`;
 })();
@@ -1151,12 +1186,12 @@ function renderPending() {
     return;
   }
   $("pending").innerHTML = rows.map((r) => `<div class="prompt-row" style="display:grid;
-      grid-template-columns:auto 1fr auto auto;gap:9px;align-items:baseline;padding:7px 0;
-      border-top:1px solid var(--line);font-family:var(--mono)">
+      grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px 12px;align-items:baseline;padding:8px 0;
+      border-top:1px solid var(--line)">
     <span class="side ${r.action === "BUY" ? "buy" : "sell"}">${esc(r.action)}</span>
-    <span><b style="font-size:14px">${esc(r.symbol)}</b> <span style="color:var(--muted)">${
+    <span><b style="font-size:16px">${esc(r.symbol)}</b> <span style="color:var(--muted)">${
       esc(String(r.shares))} · ${esc(r.strategy)} · ${esc(r.broker)}</span></span>
-    <span class="hash" style="font-size:13px">${esc(r.fingerprint)}</span>
+    <span class="hash" style="font-size:14px">${esc(r.fingerprint)}</span>
     <span class="pill">${secsLeft(r.expires_at)}s</span></div>`).join("");
 }
 
@@ -1174,19 +1209,19 @@ function renderLiveStrip() {
     ? "session " + String(s.session_id).slice(0, 8)
     : "whole approval store — the shim reports no session id";
   $("live-kpis").innerHTML = [
-    cell("SESSION EQUITY", Number.isFinite(s.session_equity) ? money(s.session_equity, 0) : unknown("session_equity"),
+    cell("Session equity", Number.isFinite(s.session_equity) ? money(s.session_equity, 0) : unknown("session_equity"),
          "peak " + (Number.isFinite(s.peak_equity) ? money(s.peak_equity, 0) : "—"), "lead"),
-    cell("MAX DRAWDOWN", Number.isFinite(s.max_drawdown_pct) ? s.max_drawdown_pct.toFixed(2) + "%" : unknown("max_drawdown_pct"),
+    cell("Max drawdown", Number.isFinite(s.max_drawdown_pct) ? s.max_drawdown_pct.toFixed(2) + "%" : unknown("max_drawdown_pct"),
          s.session_id ? "this session, worst mark" : "no mark yet"),
-    cell("PENDING", s.intents_pending ?? 0, "awaiting the card"),
-    cell("ACCEPTED / DECLINED", `${s.intents_approved ?? 0} / ${s.intents_declined ?? 0}`,
+    cell("Pending", s.intents_pending ?? 0, "awaiting the card"),
+    cell("Accepted / declined", `${s.intents_approved ?? 0} / ${s.intents_declined ?? 0}`,
          `${s.intents_expired ?? 0} expired · ${esc(s.prompt_scope || "store to date")}`),
-    cell("CARD RESPONSE", Number.isFinite(s.avg_ttl_response)
+    cell("Card response", Number.isFinite(s.avg_ttl_response)
          ? s.avg_ttl_response.toFixed(1) + "s" : "—",
          Number.isFinite(s.avg_ttl_response) ? "median, decided prompts" : "nothing decided yet"),
     /* scoped to the session's marks when it has any; otherwise every row in rejected.jsonl,
        and the label says which rather than implying the count began at launch */
-    cell("GATE DENIALS · " + (s.gate_scope && s.gate_scope !== "journal to date" ? "SESSION" : "JOURNAL"), s.gate_rejections ?? 0,
+    cell("Gate denials · " + (s.gate_scope && s.gate_scope !== "journal to date" ? "session" : "journal"), s.gate_rejections ?? 0,
          esc((s.last_gate_reason || "none recorded").slice(0, 38))),
   ].join("");
   $("live-note").textContent = miss.size
@@ -1212,15 +1247,15 @@ async function paintIntel(p) {
   const list = (title, items, cls) => items && items.length
     ? `<section><h4>${title}</h4><ul>${items.map((x) => `<li class="${cls || ""}">${esc(x)}</li>`).join("")}</ul></section>` : "";
   const ovl = Object.entries(w.overlay_snapshot || {}).map(([k, v]) => `${OVL_LABELS[k] || k}: ${fmt(v, Number.isInteger(v) ? 0 : 2)}`);
-  const html = list("WHY THIS TRADE", w.reason_clauses) + list("SIZING CHAIN", w.sizing_chain)
-    + list("INTEL OVERLAY", ovl) + list("WARNINGS", w.warnings, "warn");
+  const html = list("Why this trade", w.reason_clauses) + list("Sizing chain", w.sizing_chain)
+    + list("Intel overlay", ovl) + list("Warnings", w.warnings, "warn");
   if (!html) return;
   box.innerHTML = html;
   box.hidden = false;
 }
 
 function showLivePrompt(p) {
-  $("tk-ribbon").textContent = "LIVE PROMPT · SIGN ON THE CARD";
+  $("tk-ribbon").textContent = "Live prompt · sign on the card";
   $("tk-ribbon").className = "ribbon live";
   $("tk-side").textContent = p.action;
   $("tk-side").className = "side " + (p.action === "BUY" ? "buy" : "sell");
@@ -1238,7 +1273,7 @@ function showLivePrompt(p) {
   $("tk-acts").innerHTML = `<p class="queued" style="grid-column:1/-1">This panel shows the prompt;
     it does not answer it. Compare the fingerprint above with the card's screen and press ACCEPT or
     DECLINE there — a verdict counts because the card signed it.</p>`;
-  $("takeover").hidden = false;
+  openTakeover();
   LIVE.shown = p.intent_id;
   paintIntel(p);
 }
@@ -1246,10 +1281,10 @@ function showLivePrompt(p) {
 function paintTakeoverTtl() {
   if (!LIVE.shown) return;
   const p = LIVE.prompts.find((x) => x.intent_id === LIVE.shown);
-  if (!p) { $("takeover").hidden = true; LIVE.shown = ""; return; }
+  if (!p) { closeTakeover(); LIVE.shown = ""; return; }
   const left = secsLeft(p.expires_at);
   const ttl = Math.max(1, Math.round((Date.parse(p.expires_at) - Date.parse(p.issued_at)) / 1000));
-  $("tk-left").textContent = left > 0 ? left + "s" : "EXPIRED";
+  $("tk-left").textContent = left > 0 ? left + "s" : "Expired";
   $("tk-meter").style.width = (left / ttl) * 100 + "%";
   $("tk-meter").style.background = left <= 15 ? "var(--crit)" : "var(--warn)";
   $("tk-queued").textContent = LIVE.prompts.length > 1
@@ -1271,7 +1306,7 @@ async function pollShim() {
     LIVE.at = Date.now();
     const next = LIVE.prompts[0];
     if (next && next.intent_id !== LIVE.shown && !LIVE.dismissed.has(next.intent_id)) showLivePrompt(next);
-    if (!next && LIVE.shown) { $("takeover").hidden = true; LIVE.shown = ""; }
+    if (!next && LIVE.shown) { closeTakeover(); LIVE.shown = ""; }
   } catch (e) {
     LIVE.on = false;
     LIVE.err = e.status === 401 ? "the shim rejected the token" : e.message;
@@ -1287,7 +1322,7 @@ async function pollShim() {
    chip says whether this page is showing a live link or the last build. */
 const KS = DATA.kill_switch || { halted: false };
 $("kill-chip").innerHTML = KS.halted
-  ? `kill-switch <b style="color:var(--crit)">HALTED</b>`
+  ? `kill-switch <b style="color:var(--crit)">halted</b>`
   : `kill-switch <b style="color:var(--good)">clear</b>`;
 if (KS.halted && KS.reason) $("kill-chip").title = KS.reason;
 const CARDS = (DATA.approvals.cards || []).filter((c) => !c.revoked);
@@ -1295,8 +1330,8 @@ $("card-chip").innerHTML = CARDS.length
   ? `card <b>${esc(CARDS[0].id)}</b>${CARDS.length > 1 ? ` +${CARDS.length - 1}` : ""}`
   : `card <b style="color:var(--muted)">none registered</b>`;
 $("mode-chip").textContent = SHIM
-  ? "LIVE LINK · READ-ONLY · THE CARD SIGNS"
-  : "BUILT FROM THE JOURNAL · NO LIVE LINK";
+  ? "Live link · read-only · the card signs"
+  : "Built from the journal · no live link";
 $("mode-stat").innerHTML = DATA.mode ? `mode <b>${esc(DATA.mode)}</b>` : `mode <b style="color:var(--muted)">unread</b>`;
 $("mode-stat").title = DATA.mode ? "The mode of the newest row in orders.jsonl at build time." : "orders.jsonl holds no row.";
 
@@ -1313,7 +1348,7 @@ if (SHIM) {
    the record does. Without a link and without a record, the panel shows nothing at all. */
 function showReplayPrompt(r) {
   $("tk-intel").hidden = true;
-  $("tk-ribbon").textContent = "REPLAY · A PROMPT FROM THE RECORD, ALREADY DECIDED";
+  $("tk-ribbon").textContent = "Replay · a prompt from the record, already decided";
   $("tk-ribbon").className = "ribbon";
   $("tk-side").textContent = r.action;
   $("tk-side").className = "side " + (String(r.action).toUpperCase() === "BUY" ? "buy" : "sell");
@@ -1337,7 +1372,7 @@ function showReplayPrompt(r) {
     ${r.signed ? "signature retained, re-verifiable offline" : "verdict only, no signature on file"} ·
     ${esc(String(r.issued_at).slice(0, 19))}</p>`;
   $("tk-queued").textContent = "";
-  $("takeover").hidden = false;
+  openTakeover();
   LIVE.shown = "";
 }
 
@@ -1349,13 +1384,44 @@ function toastMsg(text) {
   setTimeout(() => toast?.remove(), 6000);
 }
 
+/* The prompt overlay is modal: opening it moves focus into it and remembers where focus was,
+   Tab stays inside it, and closing it (Escape, the close button, a click outside, or the prompt
+   leaving the queue) hands focus back. */
+let tkReturn = null;
+function openTakeover() {
+  const tk = $("takeover");
+  if (tk.hidden) {
+    tkReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    tk.hidden = false;
+  }
+  tk.querySelector(".card-prompt").focus();
+}
+function closeTakeover() {
+  const tk = $("takeover");
+  if (tk.hidden) return;
+  tk.hidden = true;
+  if (tkReturn && tkReturn.isConnected) tkReturn.focus();
+  tkReturn = null;
+}
 function dismissTakeover() {
   if (LIVE.shown) LIVE.dismissed.add(LIVE.shown);
   LIVE.shown = "";
-  $("takeover").hidden = true;
+  closeTakeover();
 }
 $("takeover").addEventListener("click", (e) => { if (e.target === $("takeover")) dismissTakeover(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") dismissTakeover(); });
+$("tk-close").addEventListener("click", dismissTakeover);
+document.addEventListener("keydown", (e) => {
+  if ($("takeover").hidden) return;
+  if (e.key === "Escape") { dismissTakeover(); return; }
+  if (e.key !== "Tab") return;
+  const box = $("takeover").querySelector(".card-prompt");
+  const f = [...box.querySelectorAll("button, a[href], input, select, textarea, [tabindex='0']")]
+    .filter((el) => !el.disabled && el.offsetParent !== null);
+  if (!f.length) { e.preventDefault(); box.focus(); return; }
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 
 $("show-prompt").addEventListener("click", () => {
   if (SHIM && LIVE.on) {
@@ -1381,7 +1447,7 @@ const MT_SNAPS = DATA.meter_snapshots || {};
 const tok = (name, fb) => (getComputedStyle(document.documentElement).getPropertyValue(name) || fb).trim();
 const MT_COLOR = { OBSERVED: tok("--accent", "#3fb8c4"), STALE: tok("--serious", "#ec835a"),
                    HISTORICAL: tok("--warn", "#fab219"), NONE: tok("--muted", "#7d99a3") };
-let mtRuntime = { mode: "NO RUNTIME DATA", readings: {} };
+let mtRuntime = { mode: "no runtime data", readings: {} };
 let MT_LIVE_NOTE = "";
 let mtSel = "runtime";
 
@@ -1389,7 +1455,7 @@ for (const [id, key] of [["lg-obs", "OBSERVED"], ["lg-stale", "STALE"],
                          ["lg-hist", "HISTORICAL"], ["lg-none", "NONE"]]) {
   $(id).style.background = MT_COLOR[key];
 }
-$("mt-mode").innerHTML = ['<option value="runtime">RUNTIME · no snapshot supplied</option>']
+$("mt-mode").innerHTML = ['<option value="runtime">Runtime · no snapshot supplied</option>']
   .concat(Object.entries(MT_SNAPS).map(([k, s]) => `<option value="${esc(k)}">${esc(s.label || k)}</option>`))
   .join("");
 
@@ -1431,11 +1497,11 @@ function mtNotice() {
   const snap = mtSnapshot();
   if (mtSel !== "runtime") return snap.notice || "";
   if (!Object.keys(mtRuntime.readings).length) {
-    if (MT_LIVE_NOTE) return "NO RUNTIME READINGS — " + MT_LIVE_NOTE;
-    return "NO RUNTIME SNAPSHOT — no account, market feed or device telemetry was supplied. The blank "
+    if (MT_LIVE_NOTE) return "No runtime readings — " + MT_LIVE_NOTE;
+    return "No runtime snapshot — no account, market feed or device telemetry was supplied. The blank "
       + "meters are the point: nothing is stood in for a measurement that was never taken.";
   }
-  return "LOCAL SNAPSHOT — " + (mtRuntime.mode || "snapshot")
+  return "Local snapshot — " + (mtRuntime.mode || "snapshot")
     + (mtRuntime.captured_at ? ", captured " + String(mtRuntime.captured_at).slice(0, 19) : "")
     + ". Per-reading timestamps, source scope and stale states are the file's own. This is a snapshot, "
     + "not a streaming connection.";
@@ -1463,7 +1529,7 @@ function mtRender() {
         <div class="mt-id">${esc(r.id)}</div><div class="mt-label">${esc(r.label)}</div>
         <div class="mt-val ${x ? "has" : ""}">${esc(v)}</div>
         <div class="mt-st">${esc(x ? (x.unit ?? r.unit) : r.unit)}</div>
-        <div class="mt-st">${esc(x ? x.status : "NO DATA")}</div>
+        <div class="mt-st">${esc(x ? x.status : "no data")}</div>
         <div class="mt-st">${esc(MT_BIND[r.id] ? MT_BIND[r.id].chart.toUpperCase() : "")}</div></button>`;
     }).join("");
     return `<section aria-label="${esc(g)}"><div class="head">${String(i + 1).padStart(2, "0")} ·
@@ -1479,18 +1545,18 @@ function mtShow(id) {
   const x = mtReading(r);
   $("mt-dtitle").textContent = r.id + " · " + r.label;
   const rows = {
-    GROUP: r.group,
-    DEFINITION: r.formula,
-    UNIT: (x && x.unit) || r.unit || "status",
-    SCALE: r.bounds ? `${r.bounds[0]} to ${r.bounds[1]}` : "no bounded gauge — unbounded quantity",
-    SUPPORT: r.support,
-    READING: x ? JSON.stringify(x, null, 2) : "no measurement in the selected snapshot",
-    SOURCE: r.source || "not located in production source",
-    CHART: MT_BIND[r.id] ? `${MT_BIND[r.id].chart} · ${MT_BIND[r.id].family} BI` : "no binding in this build",
+    Group: r.group,
+    Definition: r.formula,
+    Unit: (x && x.unit) || r.unit || "status",
+    Scale: r.bounds ? `${r.bounds[0]} to ${r.bounds[1]}` : "no bounded gauge — unbounded quantity",
+    Support: r.support,
+    Reading: x ? JSON.stringify(x, null, 2) : "no measurement in the selected snapshot",
+    Source: r.source || "not located in production source",
+    Chart: MT_BIND[r.id] ? `${MT_BIND[r.id].chart} · ${MT_BIND[r.id].family} BI` : "no binding in this build",
   };
   $("mt-dbody").innerHTML = Object.entries(rows)
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")
-    + (r.url ? `<dt>PINNED</dt><dd><a href="${esc(r.url)}" target="_blank" rel="noopener">`
+    + (r.url ? `<dt>Pinned</dt><dd><a href="${esc(r.url)}" target="_blank" rel="noopener">`
         + "open the source at the reviewed commit</a></dd>" : "");
   $("mt-detail").dataset.mt = r.id;
   $("mt-detail").showModal();
@@ -1540,7 +1606,7 @@ function mtValidate(d) {
 function mtAdopt(d, label) {
   mtRuntime = mtValidate(d);
   mtSel = "runtime";
-  $("mt-mode").options[0].textContent = "RUNTIME · " + label;
+  $("mt-mode").options[0].textContent = "Runtime · " + label;
   $("mt-mode").value = "runtime";
   mtRender();
 }
@@ -1731,8 +1797,8 @@ function biTable(reps, open) {
   const rows = reps.flatMap((r) => r.points.map((p) => `<tr><td>${esc(String(p[0]).slice(0, 19).replace("T", " "))}</td>
     <td>${esc(r.meter)}</td><td class="num">${esc(biNum(p[1], r.unit))}</td><td>${esc(biRef(p[2]))}</td></tr>`));
   if (!rows.length) return "";
-  return `${open ? "" : '<button class="bi-tog" type="button">TABLE VIEW</button>'}<div class="bi-tbl"${open ? "" : " hidden"}>
-    <table><thead><tr><th>TIME (UTC)</th><th>METER</th><th class="num">VALUE</th><th>JOURNAL ROW</th></tr></thead>
+  return `${open ? "" : '<button class="bi-tog" type="button">Show table</button>'}<div class="bi-tbl"${open ? "" : " hidden"}>
+    <table><thead><tr><th>Time (UTC)</th><th>Meter</th><th class="num">Value</th><th>Journal row</th></tr></thead>
     <tbody>${rows.join("")}</tbody></table></div>`;
 }
 
@@ -1776,7 +1842,7 @@ $("mt-dbi").addEventListener("click", (e) => {
   const w = e.target.closest("[data-win]");
   if (w) { biWindow = Number(w.dataset.win); mtBi($("mt-detail").dataset.mt); return; }
   const t = e.target.closest(".bi-tog");
-  if (t) { const tb = t.nextElementSibling; tb.hidden = !tb.hidden; t.textContent = tb.hidden ? "TABLE VIEW" : "HIDE TABLE"; }
+  if (t) { const tb = t.nextElementSibling; tb.hidden = !tb.hidden; t.textContent = tb.hidden ? "Show table" : "Hide table"; }
 });
 
 function mtAnswer(ans) {
@@ -1784,7 +1850,7 @@ function mtAnswer(ans) {
   const figs = q.agg ? S.map((s) => s.figure
       ? `${s.meter} ${s.label}: <b>${esc(biNum(s.figure.value, s.figure.unit))} ${esc(biUnit(s.figure.unit))}</b> (${esc(s.figure.how)})`
       : `${s.meter} ${s.label}: no '${esc(q.agg.replace("_", " "))}' figure in this window`).join(" · ") : "";
-  let html = `<p class="bi-read">READ AS <b>${S.map((s) => esc(s.meter + " " + s.label)).join(", ")}</b> · ${esc(q.window)}`
+  let html = `<p class="bi-read">Read as <b>${S.map((s) => esc(s.meter + " " + s.label)).join(", ")}</b> · ${esc(q.window)}`
     + `${q.agg ? " · figure " + esc(q.agg.replace("_", " ")) : ""} · ${esc(ans.layout)}</p>`
     + (figs ? `<p class="bi-read">${figs}</p>` : "");
   const obs = S.filter((s) => s.status === "OBSERVED");
@@ -1826,7 +1892,7 @@ async function mtAsk(text) {
   const why = body && (body.refused || body.detail) ? (body.refused || JSON.stringify(body.detail)) : "HTTP " + status;
   const cands = body && body.candidates && body.candidates.length
     ? `<div class="bi-cands">${body.candidates.map((c) => `<button class="bi-cand" type="button" data-q="${esc(c.label)}">${esc(c.meter)} ${esc(c.label)} · ${esc(c.group)}</button>`).join("")}</div>` : "";
-  out.innerHTML = `<p class="bi-none">NOT CHARTED · ${esc(why)}</p>${cands}`;
+  out.innerHTML = `<p class="bi-none">Not charted · ${esc(why)}</p>${cands}`;
 }
 const MT_EXAMPLES = ["drawdown over the last 6 hours", "accepted vs declined today", "fills per hour",
                      "nav and cash", "max exposure last 3 hours", "risk controls"];
@@ -1838,7 +1904,7 @@ for (const id of ["mt-eg", "mt-answer"]) {
     const b = e.target.closest("[data-q]");
     if (b) { $("mt-q").value = b.dataset.q; mtAsk(b.dataset.q); return; }
     const t = e.target.closest(".bi-tog");
-    if (t) { const tb = t.nextElementSibling; tb.hidden = !tb.hidden; t.textContent = tb.hidden ? "TABLE VIEW" : "HIDE TABLE"; }
+    if (t) { const tb = t.nextElementSibling; tb.hidden = !tb.hidden; t.textContent = tb.hidden ? "Show table" : "Hide table"; }
   });
 }
 const MT_PIN = DATA.meters_pin || {};
@@ -1876,8 +1942,8 @@ const G_POS = {
 };
 
 /* ---- BASKET tab: pick symbols per venue, analyse, propose. The card signs; nothing here approves. ---- */
-const BK_VENUES = [["kraken", "KRAKEN", "crypto pairs, e.g. BTC/USD"],
-                   ["ib", "INTERACTIVE BROKERS", "equities, ETFs and futures, e.g. XIC.TO, VOO, GC (crypto is refused)"]];
+const BK_VENUES = [["kraken", "Kraken", "crypto pairs, e.g. BTC/USD"],
+                   ["ib", "Interactive Brokers", "equities, ETFs and futures, e.g. XIC.TO, VOO, GC (crypto is refused)"]];
 const BK = { state: null, report: {}, busy: "", msg: {}, proposed: {}, showing: "" };
 async function shimPost(path, body) {
   let token = null;
@@ -1921,26 +1987,27 @@ function renderBasket() {
     + (st.rejected_rows ? ` · ${st.rejected_rows} row(s) failed verification` : "");
   const focus = document.activeElement && document.activeElement.id;
   const keep = Object.fromEntries(BK_VENUES.map(([v]) => [v, $("bk-in-" + v) ? $("bk-in-" + v).value : ""]));
-  const btn = "min-height:34px;font-size:11px;padding:0 12px";
+  const btn = "min-height:44px;font-size:14px;padding:0 16px";
   box.innerHTML = BK_VENUES.map(([v, label, hint]) => {
     const ap = st.venues[v], pend = st.proposals.filter((p) => p.venue === v);
     /* a proposal that is no longer pending was signed or expired: its "compare it on the card"
        message is stale, and the venue line above now says what the record holds */
     if (BK.proposed[v] && !pend.some((p) => p.id === BK.proposed[v])) { BK.proposed[v] = ""; BK.msg[v] = ""; }
     const busy = BK.busy.startsWith(v + ":");
-    return `<div class="tbl-wrap" style="margin-bottom:14px"><p class="gnote"><b>${label}</b> &middot; ${ap
+    return `<div style="margin-bottom:16px"><p class="gnote"><b>${label}</b> &middot; ${ap
       ? `card-signed ${ap.symbols.length} symbols${ap.signed_at ? ", signed " + esc(new Date(ap.signed_at).toLocaleString())
           : ", proposed " + esc(new Date(ap.issued_at).toLocaleString())} by ${esc(ap.card_id)}`
       : "<b>no card-signed basket</b> &mdash; a gated session takes no entries here"}</p>
       ${ap ? `<p class="gnote mono">${esc(ap.symbols.join(", "))}</p>` : ""}
-      <textarea id="bk-in-${v}" rows="3" placeholder="${esc(hint)}" style="width:100%;font-family:var(--mono);font-size:11px;
-        background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:6px">${esc(keep[v])}</textarea>
-      <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+      <label for="bk-in-${v}" style="display:block;font-size:12px;font-weight:500;color:var(--ink-2);margin:12px 0 4px">Symbols to propose for ${label}</label>
+      <textarea id="bk-in-${v}" rows="3" placeholder="${esc(hint)}" style="width:100%;font-family:var(--mono);font-size:14px;line-height:1.5;
+        background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px">${esc(keep[v])}</textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
         <button class="big" style="${btn}" ${busy ? "disabled" : ""} data-bk="analyze" data-v="${v}">${
-          BK.busy === v + ":analyze" ? "RUNNING..." : "RUN ANALYSIS"}</button>
+          BK.busy === v + ":analyze" ? "Running…" : "Run analysis"}</button>
         <button class="big ok" style="${btn}" ${busy ? "disabled" : ""} data-bk="propose" data-v="${v}">${
-          BK.busy === v + ":propose" ? "PROPOSING..." : "PROPOSE TO CARD"}</button>
-        ${ap ? `<button class="big" style="${btn}" data-bk="load" data-v="${v}">LOAD SIGNED</button>` : ""}
+          BK.busy === v + ":propose" ? "Proposing…" : "Propose to card"}</button>
+        ${ap ? `<button class="big" style="${btn}" data-bk="load" data-v="${v}">Load signed</button>` : ""}
       </div>
       ${BK.msg[v] ? `<p class="gnote">${esc(BK.msg[v])}</p>` : ""}
       ${pend.map((p) => `<p class="gnote">Awaiting the card: ${p.symbols.length} symbols, fingerprint <span class="mono">${esc(p.fingerprint)}</span>
@@ -1968,18 +2035,18 @@ function renderBasketAnalysis() {
        <td class="r">${bkNum(e.oos_return * 100, 1)}%</td><td class="r">${bkNum(e.oos_max_drawdown * 100, 1)}%</td><td class="r">${e.oos_trades}${
        e.oos_win_rate != null ? " · " + bkNum(e.oos_win_rate * 100, 0) + "% win" : ""}</td>`
     : e.kind === "screened_in_sample"
-    ? `<td>IN-SAMPLE SCREEN only</td><td class="r" colspan="5">screen score ${bkNum(e.screen_score)} &mdash; not out-of-sample</td>`
-    : `<td>NO EVIDENCE</td><td class="r" colspan="5">no walk-forward record and no screen</td>`;
-  const rows = rep.rows.map((r) => `<tr><td>${esc(r.symbol)}${r.policy_refusal ? ` <span class="pill noise" title="${esc(r.policy_refusal)}">REFUSED</span>` : ""}</td>
-      <td>${esc(r.strategy || "—")}${r.strategy_source === "launch_map" || r.strategy_source === "fallback" ? ` <span class="pill thin" title="What the session runs. No walk-forward record backs it.">${r.strategy_source === "launch_map" ? "LAUNCH MAP" : "FALLBACK"}</span>` : ""}</td><td>${esc(r.asset_class || "—")}</td>${ev(r.evidence)}
-      <td class="r">${r.overlay ? "x" + bkNum(r.overlay.scalar, 3) + (r.overlay.halt ? " HALT" : "") : "—"}</td>
+    ? `<td>In-sample screen only</td><td class="r" colspan="5">screen score ${bkNum(e.screen_score)} &mdash; not out-of-sample</td>`
+    : `<td>No evidence</td><td class="r" colspan="5">no walk-forward record and no screen</td>`;
+  const rows = rep.rows.map((r) => `<tr><td>${esc(r.symbol)}${r.policy_refusal ? ` <span class="pill noise" title="${esc(r.policy_refusal)}">Refused</span>` : ""}</td>
+      <td>${esc(r.strategy || "—")}${r.strategy_source === "launch_map" || r.strategy_source === "fallback" ? ` <span class="pill thin" title="What the session runs. No walk-forward record backs it.">${r.strategy_source === "launch_map" ? "Launch map" : "Fallback"}</span>` : ""}</td><td>${esc(r.asset_class || "—")}</td>${ev(r.evidence)}
+      <td class="r">${r.overlay ? "x" + bkNum(r.overlay.scalar, 3) + (r.overlay.halt ? " halt" : "") : "—"}</td>
       <td>${esc((r.theses || []).join("; ") || "—")}</td>
       <td class="r">${r.stats ? `${bkNum(r.stats.ann_vol * 100, 0)}% vol · ${bkNum(r.stats.max_drawdown * 100, 0)}% dd · ${r.stats.bars} bars` : esc(r.stats_missing)}</td>
       <td class="r">${rep.allocator_weights[r.symbol] != null ? bkNum(rep.allocator_weights[r.symbol] * 100, 1) + "%" : "—"}</td></tr>`).join("");
   const c = rep.correlation;
-  $("bk-analysis").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>SYMBOL</th><th>STRATEGY</th><th>CLASS</th><th>EVIDENCE</th>
-    <th class="r">OOS SCORE</th><th class="r">WFE</th><th class="r">OOS RET</th><th class="r">OOS MAXDD</th><th class="r">OOS TRADES</th>
-    <th class="r">OVERLAY</th><th>THESES</th><th class="r">RETURN STATS</th><th class="r">ALLOCATOR</th></tr></thead><tbody>${rows}</tbody></table></div>
+  $("bk-analysis").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Symbol</th><th>Strategy</th><th>Class</th><th>Evidence</th>
+    <th class="r">OOS score</th><th class="r">WFE</th><th class="r">OOS return</th><th class="r">OOS max DD</th><th class="r">OOS trades</th>
+    <th class="r">Overlay</th><th>Theses</th><th class="r">Return stats</th><th class="r">Allocator</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="gnote">${c ? `Correlation over ${c.overlap_bars} common bars: mean pairwise ${bkNum(c.mean_pairwise)}, highest ${esc(c.max_pair.join(" / "))} at ${bkNum(c.max_value)}.
       Allocator weights cover only the ${sc.with_stats} symbols with return statistics.`
       : "No correlation or allocator weights: fewer than two symbols have daily closes. Only Kraken pairs in the crypto sleeve are fetched (public OHLC); Questrade and IB history is not wired into this analysis."}</p>
@@ -1996,7 +2063,7 @@ const IB_STEPS = [
 ];
 async function renderIbAccess() {
   const scope = $("ib-scope"), box = $("ib-ports");
-  $("ib-steps").innerHTML = `<p class="gnote"><b>TO OPEN THE ACCESS</b></p><ol class="gnote">${
+  $("ib-steps").innerHTML = `<p class="gnote"><b>To open the access</b></p><ol class="gnote">${
     IB_STEPS.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>`;
   if (!SHIM) { scope.textContent = "not measured"; box.innerHTML = `<p class="gnote">No probe: this page
     was opened from a file, not from a running session's shim.</p>`; return; }
@@ -2006,22 +2073,22 @@ async function renderIbAccess() {
     A shim started before this endpoint existed needs a restart.</p>`; return; }
   const up = r.ports.filter((p) => p.listening).length;
   scope.textContent = `${up} of ${r.ports.length} listening · probed ${new Date(r.checked_at).toLocaleTimeString()}`;
-  box.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>ENDPOINT</th><th>HOST:PORT</th>
-    <th class="r">STATE</th></tr></thead><tbody>${r.ports.map((p) => `<tr><td>${esc(p.label)}${
+  box.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Endpoint</th><th>Host:port</th>
+    <th class="r">State</th></tr></thead><tbody>${r.ports.map((p) => `<tr><td>${esc(p.label)}${
     r.configured_socket_port === p.port ? " (configured)" : ""}</td><td>${esc(p.host)}:${p.port}</td>
-    <td class="r">${p.listening ? "LISTENING" : "closed"}</td></tr>`).join("")}</tbody></table></div>`;
+    <td class="r">${p.listening ? "listening" : "closed"}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function renderOasisSim(runs) {
   const c = (v) => Number.isFinite(v) ? Number(v).toFixed(3) : "—";
-  $("oa-sim").innerHTML = runs.length ? `<p class="gnote"><b>SIMULATION RUNS</b> &mdash; ingested OASIS VM
+  $("oa-sim").innerHTML = runs.length ? `<p class="gnote"><b>Simulation runs</b> &mdash; ingested OASIS VM
     runs, read from <span class="mono">state/oasis_runs.jsonl</span>. Stances are what the simulated agents
     reported, not a forecast.</p>` + runs.map((r) => `<div class="tbl-wrap"><p class="gnote">
     <b>${esc(r.run_id)}</b> &middot; issued ${esc(String(r.issued || "—").slice(0, 16))} &middot; ${r.steps} steps
     &middot; ${r.agents} agents &middot; ${esc(r.platform || "")} ${esc(r.model || "")}
-    &middot; $${fmt(r.spent)} of $${fmt(r.max_usd)}${r.over_budget ? " <b>OVER BUDGET</b>" : ""}
+    &middot; $${fmt(r.spent)} of $${fmt(r.max_usd)}${r.over_budget ? " <b>Over budget</b>" : ""}
     &middot; stopped ${esc(r.stopped || "—")} &middot; ${r.briefing_items ?? "—"} briefing items</p>
-    <table><thead><tr><th>SYMBOL</th><th class="r">MEAN STANCE</th><th class="r">DISPERSION</th>
-    <th class="r">AGENTS</th></tr></thead><tbody>${r.stances.map((x) => `<tr><td>${esc(x.symbol)}</td>
+    <table><thead><tr><th>Symbol</th><th class="r">Mean stance</th><th class="r">Dispersion</th>
+    <th class="r">Agents</th></tr></thead><tbody>${r.stances.map((x) => `<tr><td>${esc(x.symbol)}</td>
     <td class="r">${c(x.mean)}</td><td class="r">${c(x.dispersion)}</td><td class="r">${x.agents ?? "—"}</td></tr>`).join("")}
     </tbody></table></div>`).join("") : `<p class="gnote">No simulation run ingested yet. Issue a seed with
     <span class="mono">scripts/oasis_sim.py</span>; the VM runner returns a result to ingest.</p>`;
@@ -2037,13 +2104,13 @@ function renderOasis() {
   if (!o.scored_runs) return empty("Every journalled run was keyless, so none carries a claim to show.");
   const order = ["fired", "falsified", "below_threshold", "no_critique", "no_claim", "no_evidence"];
   $("oa-tally").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>OUTCOME (domain readings)</th>
-    <th class="r">COUNT</th></tr></thead><tbody>${order.filter((k) => o.outcomes[k]).map((k) =>
+    <th class="r">Count</th></tr></thead><tbody>${order.filter((k) => o.outcomes[k]).map((k) =>
     `<tr><td>${esc(k)}</td><td class="r">${o.outcomes[k]}</td></tr>`).join("")}</tbody></table></div>`;
   const c = (v) => Number.isFinite(v) ? Number(v).toFixed(2) : "—";
   $("oa-runs").innerHTML = o.recent.map((r) => `<div class="tbl-wrap"><p class="gnote"><b>${esc(r.ts)}</b>
     · as_of ${esc(r.as_of || "—")} · ${r.evidence_items} evidence items · ${r.fired_count} fired</p>
-    <table><thead><tr><th>DOMAIN</th><th>OUTCOME</th><th>THESIS</th><th class="r">CLAIMED</th>
-    <th class="r">FINAL</th><th>ADVERSARY</th></tr></thead><tbody>${r.items.map((i) => `<tr>
+    <table><thead><tr><th>Domain</th><th>Outcome</th><th>Thesis</th><th class="r">Claimed</th>
+    <th class="r">Final</th><th>Adversary</th></tr></thead><tbody>${r.items.map((i) => `<tr>
     <td>${esc(i.domain)}</td><td>${esc(i.outcome)}</td>
     <td title="${esc(i.inference || "")}">${esc(i.thesis || "—")}${i.direction ? " (" + esc(i.direction) + ")" : ""}</td>
     <td class="r">${c(i.claimed)}</td><td class="r">${c(i.final)}</td>
@@ -2150,6 +2217,37 @@ for (const [btn, box] of [["curve-table", "curve-tbl"], ["rank-table", "rank-tbl
     $(box).hidden = on;
   });
 }
+
+/* Chart labels. Each chart draws in its own viewBox units and scales to its box, so a label written
+   at 8.5 units would land at 6px on a phone. --k is units per screen pixel; the text rules in the
+   stylesheet read it to hold every label at 12px or more. A chart never draws narrower than its
+   design width, so labels grow by two fifths at most: where the box is narrower (a phone), the
+   chart scrolls sideways inside its own box and the page itself never does. */
+const fitted = new Map();                        // box -> its chart
+const chartFit = new ResizeObserver((entries) => { for (const e of entries) fitChart(e.target); });
+function fitChart(box) {
+  const svg = fitted.get(box);
+  if (!svg || !svg.isConnected) return;
+  const W = svg.viewBox.baseVal.width;
+  box.classList.toggle("chart-x", box.clientWidth > 0 && box.clientWidth < W);
+  const w = svg.getBoundingClientRect().width;
+  if (W > 0 && w > 0) svg.style.setProperty("--k", (W / w).toFixed(3));
+}
+function fitCharts() {
+  for (const [box, svg] of fitted) if (!svg.isConnected) { chartFit.unobserve(box); fitted.delete(box); }
+  for (const svg of document.querySelectorAll('svg[role="img"][viewBox]')) {
+    if (svg.dataset.fit) continue;
+    svg.dataset.fit = "1";
+    const box = svg.parentElement;
+    if ((parseFloat(getComputedStyle(svg).minWidth) || 0) === 0) svg.style.minWidth = svg.viewBox.baseVal.width + "px";
+    if (fitted.has(box)) chartFit.unobserve(box);
+    fitted.set(box, svg);
+    chartFit.observe(box);
+    fitChart(box);
+  }
+}
+new MutationObserver(fitCharts).observe(document.body, { childList: true, subtree: true });
+fitCharts();
 
 /* ---------------- clock + approval takeover ---------------- */
 const setClock = () => { $("clock").textContent = new Date().toLocaleTimeString("en-CA", { hour12: false }); };
