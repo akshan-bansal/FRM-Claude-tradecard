@@ -3697,6 +3697,10 @@ Mechanics are easy; both open questions are about trust, so they are yours.
        everything moving together. Lowest priority of the three because it feeds the layer that
        has never been scored (see step 4 of that item) — do it after the thesis layer earns its
        keep, or alongside, but do not let a new gate start trimming size before then.
+       **Status 2026-12-10: recorded in shadow, no gate.** `corr_lambda1` in `intel/market_inputs.py`
+       (lambda1/N over 20 daily returns of the session's own symbols, percentile over 252 windows;
+       `eabff43`), journaled every overlay refresh (`c348c0f`) and shown in the heartbeat (`fd353c1`).
+       No thesis or gate reads it; the coverage and percentile record comes first.
 
   **Caveat for all three.** MP denoising has its own parameters and the commit message records the
   sigma2 estimate already misbehaving once (a fixed-point iteration collapsed 1 -> 10 signal modes
