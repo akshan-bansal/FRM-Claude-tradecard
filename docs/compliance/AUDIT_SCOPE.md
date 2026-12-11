@@ -13,6 +13,11 @@ None of it had reached this repository, which was rebuilt from another copy. The
 chain, versioning and projection are ported from there with their tests (59 of them, most of them
 tamper attacks); everything below the G-numbers that branch did not cover is new here.
 
+**Research rows share the `thesis` stream.** `THESIS_FILED` and `THESIS_UPDATED` (the AI analyst paper desk,
+`intel/analyst_desk.py`) are written beside the shadow book's `THESIS_SIGNAL` rows, with mode `research`. They record
+what an analyst said and when, so a thesis cannot be rewritten after its outcome is known. They are not order-path
+events: nothing on the order path reads them, and the desk's scorecard, flags and roster are derived on read.
+
 **Where the design differs from section 5, on purpose.** The ported ledger writes one file per
 stream per UTC day (`state/ledger/<date>.<stream>.jsonl`) rather than monthly files, and names
 events in its own UPPER_CASE vocabulary (`RISK_CHECK`, `BROKER_SUBMITTED`, `EXECUTION_REPORTED`)

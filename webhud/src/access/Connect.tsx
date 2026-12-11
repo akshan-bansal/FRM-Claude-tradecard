@@ -81,7 +81,7 @@ export default function Connect({ route }: PageProps) {
         <ul className="mt-6 space-y-3 text-sm text-ink-muted">
           <li><span className="font-medium text-ink">Started it with a paper loop?</span> The loop printed the token as it booted.</li>
           <li><span className="font-medium text-ink">Started it with Docker?</span> It is in deploy/secrets/webhud_token.</li>
-          <li><span className="font-medium text-ink">New here?</span> <Link className="text-electric-text hover:underline" to="/signup">Set up a WebHUD</Link> first.</li>
+          <li><span className="font-medium text-ink">New here?</span> <Link className="focus-ring inline-flex min-h-[44px] items-center rounded px-1 text-electric-text hover:underline" to="/signup">Set up a WebHUD</Link> first.</li>
         </ul>
       </div>
       <div className="panel hud-corners p-6">

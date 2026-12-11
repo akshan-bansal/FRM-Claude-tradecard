@@ -120,7 +120,7 @@ Books, Trade desk, Analytics, Simulations, Execution, Data, Hardware, Settings).
 Docker, build it once with `cd webhud && npm ci && npm run build`, or point `--web-app`
 (`TRADECARD_WEB_APP`) at a build elsewhere. Until it is built, `/app` says how to build it and links `/desk`.
 
-- **One list of pages.** `contracts/webhud_routes.v1.json` names all 46 pages, the module each sits in,
+- **One list of pages.** `contracts/webhud_routes.v1.json` names all 48 pages, the module each sits in,
   the scope it needs (public, read, full) and every `/v1` route and atlas meter it reads. The server
   serves `index.html` for exactly those paths, and the app builds its router from the same file;
   `tests/test_webhud_routes.py` fails if the two drift, or if a page reads a route the WebHUD does not serve.
@@ -153,7 +153,7 @@ Verified 2026-12-10 on this image (paper, a scratch state directory, with the Po
 WebHUD and Postgres start healthy; `/signup`, `/app` and `/app/trade-desk` serve the built page and its
 hashed assets; `/v1/app/status` reports the database as `postgresql · appdb:5432/webhud`, schema 1; a
 preference written through `PUT /v1/app/prefs` reads back after the WebHUD container is recreated; the
-legacy `/device` still answers the host readings as JSON beside the `/tradecard` page. In a browser, all 46 pages at 375 and 1280 px
+legacy `/device` still answers the host readings as JSON beside the `/tradecard` page. In a browser (re-run 2026-12-11 on the rebuilt app, 48 pages, not on the image), all 48 pages at 375 and 1280 px
 (with a token, and the public ones without) showed no sideways scroll, no console error and no text
 under 12 px.
 

@@ -38,7 +38,7 @@ def _h(token: str) -> dict[str, str]:
 def dist(tmp_path: Path) -> Path:
     d = tmp_path / "dist"
     (d / "assets").mkdir(parents=True)
-    (d / "index.html").write_text("<!doctype html><title>WebHUD</title><div id=root></div>", encoding="utf-8")
+    (d / "index.html").write_text('<!doctype html><html lang="en"><title>WebHUD</title><div id=root></div>', encoding="utf-8")
     (d / "assets" / "app-abc123.js").write_text("console.log('webhud')", encoding="utf-8")
     (tmp_path / "secret.txt").write_text("not for the web", encoding="utf-8")
     return d
@@ -62,7 +62,7 @@ def _client(tmp_path: Path, dist: Path | None = None, *, store: bool = True, aut
 def test_contract_shape() -> None:
     routes = CONTRACT["routes"]
     assert CONTRACT["contract"] == "webhud-routes" and re.match(r"^\d+\.\d+\.\d+$", CONTRACT["version"])
-    assert len(routes) == 46
+    assert len(routes) == 48
     paths = [r["path"] for r in routes]
     assert len(set(paths)) == len(paths), "a page is listed twice"
     modules = {m["id"] for m in CONTRACT["modules"]}
@@ -113,6 +113,17 @@ def test_every_contract_page_serves_the_app_without_a_token(tmp_path: Path, dist
         csp = r.headers["content-security-policy"]
         assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
         assert "emergent" not in csp and "stripe" not in csp
+
+
+def test_the_public_site_opens_in_the_day_theme_and_the_app_in_the_space_theme(tmp_path: Path, dist: Path) -> None:
+    # Stamped by the server, before any script runs, so neither surface flashes the other's theme.
+    client, _ = _client(tmp_path, dist)
+    theme = lambda path: re.search(r'<html lang="en" data-theme="(\w+)"', client.get(path).text).group(1)  # noqa: E731
+    for r in CONTRACT["routes"]:
+        space = r["section"] == "app" or (r["section"] == "access" and r["scope"] != "public")
+        assert theme(r["path"]) == ("dark" if space else "light"), r["path"]
+    assert theme("/") == theme("/signup") == theme("/login") == "light"
+    assert theme("/app") == theme("/app/trade-desk") == theme("/console") == "dark"
 
 
 def test_the_pages_carry_no_data_and_the_routes_behind_them_stay_locked(tmp_path: Path, dist: Path) -> None:
@@ -333,3 +344,70 @@ def test_the_web_app_calls_only_webhud_routes() -> None:
         for banned in ("emergent", "stripe", "/auth/", "axios", "plotly", "localhost:8001"):
             assert banned not in text, f"{f.relative_to(ROOT)} still carries {banned}"
 
+
+
+# --------------------------------------------------------------------------------------------- #
+# the AI analyst paper desk: read-only                                                          #
+# --------------------------------------------------------------------------------------------- #
+
+def _file_thesis(state: Path, **over) -> str:
+    from trading_live_claude.intel.analyst_desk import AnalystDesk, ThesisFiling
+    body = {"analyst": "test-analyst", "symbol": "ACME", "company": "ACME Corp", "position": "long",
+            "statement": "Margins expand as the mix shifts to software, and operating leverage follows.",
+            "pillars": [{"name": f"Pillar {i}", "expectation": "It shows what it should"} for i in range(3)],
+            "risks": ["Risk one", "Risk two", "Risk three"], "target": "Whatever the pillars imply",
+            "stop_trigger": "Two quarters of decline", "conviction": "medium", "sources": ["A filing, dated"],
+            "intent_ids": ["intent-1"]}
+    body.update(over)
+    return AnalystDesk(state / "ledger").file(ThesisFiling.model_validate(body))[0]
+
+
+def test_the_analyst_desk_is_read_only_and_full_scope(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path)
+    for path in ("/v1/analysts", "/v1/analysts/catalysts"):
+        assert client.get(path).status_code == 401
+        assert client.get(path, headers=_h(READ)).status_code == 401
+        assert client.get(path, headers=_h(FULL)).status_code == 200
+        for verb in ("post", "put", "patch", "delete"):
+            assert getattr(client, verb)(path, headers=_h(FULL)).status_code == 405, (verb, path)
+
+
+def test_an_empty_desk_is_empty_and_writes_nothing(tmp_path: Path) -> None:
+    client, state = _client(tmp_path)
+    body = client.get("/v1/analysts", headers=_h(FULL)).json()
+    assert body["theses"] == [] and body["totals"]["theses"] == 0 and body["chain"]["ok"] is True
+    assert "No analyst has filed" in body["note"] and body["version"] == "analysts.v1"
+    assert not (state / "ledger").exists(), "reading the desk must not create the ledger"
+    assert client.get("/v1/analysts/catalysts", headers=_h(FULL)).json()["catalysts"] == []
+
+
+def test_a_filed_thesis_is_read_back_with_its_chain_and_links(tmp_path: Path) -> None:
+    client, state = _client(tmp_path)
+    tid = _file_thesis(state)
+    body = client.get("/v1/analysts", headers=_h(FULL)).json()
+    assert [t["thesis_id"] for t in body["theses"]] == [tid] and body["chain"]["ok"] is True
+    t = body["theses"][0]
+    assert t["symbol"] == "ACME" and t["status"] == "open" and {s["status"] for s in t["scorecard"]} == {"pending"}
+    assert t["links"] == [{"intent_id": "intent-1", "verdict": None}]
+    assert "not advice" in body["framing"].lower()
+
+
+def test_a_tampered_thesis_stream_is_reported_not_repaired(tmp_path: Path) -> None:
+    client, state = _client(tmp_path)
+    _file_thesis(state)
+    f = next((state / "ledger").glob("*.thesis.jsonl"))
+    before = f.read_text(encoding="utf-8")
+    f.write_text(before.replace("Risk one", "Nothing can go wrong"), encoding="utf-8")
+    tampered = f.read_text(encoding="utf-8")
+    body = client.get("/v1/analysts", headers=_h(FULL)).json()
+    assert body["chain"]["ok"] is False
+    assert f.read_text(encoding="utf-8") == tampered, "a broken chain is reported, never repaired"
+
+
+def test_the_analyst_pages_are_in_the_contract_and_drawn_in_the_space_theme(tmp_path: Path, dist: Path) -> None:
+    client, _ = _client(tmp_path, dist)
+    by_path = {r["path"]: r for r in CONTRACT["routes"]}
+    for path in ("/app/analysts", "/app/analysts/catalysts"):
+        assert by_path[path]["module"] == "analysts" and by_path[path]["scope"] == "full"
+        assert all(p.startswith("/v1/analysts") for p in by_path[path]["reads"])
+        assert 'data-theme="dark"' in client.get(path).text

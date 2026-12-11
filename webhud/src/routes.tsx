@@ -20,7 +20,7 @@ function NotFound() {
   return (
     <div className="mx-auto max-w-xl px-4 py-16">
       <h1 className="font-display text-2xl font-semibold">No page at {loc.pathname}</h1>
-      <p className="mt-2 text-ink-muted">The app has 46 pages, all listed on the modules page.</p>
+      <p className="mt-2 text-ink-muted">The app has {ROUTES.length} pages, all listed on the modules page.</p>
       <div className="mt-4 flex gap-2"><LinkButton to="/modules">See every page</LinkButton><LinkButton variant="ghost" to="/app">Open the app</LinkButton></div>
     </div>
   );

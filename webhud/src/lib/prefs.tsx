@@ -9,11 +9,10 @@ const DEFAULTS: Prefs = { theme: "dark", density: "comfortable", default_book: n
 interface PrefsCtx { prefs: Prefs; saved: boolean; error: ApiError | null; save: (p: Partial<Prefs>) => Promise<void> }
 const Ctx = createContext<PrefsCtx | null>(null);
 
+// Only density is applied here. The theme belongs to the surface being drawn (lib/theme.ts): the public
+// site is always the day theme, so a saved "dark" must not reach it.
 function apply(p: Prefs) {
-  const root = document.documentElement;
-  if (p.theme === "system") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", p.theme);
-  root.dataset.density = p.density;
+  document.documentElement.dataset.density = p.density;
 }
 
 export function PrefsProvider({ children }: { children: ReactNode }) {

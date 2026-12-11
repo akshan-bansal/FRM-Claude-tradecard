@@ -4,11 +4,13 @@ import { Menu, X } from "lucide-react";
 import { SITE_ROUTES } from "../lib/contract";
 import { useSession } from "../lib/session";
 import { LinkButton } from "../components/ui";
+import { useDayTheme } from "../lib/theme";
 import { Wordmark } from "./Wordmark";
 
 const NAV = SITE_ROUTES.filter((r) => r.path !== "/");
 
 export function SiteLayout() {
+  useDayTheme();
   const [open, setOpen] = useState(false);
   const s = useSession();
   const inside = s.canRead;
@@ -72,6 +74,7 @@ export function SiteLayout() {
 
 /** A centred column for the connect and onboarding pages. */
 export function AccessLayout() {
+  useDayTheme();
   return (
     <div className="min-h-screen">
       <header style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>

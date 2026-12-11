@@ -186,3 +186,24 @@ export interface Device {
 }
 
 export interface BridgePrompts { bridge_version: string; prompts: Record<string, unknown>[]; cursor: string | null; more: boolean; unrenderable: unknown[] }
+
+// The AI analyst paper desk (GET /v1/analysts): research theses derived from the ledger's thesis stream.
+export interface AnalystPillar { pillar: string; expectation: string; status: "pending" | "on_track" | "behind" | "broken"; trend: "watch" | "improving" | "stable" | "concerning"; last_update: string | null }
+export interface AnalystCatalyst { date: string; event: string; expected_impact: "positive" | "negative" | "uncertain"; notes?: string; days_to: number | null }
+export interface AnalystLogEntry { seq: number; logged_at: string; analyst: string; date: string; data_point: string; impact: "strengthens" | "weakens" | "neutral"; action: "no_change" | "increase" | "trim" | "exit"; conviction: "high" | "medium" | "low"; outcome: "confirmed" | "falsified" | "inconclusive" | null; sources: string[] }
+export interface AnalystThesis {
+  thesis_id: string; analyst: string; symbol: string; company: string; position: "long" | "short" | "watch"; statement: string;
+  risks: string[]; target: string; stop_trigger: string; sources: string[]; review_by: string | null;
+  filed_at: string; filed_seq: number; conviction: "high" | "medium" | "low"; filed_conviction: "high" | "medium" | "low";
+  catalysts: AnalystCatalyst[]; scorecard: AnalystPillar[]; log: AnalystLogEntry[]; intent_ids: string[];
+  links: { intent_id: string; verdict: string | null }[];
+  status: "open" | "closed"; outcome: "confirmed" | "falsified" | "inconclusive" | null; updated_at: string; last_action: string | null; flags: string[];
+}
+export interface AnalystRoster { analyst: string; filed: number; open: number; closed: number; confirmed: number; falsified: number; inconclusive: number; updates: number; last_active: string | null }
+export interface CalendarEntry { date: string; days_to: number | null; event: string; expected_impact: "positive" | "negative" | "uncertain"; notes: string; thesis_id: string; symbol: string; analyst: string; position: string }
+export interface AnalystView {
+  version: string; as_of: string; framing: string; note?: string | null;
+  totals: { theses: number; open: number; closed: number; orphan_updates: number };
+  analysts: AnalystRoster[]; theses: AnalystThesis[]; catalysts: CalendarEntry[]; chain: { ok: boolean; detail: string };
+}
+export interface AnalystCalendar { version: string; as_of: string; framing: string; note?: string | null; catalysts: CalendarEntry[]; chain: { ok: boolean; detail: string } }

@@ -16,6 +16,7 @@ import Settings from "../app/Settings";
 import Options from "../app/Options";
 import Hardware from "../app/Hardware";
 import { MeterPage } from "../app/common";
+import { AnalystDesk, Catalysts } from "../app/Analysts";
 import { Alerts, Allocation, Bridge, Costs, Execution, Freshness, Intel, Lab, LedgerPage, Models, Providers, Replay } from "../app/modules";
 
 export interface PageProps { route: RouteSpec }
@@ -41,6 +42,8 @@ export const PAGES: Record<string, ComponentType<PageProps>> = {
   "portfolio/ImportPage.tsx": AddBook,
   "execution/ExecutionPage.tsx": Execution,
   "trade/TradeDeskPage.tsx": TradeDesk,
+  "analysts/AnalystDeskPage.tsx": AnalystDesk,
+  "analysts/CatalystsPage.tsx": Catalysts,
   "settings/SettingsPage.tsx": Settings,
   "settings/Billing.tsx": Costs,
   "analytics/RiskObservatory.tsx": MeterPage,

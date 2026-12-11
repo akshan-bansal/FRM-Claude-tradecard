@@ -55,6 +55,14 @@ def app_paths(contract: dict[str, Any] | None = None) -> frozenset[str]:
     return frozenset(r["path"] for r in c["routes"])
 
 
+def space_paths(contract: dict[str, Any] | None = None) -> frozenset[str]:
+    """The pages that draw in the space (dark) theme: the app itself and the token-gated console and
+    admin pages. Every other page, the public site and sign-in and onboarding, draws in the day theme."""
+    c = contract if contract is not None else load_contract()
+    return frozenset(r["path"] for r in c["routes"]
+                     if r["section"] == "app" or (r["section"] == "access" and r["scope"] != "public"))
+
+
 def _age(path: Path, now: float) -> float | None:
     try:
         return round(max(now - path.stat().st_mtime, 0.0), 1)
@@ -260,6 +268,45 @@ def mount_web_app(
                             headers={"Cache-Control": "no-store"})
 
     # -------------------------------------------------------------------------------------- #
+    # the AI analyst paper desk: read-only                                                   #
+    # -------------------------------------------------------------------------------------- #
+    # Research theses analysts filed (intel/analyst_desk.py), derived from the ledger's `thesis` stream on
+    # every read. Nothing here files, updates, places or approves anything: filing is `trading analyst`
+    # on the host, and an order still needs the Router, the gates and a signature on the card.
+
+    def _analyst_view() -> dict[str, Any]:
+        from ..intel.analyst_desk import build_view, desk_rows, stream_ok
+        ledger = state / "ledger" if state is not None else None
+        if ledger is None:
+            return {**build_view([]), "chain": {"ok": True, "detail": "no state directory"},
+                    "note": "This WebHUD has no state directory, so no analyst has a ledger to file to."}
+        verdicts: dict[str, str] = {}
+        try:
+            for e in store.passbook(limit=500):
+                d = e.to_dict()
+                verdicts[str(d.get("intent_id"))] = str(d.get("verdict"))
+        except Exception:                      # a store that cannot be read leaves the links without a verdict
+            verdicts = {}
+        view = build_view(desk_rows(ledger), links=verdicts)
+        ok, why = stream_ok(ledger)
+        view["chain"] = {"ok": ok, "detail": why}
+        if not view["theses"]:
+            view["note"] = ("No analyst has filed a thesis on this host. Nothing is shown in its place: "
+                            "an analyst files with `trading analyst file`.")
+        return view
+
+    @app.get("/v1/analysts", dependencies=[auth], tags=["app"])
+    def analysts_route() -> JSONResponse:
+        return JSONResponse(_analyst_view(), headers={"Cache-Control": "no-store"})
+
+    @app.get("/v1/analysts/catalysts", dependencies=[auth], tags=["app"])
+    def analyst_catalysts_route() -> JSONResponse:
+        v = _analyst_view()
+        return JSONResponse({"version": v["version"], "as_of": v["as_of"], "framing": v["framing"],
+                             "catalysts": v["catalysts"], "chain": v["chain"], "note": v.get("note")},
+                            headers={"Cache-Control": "no-store"})
+
+    # -------------------------------------------------------------------------------------- #
     # the app database: prefs, layouts, onboarding                                           #
     # -------------------------------------------------------------------------------------- #
 
@@ -309,7 +356,9 @@ def mount_web_app(
     # the built app: index.html for every contract path, hashed assets beside it             #
     # -------------------------------------------------------------------------------------- #
 
-    def _index() -> Response:
+    space = space_paths(contract)
+
+    def _index(request: Request) -> Response:
         page = dist / "index.html"
         if not page.exists():
             return Response(
@@ -320,9 +369,14 @@ def mount_web_app(
                 "<p>The desk panel is at <a style='color:#22D3EE' href='/desk'>/desk</a> meanwhile.</p>",
                 status_code=404, media_type="text/html; charset=utf-8",
                 headers={"Cache-Control": "no-store", "Content-Security-Policy": APP_CSP})
-        return FileResponse(page, media_type="text/html; charset=utf-8",
-                            headers={"Cache-Control": "no-cache", "Content-Security-Policy": APP_CSP,
-                                     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"})
+        # The theme is stamped here, not by a script (the CSP allows none inline): a public page opens in
+        # the day theme and the app in the space theme, with no flash of the other one. The app then
+        # keeps it (lib/theme.ts), and a person's own choice for the app is applied from the saved prefs.
+        theme = "dark" if request.url.path in space else "light"
+        html = page.read_text(encoding="utf-8").replace("<html lang=\"en\">", f"<html lang=\"en\" data-theme=\"{theme}\">", 1)
+        return Response(html, media_type="text/html; charset=utf-8",
+                        headers={"Cache-Control": "no-cache", "Content-Security-Policy": APP_CSP,
+                                 "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"})
 
     for p in sorted(paths):
         app.add_api_route(p, _index, methods=["GET"], include_in_schema=False)

@@ -211,7 +211,7 @@ every AQO paper count. Firmware Kconfig stays `TRADECARD_SHIM_*`.
 
 **The web app is one contract with the WebHUD.** `webhud/` (React, Vite, TypeScript, exact pins and a
 lockfile) is the QuantPort frontend from the Emergent zip, rebuilt on the WebHUD's own routes: no
-Emergent auth, no Mongo, no simulated execution. `contracts/webhud_routes.v1.json` lists its 46 pages
+Emergent auth, no Mongo, no simulated execution. `contracts/webhud_routes.v1.json` lists its 48 pages
 with each one's scope and the `/v1` routes and meters it reads; the server serves `index.html` for
 exactly those paths and the app builds its router from the same file (`tests/test_webhud_routes.py`).
 Add a page there first. A page may not sit on the legacy alias of a `/v1` route (the zip's `/device`
@@ -222,6 +222,28 @@ routes. The app's only writes are its own state (`/v1/app/prefs`, `/v1/app/layou
 checksummed migrations): SQLite `webhud.db` beside the approval database by default, Postgres by
 `--app-db-url` with the password in a pgpass file, never the URL (`deploy/compose.postgres.yaml`). It
 never holds a trading fact. `GET /v1/app/whoami` is public and answers only the scope a token opens.
+
+**Day outside, space inside; a vertical list inside.** The public site and the sign-in and onboarding pages draw in
+the Day (light) theme and the app draws in Space (dark), by the server stamping `data-theme` into `index.html`
+from the contract (`space_paths`): app pages and every non-public access page are dark, the rest light. The
+Settings preference (Space, Day, System) applies to the app only; the public site is always Day. The site keeps its
+horizontal bar; the app's navigation is one vertical list of the contract's modules (`shell/AppNav.tsx`), the
+current module opening to its pages: a rail from 1024px, a slide-over sheet below.
+
+**The Command centre carries the WebHUD's own surfaces as panels** (`app/Hud.tsx`): approvals with their
+fingerprints, the passbook, ledger integrity, refusals and breaks, the atlas in plain words (`app/AtlasAsk.tsx`,
+`GET /v1/atlas/query`, refused with candidates, never guessed), this host's readings, books, meters and the analyst
+desk. All read-only; a saved layout keeps working when panels are added.
+
+**The AI analyst paper desk is research, never an order path.** `intel/analyst_desk.py`: analysts (Claude sessions
+using the equity-research skills) file falsifiable theses and dated updates with `trading analyst file|update|list`.
+Each is a hash-chained row (`THESIS_FILED`, `THESIS_UPDATED`) in the ledger's `thesis` stream beside the shadow
+book, which reads only its own event. The scorecard, status, flags, roster and catalyst calendar are derived on
+every read, never stored. `GET /v1/analysts` and `/v1/analysts/catalysts` are read-only and full scope; the pages
+are `/app/analysts` and `/app/analysts/catalysts`. A filing needs 3 to 5 pillars, 3 to 5 risks, an exit trigger and
+a source; an exit names its outcome. Nothing on the order path may import or read the desk (a test fails if it
+does), a thesis never lowers a gate, and a desk with no filings is shown empty, never with specimens. The skill is
+`.claude/skills/analyst-desk`.
 
 Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 
@@ -287,6 +309,7 @@ Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 - `live-signal-monitor` — polling loop, alerts only, never orders
 - `order-execution` — signal → risk gate → order on IB or Kraken (own skill)
 - `claude-trader` — LLM-driven trading decisions (`/trade-check`); algorithms are helpers
+- `analyst-desk` — AI analyst research theses (`trading analyst file|update|list`); research only, places nothing
 
 `.claude/commands/`:
 - `/autonomous status|start|stop|tail` — manage the autonomous daemon

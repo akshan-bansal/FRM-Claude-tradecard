@@ -37,9 +37,9 @@ export default function Settings({ route }: PageProps) {
         <Panel title="This app" meta="Kept in the WebHUD's app database, for every tab on this host" corners>
           <div className="flex flex-col divide-y divide-line">
             <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div><p className="font-medium">Theme</p><p className="meta" aria-live="polite">{status("theme") || "System follows this device."}</p></div>
+              <div><p className="font-medium">Theme</p><p className="meta" aria-live="polite">{status("theme") || "The app defaults to Space. The public site is always Day."}</p></div>
               <Segmented label="Theme" value={prefs.theme} onChange={(v) => void change("theme", v)}
-                options={[{ value: "system", label: "System" }, { value: "dark", label: "Dark" }, { value: "light", label: "Light" }]} />
+                options={[{ value: "dark", label: "Space" }, { value: "light", label: "Day" }, { value: "system", label: "System" }]} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div><p className="font-medium">Density</p><p className="meta" aria-live="polite">{status("density") || "Compact fits more rows."}</p></div>

@@ -17,7 +17,7 @@ const STEPS = [
   { id: "connect", title: "Connect this tab", hint: "With the token it printed" },
   { id: "checks", title: "Check the host", hint: "Sentinels, journals, database" },
   { id: "card", title: "Pair the card", hint: "Or the simulator" },
-  { id: "tour", title: "Find your way", hint: "Ten modules" },
+  { id: "tour", title: "Find your way", hint: `${MODULES.length} modules` },
 ] as const;
 type StepId = (typeof STEPS)[number]["id"];
 

@@ -1467,6 +1467,10 @@ from .audit.cli import audit_app  # noqa: E402  (registered beside the other sub
 
 app.add_typer(audit_app, name="audit")
 
+from .intel.analyst_cli import analyst_app  # noqa: E402
+
+app.add_typer(analyst_app, name="analyst")
+
 
 def _build_alerter(settings) -> Alerter:
     return build_alerter(settings)

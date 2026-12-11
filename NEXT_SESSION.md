@@ -493,7 +493,7 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   desk scope belongs with the token-scope fix; the Desk Assistant could answer from `/v1/atlas/query` with
   the rows, once a read-scoped token opens the atlas routes.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
-- WebHUD web app (landed 2026-12-10; the shim renamed WebHUD, old names kept as aliases; `webhud/`, 46 pages
+- WebHUD web app (landed 2026-12-10; the shim renamed WebHUD, old names kept as aliases; `webhud/`, 48 pages
   in `contracts/webhud_routes.v1.json`, app database SQLite or Postgres, onboarding at `/signup`). Open:
   - Prove the Intel drawer's focus trap, Esc and focus return in a browser: the test session had no
     `intel_ref` rows, so the drawer never opened. Code is `useFocusTrap`; the check is in the UX audit list.
@@ -504,6 +504,20 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
     desk scope belongs with the token-scope fix above.
   - Taste nit: on the Command centre a meter card's "Show readings" wraps under its source line when the
     source is long (Drawdown), and sits beside it otherwise (NAV).
+- WebHUD, 2026-12-11 follow-up (landed): Day theme for the public site and sign-in, Space theme inside the app
+  (server-stamped `data-theme` from the contract; the Settings preference applies to the app only); the app's
+  navigation is one vertical list (`shell/AppNav.tsx`: rail from 1024px, slide-over sheet below); the Command
+  centre gained panels for approvals, passbook, ledger integrity, refusals, the atlas in plain words
+  (`app/AtlasAsk.tsx`), this host and the analyst desk; the **AI analyst paper desk** (`intel/analyst_desk.py`,
+  `trading analyst`, `THESIS_FILED`/`THESIS_UPDATED` in the `thesis` stream, `/v1/analysts*`, pages
+  `/app/analysts` and `/app/analysts/catalysts`, skill `.claude/skills/analyst-desk`). Open:
+  - No analyst has filed on a real host yet: the desk is empty until one does. The render used a labelled
+    specimen desk in a scratch ledger, never the repo's `state/`.
+  - Nothing scores an analyst on P&L. The roster counts only closed theses and their stated outcomes; a paper
+    P&L per thesis needs the linked intents' fills, marked by a source nobody has chosen yet.
+  - The thesis drawer proved `useFocusTrap` in a browser (focus enters the dialog, Esc closes it); the Intel
+    drawer above still needs a row to open it.
+  - `trading backtest` writes markdown only; CLAUDE.md says it writes an equity-curve PNG too.
 
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.

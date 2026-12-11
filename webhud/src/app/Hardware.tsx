@@ -4,7 +4,7 @@ import type { Device } from "../lib/types";
 import { Badge, ErrorState, Loading, PageHeader, Panel } from "../components/ui";
 import type { PageProps } from "../pages";
 
-function Gauge({ label, ratio, detail }: { label: string; ratio: number | null; detail: string }) {
+export function Gauge({ label, ratio, detail }: { label: string; ratio: number | null; detail: string }) {
   const p = ratio === null ? null : Math.max(0, Math.min(1, ratio));
   const tone = p === null ? "bg-ink-faint" : p > 0.9 ? "bg-bad" : p > 0.75 ? "bg-caution" : "bg-tele";
   return (

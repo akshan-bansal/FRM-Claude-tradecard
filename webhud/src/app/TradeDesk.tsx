@@ -2,6 +2,7 @@
 // and ledger stream checks out. Live mode, clearing the kill switch and placing an order are not here:
 // they stay with the human on the host and the signature on the card.
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import { useResource } from "../lib/api";
 import { compact, num, pct } from "../lib/format";
@@ -9,6 +10,7 @@ import type { AppStatus, Binding, Prompt, PromptsList, Stats } from "../lib/type
 import { Badge, CheckMark, CopyButton, Empty, ErrorState, Loading, Notice, PageHeader, Panel, Stat, TabPanel, Tabs } from "../components/ui";
 import { MeterCard, MeterGrid } from "../components/MeterChart";
 import { LedgerBlock, PassbookTable, usePassbook, useLedger } from "./common";
+import { AtlasAsk } from "./AtlasAsk";
 import { BookCards } from "./Books";
 import type { PageProps } from "../pages";
 
@@ -75,24 +77,32 @@ export function Queue({ full = false, limit }: { full?: boolean; limit?: number 
   );
 }
 
-function Integrity() {
+export function LedgerChains() {
   const r = useLedger("limit=1");
+  return (
+    <>
+      {r.error && <ErrorState error={r.error} onRetry={r.reload} what="The ledger" />}
+      {!r.data && !r.error && <Loading />}
+      {r.data && (r.data.streams.length ? (
+        <div className="table-wrap"><table className="data-table">
+          <thead><tr><th>Stream</th><th>Chain</th><th className="num">Rows</th><th className="num">Files</th><th>Detail</th></tr></thead>
+          <tbody>{r.data.streams.map((s) => (
+            <tr key={s.stream}><td className="font-mono text-xs">{s.stream}</td>
+              <td><span className="inline-flex items-center gap-1.5"><CheckMark ok={s.chain_ok} />{s.chain_ok ? "Intact" : "Broken"}</span></td>
+              <td className="num">{s.rows}</td><td className="num">{s.files}</td><td className="meta">{s.chain_ok ? "" : s.detail}</td></tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty title="No ledger yet">{r.data.note ?? "No runner has written a ledger stream."}</Empty>)}
+      <p className="meta mt-3">A broken chain is reported, never repaired. A correction is a new CORRECTION row.</p>
+    </>
+  );
+}
+
+function Integrity() {
   return (
     <div className="flex flex-col gap-4">
       <Panel title="Ledger chains" meta="Each stream's hash chain, recomputed from its rows on every read" corners>
-        {r.error && <ErrorState error={r.error} onRetry={r.reload} what="The ledger" />}
-        {!r.data && !r.error && <Loading />}
-        {r.data && (r.data.streams.length ? (
-          <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Stream</th><th>Chain</th><th className="num">Rows</th><th className="num">Files</th><th>Detail</th></tr></thead>
-            <tbody>{r.data.streams.map((s) => (
-              <tr key={s.stream}><td className="font-mono text-xs">{s.stream}</td>
-                <td><span className="inline-flex items-center gap-1.5"><CheckMark ok={s.chain_ok} />{s.chain_ok ? "Intact" : "Broken"}</span></td>
-                <td className="num">{s.rows}</td><td className="num">{s.files}</td><td className="meta">{s.chain_ok ? "" : s.detail}</td></tr>
-            ))}</tbody>
-          </table></div>
-        ) : <Empty title="No ledger yet">{r.data.note ?? "No runner has written a ledger stream."}</Empty>)}
-        <p className="meta mt-3">A broken chain is reported, never repaired. A correction is a new CORRECTION row.</p>
+        <LedgerChains />
       </Panel>
       <MeterGrid ids={["091", "092", "093", "094", "095", "096", "097", "098", "099", "100"]} title="Signing and audit meters" />
     </div>
@@ -105,6 +115,8 @@ function AtlasTab() {
   const groups = new Map<string, Binding[]>();
   for (const b of r.data?.bindings ?? []) groups.set(b.group, [...(groups.get(b.group) ?? []), b]);
   return (
+    <div className="flex flex-col gap-4">
+    <Panel title="Ask the atlas" meta="A chart request in plain words" corners><AtlasAsk /></Panel>
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
       <Panel title="All 120 meters" meta="Each bound to a chart and a question">
         {r.error && <ErrorState error={r.error} onRetry={r.reload} />}
@@ -119,11 +131,16 @@ function AtlasTab() {
       </Panel>
       <MeterCard key={pick} id={pick} />
     </div>
+    </div>
   );
 }
 
 export default function TradeDesk({ route }: PageProps) {
-  const [tab, setTab] = useState<"queue" | "passbook" | "books" | "integrity" | "atlas">("queue");
+  // A panel on the command centre links to its tab with ?tab=; the tab then lives in this state.
+  const [params] = useSearchParams();
+  const asked = params.get("tab");
+  const [tab, setTab] = useState<"queue" | "passbook" | "books" | "integrity" | "atlas">(
+    asked === "passbook" || asked === "books" || asked === "integrity" || asked === "atlas" ? asked : "queue");
   const stats = useResource<Stats>("/v1/stats", 10000);
   const status = useResource<AppStatus>("/v1/app/status", 15000);
   const pb = usePassbook(200);

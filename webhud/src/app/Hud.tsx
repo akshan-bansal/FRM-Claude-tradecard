@@ -4,13 +4,17 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, Minus, Pencil, Plus, RotateCcw, Save, X } from "lucide-react";
 import { api, ApiError, useResource } from "../lib/api";
-import { compact, pct } from "../lib/format";
+import { ago, bytes, compact, pct } from "../lib/format";
 import { routeFor } from "../lib/contract";
-import type { AppStatus, Layout, Panel as PanelT, Stats } from "../lib/types";
+import type { AppStatus, Device, Layout, Panel as PanelT, Stats } from "../lib/types";
 import { Button, CheckMark, ErrorState, LinkButton, Loading, Notice, PageHeader, Panel, Stat } from "../components/ui";
 import { MeterCard } from "../components/MeterChart";
-import { Queue } from "./TradeDesk";
+import { LedgerChains, Queue } from "./TradeDesk";
 import { BookCards } from "./Books";
+import { AtlasAsk } from "./AtlasAsk";
+import { Gauge } from "./Hardware";
+import { AnalystsPanel } from "./Analysts";
+import { LedgerBlock, PassbookTable, usePassbook } from "./common";
 import type { PageProps } from "../pages";
 
 const LAYOUT_ID = "main";
@@ -21,6 +25,15 @@ const BASE_PANELS: { type: string; title: string; w: number }[] = [
   { type: "queue", title: "Waiting for the card", w: 7 },
   { type: "checks", title: "Host checks", w: 5 },
   { type: "books", title: "Books", w: 12 },
+  // The TradeCard WebHUD's own surfaces, as panels: what the card is asked, what it decided, whether the
+  // ledger still checks out, what the gates refused, the atlas in plain words, and this host.
+  { type: "approvals", title: "Approvals with their fingerprints", w: 12 },
+  { type: "passbook", title: "Passbook", w: 12 },
+  { type: "integrity", title: "Ledger integrity", w: 6 },
+  { type: "alerts", title: "Refusals and breaks", w: 6 },
+  { type: "ask", title: "Ask the atlas", w: 12 },
+  { type: "device", title: "This host", w: 6 },
+  { type: "analysts", title: "Analyst desk", w: 6 },
 ];
 const METER_PANELS = ROUTE.meters.map((m) => ({ type: `meter-${m}`, title: `Meter ${m}`, w: 6 }));
 const CATALOGUE = [...BASE_PANELS, ...METER_PANELS];
@@ -71,11 +84,49 @@ function ChecksPanel() {
   );
 }
 
+function PassbookPanel() {
+  const r = usePassbook(8);
+  if (r.error) return <ErrorState error={r.error} onRetry={r.reload} what="The passbook" />;
+  if (!r.data) return <Loading />;
+  return (
+    <>
+      <PassbookTable entries={r.data.entries} />
+      <LinkButton variant="quiet" to="/app/trade-desk?tab=passbook" className="mt-2">Open the whole passbook</LinkButton>
+    </>
+  );
+}
+
+function DevicePanel() {
+  const r = useResource<Device>("/v1/device", 5000);
+  if (r.error) return <ErrorState error={r.error} onRetry={r.reload} what="The host readings" />;
+  if (!r.data) return <Loading />;
+  const d = r.data;
+  return (
+    <>
+      <p className="meta mb-3">{d.host} · up {ago(d.uptime_s).replace(" ago", "")}{d.in_container ? " · in a container" : ""}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Gauge label="CPU" ratio={d.cpu.ratio} detail={d.cpu.cores ? `${d.cpu.cores} cores` : "No reading"} />
+        <Gauge label="Memory" ratio={d.memory ? d.memory.used_bytes / d.memory.total_bytes : null} detail={d.memory ? `${bytes(d.memory.used_bytes)} of ${bytes(d.memory.total_bytes)}` : "No reading"} />
+        <Gauge label="Storage" ratio={d.storage ? d.storage.used_bytes / d.storage.total_bytes : null} detail={d.storage ? `${bytes(d.storage.available_bytes)} free` : "No reading"} />
+      </div>
+      <p className="meta mt-3">{d.temperature.celsius === null ? "No temperature sensor on this host: shown as missing, never as a number." : `${d.temperature.celsius.toFixed(1)} °C (${d.temperature.sensor})`}</p>
+      <LinkButton variant="quiet" to="/app/hardware" className="mt-2">Open the device card</LinkButton>
+    </>
+  );
+}
+
 function Body({ type }: { type: string }) {
   if (type === "stats") return <StatsPanel />;
   if (type === "queue") return <><Queue limit={3} /><LinkButton variant="quiet" to="/app/trade-desk" className="mt-2">Open the trade desk</LinkButton></>;
   if (type === "checks") return <ChecksPanel />;
   if (type === "books") return <BookCards />;
+  if (type === "approvals") return <><Queue full /><LinkButton variant="quiet" to="/app/trade-desk" className="mt-2">Open the trade desk</LinkButton></>;
+  if (type === "passbook") return <PassbookPanel />;
+  if (type === "integrity") return <><LedgerChains /><LinkButton variant="quiet" to="/app/trade-desk?tab=integrity" className="mt-2">Open the integrity tab</LinkButton></>;
+  if (type === "alerts") return <LedgerBlock query="alerts=true&limit=6" empty="No gate has refused and nothing has broken in the ledger." />;
+  if (type === "ask") return <AtlasAsk compact />;
+  if (type === "device") return <DevicePanel />;
+  if (type === "analysts") return <AnalystsPanel />;
   return null;
 }
 

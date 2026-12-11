@@ -1,4 +1,5 @@
 import { ArrowRight, BookOpen, Cpu, FileCheck2, KeyRound, ShieldCheck, Signal } from "lucide-react";
+import { MODULES, ROUTES } from "../lib/contract";
 import { useResource } from "../lib/api";
 import type { Health } from "../lib/types";
 import { LinkButton } from "../components/ui";
@@ -88,9 +89,9 @@ export default function Home(_: PageProps) {
       <section className="mx-auto max-w-page px-4 py-12">
         <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_1.2fr]">
           <div>
-            <h2 className="font-display text-2xl font-semibold tracking-tight">Ten modules, one contract</h2>
+            <h2 className="font-display text-2xl font-semibold tracking-tight">{MODULES.length} modules, one contract</h2>
             <p className="mt-2 text-ink-muted">
-              46 pages, each bound to the WebHUD routes and atlas meters it reads in contracts/webhud_routes.v1.json.
+              {ROUTES.length} pages, each bound to the WebHUD routes and atlas meters it reads in contracts/webhud_routes.v1.json.
               The server serves exactly those pages, and the tests fail if the two drift apart.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -99,7 +100,7 @@ export default function Home(_: PageProps) {
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {[["46", "Pages"], ["120", "Atlas meters"], ["3", "Token scopes"], ["0", "Trading write routes"]].map(([n, l]) => (
+            {[[String(ROUTES.length), "Pages"], ["120", "Atlas meters"], ["3", "Token scopes"], ["0", "Trading write routes"]].map(([n, l]) => (
               <div key={l} className="panel p-4">
                 <dt className="meta">{l}</dt>
                 <dd className="mt-1 font-display text-3xl font-semibold tabular-nums">{n}</dd>
