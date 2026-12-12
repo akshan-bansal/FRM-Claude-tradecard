@@ -17,6 +17,9 @@ order ids are its own and key globally.
 """
 from __future__ import annotations
 
+import inspect
+import json
+import threading
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -40,11 +43,101 @@ class ReconSummary:
 
 
 def _all_rows(ledger_dir: Path) -> list[dict[str, Any]]:
+    """Every row of every stream. For reports and tests: ``reconcile`` itself reads through ``_RowIndex``."""
     rows: list[dict[str, Any]] = []
     for _name, paths in streams(ledger_dir).items():
         for path in paths:
             rows.extend(read_stream(path))
     return rows
+
+
+class _RowIndex:
+    """What ``reconcile`` needs to know about a ledger directory, kept up to date incrementally.
+
+    Reconciling after every order used to re-read and re-parse every row of every stream, so the cost
+    of an order grew with the length of the session (62x slower after 2,000 orders in the benchmark).
+    The ledger is append-only, so this remembers how far into each file it has read and parses only
+    the bytes added since. It keeps just the four things ``reconcile`` looks at, not the rows.
+
+    A file that shrank, was replaced, or vanished (retention moved it) means the append-only
+    assumption failed, and the index is rebuilt from scratch rather than trusted. A final line with no
+    newline yet is left unread until it is complete, which is the torn-write rule ``read_stream`` has.
+    """
+
+    def __init__(self) -> None:
+        self.lock = threading.RLock()
+        self._reset()
+
+    def _reset(self) -> None:
+        self.files: dict[Path, tuple[int, int]] = {}        # path -> (inode, bytes consumed)
+        self.known_execs: set[str] = set()
+        self.known_breaks: set[tuple[str, str]] = set()
+        self.orders: dict[tuple[str, str], dict[str, Any]] = {}
+        self.executed: dict[tuple[str, str], float] = defaultdict(float)
+
+    def _absorb(self, r: Mapping[str, Any]) -> None:
+        event = r.get("event")
+        if event == "EXECUTION_REPORTED":
+            p = r.get("payload") or {}
+            self.known_execs.add(str(p.get("exec_id")))
+            self.executed[(str(p.get("_scope", "")), str(p.get("order_id")))] += float(p.get("quantity") or 0)
+        elif event == "RECON_BREAK":
+            p = r.get("payload") or {}
+            self.known_breaks.add((str(p.get("kind")), str(p.get("key"))))
+        elif event in ("FILLED", "PARTIAL"):
+            key = _order_key(r)
+            if key is not None:
+                self.orders[key] = dict(r)
+
+    def refresh(self, ledger_dir: Path) -> None:
+        paths = [p for ps in streams(ledger_dir).values() for p in ps]
+        paths.sort(key=lambda p: p.name)                     # day-major, as the filenames sort
+        try:
+            stats = {p: p.stat() for p in paths}
+        except OSError:
+            self._reset()
+            stats = {}
+            paths = []
+        for p, (ino, off) in list(self.files.items()):
+            st = stats.get(p)
+            if st is None or st.st_ino != ino or st.st_size < off:
+                self._reset()                                 # not append-only any more: do not trust it
+                break
+        for p in paths:
+            st = stats.get(p)
+            if st is None:
+                continue
+            ino, off = self.files.get(p, (st.st_ino, 0))
+            if st.st_size == off:
+                self.files[p] = (ino, off)
+                continue
+            with p.open("rb") as f:
+                f.seek(off)
+                chunk = f.read(st.st_size - off)
+            end = chunk.rfind(b"\n") + 1                      # whole lines only
+            for raw in chunk[:end].split(b"\n"):
+                if not raw.strip():
+                    continue
+                try:
+                    row = json.loads(raw)
+                except json.JSONDecodeError:
+                    log.error("ledger.unparseable_row", path=str(p))
+                    continue
+                self._absorb(row)
+            self.files[p] = (ino, off + end)
+
+
+_INDEXES: dict[str, _RowIndex] = {}
+_INDEXES_LOCK = threading.Lock()
+
+
+def _index_for(ledger_dir: Path) -> _RowIndex:
+    key = str(Path(ledger_dir).resolve())
+    with _INDEXES_LOCK:
+        idx = _INDEXES.get(key)
+        if idx is None:
+            idx = _INDEXES[key] = _RowIndex()
+        return idx
 
 
 def _order_key(row: Mapping[str, Any]) -> tuple[str, str] | None:
@@ -80,38 +173,48 @@ def reconcile(writer: Ledger, broker: Any, account: str, *, since: datetime | No
     if not callable(fetch):
         summary.error = f"broker {broker_name!r} cannot report executions"
         return summary
+    wanted = {str(o) for o in order_ids} if order_ids is not None else None
     try:
-        execs = [e.model_dump(mode="json") if hasattr(e, "model_dump") else dict(e)
-                 for e in fetch(account, since=since)]
+        if wanted is not None and "order_ids" in inspect.signature(fetch).parameters:
+            fetched = list(fetch(account, since=since, order_ids=sorted(wanted)))   # the broker narrows it itself
+        else:
+            fetched = list(fetch(account, since=since))
+        # Convert only what will be looked at: a targeted pull of one order should not serialise every
+        # execution in the look-back window.
+        keep = fetched if wanted is None else [
+            e for e in fetched
+            if str(e.get("order_id") if isinstance(e, Mapping) else getattr(e, "order_id", None)) in wanted]
+        execs = [e.model_dump(mode="json") if hasattr(e, "model_dump") else dict(e) for e in keep]
     except Exception as e:                              # a broker hiccup must not break a session
         summary.error = f"{type(e).__name__}: {e}"
         log.warning("recon.fetch_failed", broker=broker_name, error=summary.error)
         return summary
-    summary.fetched = len(execs)
-    wanted = {str(o) for o in order_ids} if order_ids is not None else None
+    summary.fetched = len(fetched)
 
-    rows = _all_rows(writer.dir)
-    known_execs = {str((r.get("payload") or {}).get("exec_id")) for r in rows
-                   if r.get("event") == "EXECUTION_REPORTED"}
-    known_breaks = {(str((r.get("payload") or {}).get("kind")), str((r.get("payload") or {}).get("key")))
-                    for r in rows if r.get("event") == "RECON_BREAK"}
-    orders: dict[tuple[str, str], dict[str, Any]] = {}
-    for r in rows:
-        if r.get("event") in ("FILLED", "PARTIAL"):
-            key = _order_key(r)
-            if key is not None:
-                orders[key] = r
+    with _index_for(writer.dir).lock:
+        return _reconcile_locked(writer, broker, account, execs, summary, wanted, broker_name, session_id,
+                                 grace_s=grace_s, now=now)
 
-    executed: dict[tuple[str, str], float] = defaultdict(float)
-    for r in rows:
-        if r.get("event") == "EXECUTION_REPORTED":
-            p = r.get("payload") or {}
-            executed[(str(p.get("_scope", "")), str(p.get("order_id")))] += float(p.get("quantity") or 0)
+
+def _reconcile_locked(writer: Ledger, broker: Any, account: str, execs: list[dict[str, Any]],
+                      summary: ReconSummary, wanted: set[str] | None, broker_name: str,
+                      session_id: str | None, *, grace_s: float, now: datetime) -> ReconSummary:
+    idx = _index_for(writer.dir)
+    idx.refresh(writer.dir)
+    # What this call itself writes. Kept apart from the index so the rows it appends are counted once,
+    # when the next refresh reads them, and not also here.
+    new_execs: set[str] = set()
+    new_breaks: set[tuple[str, str]] = set()
+    new_qty: dict[tuple[str, str], float] = defaultdict(float)
+    orders = idx.orders
+
+    def executed_for(key: tuple[str, str]) -> float:
+        return idx.executed.get(key, 0.0) + new_qty.get(key, 0.0)
 
     def brk(kind: str, key: str, payload: dict[str, Any], **kw: Any) -> None:
-        if (kind, key) in known_breaks:
+        if (kind, key) in idx.known_breaks or (kind, key) in new_breaks:
             return
-        known_breaks.add((kind, key))
+        new_breaks.add((kind, key))
         row = writer.append("RECON_BREAK", {"kind": kind, "key": key, **payload}, **kw)
         summary.breaks.append({"kind": kind, "key": key, **payload})
         if row is None:
@@ -120,7 +223,7 @@ def reconcile(writer: Ledger, broker: Any, account: str, *, since: datetime | No
     for e in execs:
         if wanted is not None and str(e.get("order_id")) not in wanted:
             continue
-        if str(e["exec_id"]) in known_execs:
+        if str(e["exec_id"]) in idx.known_execs or str(e["exec_id"]) in new_execs:
             continue
         key = _exec_key(e, broker_name, session_id)
         order = orders.get(key)
@@ -130,8 +233,8 @@ def reconcile(writer: Ledger, broker: Any, account: str, *, since: datetime | No
                       broker_order_id=e.get("order_id"),
                       strategy_id=order.get("strategy_id") if order else None,
                       execution={"source": "broker execution report", "broker": broker_name})
-        known_execs.add(str(e["exec_id"]))
-        executed[key] += float(e.get("quantity") or 0)
+        new_execs.add(str(e["exec_id"]))
+        new_qty[key] += float(e.get("quantity") or 0)
         summary.reported += 1
         if order is None:
             brk("execution_without_intent", str(e["exec_id"]),
@@ -148,7 +251,7 @@ def reconcile(writer: Ledger, broker: Any, account: str, *, since: datetime | No
                 continue
             placed = float((order.get("payload") or {}).get("shares") or 0)
             age = (now - datetime.fromisoformat(str(order["ts"]))).total_seconds()
-            got = executed.get(key, 0.0)
+            got = executed_for(key)
             if age < grace_s:
                 continue
             if got == 0:

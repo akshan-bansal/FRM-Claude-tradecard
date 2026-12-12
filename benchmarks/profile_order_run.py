@@ -196,7 +196,7 @@ def build_rig(tmp: Path, n_symbols: int, prof: Prof, seed: int, preload_rows: in
     P(live_loop, "portfolio_risk", "risk", "portfolio heat (corr)")
     P(LiveMonitor, "_ledger_signal", "risk", "signal audit record")
     from trading_live_claude.audit import recon
-    P(recon, "report_order", "risk", "post-trade reconcile (ledger re-read)")
+    P(recon, "report_order", "risk", "post-trade reconcile (incremental index)")
     from trading_live_claude.execution.journal import OrderJournal
     for m in ("order_intent", "rejected", "fill", "cancel"):
         P(OrderJournal, m, "risk", "order journal")
@@ -296,7 +296,7 @@ def render_md(res: dict[str, Any], path: Path) -> None:
       "real broker order acknowledgement and fill latency (the paper broker fills in-process), real-terminal display cost, and the Telegram/SMTP send "
       "(alerts here format and print only).")
     w("- \"Sim & display\" is therefore paper-only cost; on a money session that slot becomes broker order round trip, which this suite cannot measure.")
-    w("- Case C shows the audit-ledger defect (benchmark finding F-1) inside a real poll: the risk-validation share is the post-trade reconcile re-reading the ledger.")
+    w("- Case C is a long session. Before the F-1 fix, the post-trade reconcile re-read the whole ledger on every order and took 85 % of this poll (1,239 ms). It now builds its index once from the existing rows (the single first-poll cost visible here) and reads only new bytes afterwards.")
     path.write_text("\n".join(L) + "\n")
 
 

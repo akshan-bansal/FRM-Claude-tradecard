@@ -23,9 +23,10 @@ import csv
 import itertools
 import json
 import uuid
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterator, Literal
+from typing import Literal
 
 from ..execution.venue_costs import VenueCostModel
 from ..logging_setup import get_logger
@@ -554,16 +555,23 @@ class PaperBroker(Broker):
     def fills(self) -> list[Fill]:
         return list(self._fills)
 
-    def executions(self, account_number: str, *, since: datetime | None = None) -> list[Execution]:
+    def executions(self, account_number: str, *, since: datetime | None = None,
+                   order_ids: Iterable[str] | None = None) -> list[Execution]:
         """This session's simulated fills as executions, for the same reconciliation live uses.
+
+        ``order_ids`` limits the build to those orders, so the Router's per-order reconcile does not
+        construct an Execution for every fill in the look-back window.
 
         Currency is the quote currency the instrument is listed in (``instrument_currency``); a
         paper fill has no broker report to take it from, and the row says so.
         """
         from ..audit.semantics import instrument_currency
         out: list[Execution] = []
+        only = {str(o) for o in order_ids} if order_ids is not None else None
         for f in self._fills:
             if since is not None and f.fill_time < since:
+                continue
+            if only is not None and str(f.order_id) not in only:
                 continue
             ccy = self._book_currency or instrument_currency(f.symbol, self._venue)
             source = "book (paper fill)" if self._book_currency else "listing (paper fill)"

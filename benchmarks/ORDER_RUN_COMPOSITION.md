@@ -8,53 +8,53 @@ Timing is *exclusive*: when one wrapped stage runs inside another, the inner tim
 
 | Case | Wall ms | Fills / intents gated | Asset selection analyses | Intel feedback | Market-feed processes | Sim & display | Risk validation | Loop glue (unattributed) |
 |---|---|---|---|---|---|---|---|---|
-| A. First poll, orders placed (cold cache, empty ledger) | 171 | 6 / 11 | 22.7% (37.6 ms) | 4.2% (6.9 ms) | 40.4% (66.8 ms) | 3.3% (5.4 ms) | 19.4% (32.1 ms) | 10.0% (16.5 ms) |
-| B. Later poll: entry signal persists, gate re-evaluates, no fill | 111 | 0 / 5 | 35.1% (38.6 ms) | 0.8% (0.9 ms) | 39.0% (42.9 ms) | 0.2% (0.2 ms) | 11.8% (13.0 ms) | 13.1% (14.4 ms) |
-| C. First poll with orders when the ledger already holds 20,000 rows (a long session) | 1,239 | 6 / 11 | 3.3% (41.1 ms) | 0.6% (7.6 ms) | 6.2% (76.7 ms) | 0.5% (5.5 ms) | 87.9% (1,083.1 ms) | 1.5% (18.1 ms) |
+| A. First poll, orders placed (cold cache, empty ledger) | 169 | 6 / 11 | 23.7% (40.5 ms) | 4.2% (7.1 ms) | 39.9% (68.3 ms) | 3.2% (5.5 ms) | 19.7% (33.7 ms) | 9.3% (15.9 ms) |
+| B. Later poll: entry signal persists, gate re-evaluates, no fill | 118 | 0 / 5 | 34.9% (41.3 ms) | 0.8% (1.0 ms) | 39.2% (46.4 ms) | 0.2% (0.2 ms) | 11.9% (14.1 ms) | 13.0% (15.3 ms) |
+| C. First poll with orders when the ledger already holds 20,000 rows (a long session) | 290 | 6 / 11 | 12.9% (37.9 ms) | 2.4% (7.1 ms) | 23.5% (68.8 ms) | 1.8% (5.4 ms) | 53.5% (156.9 ms) | 5.8% (16.9 ms) |
 
 ### A. First poll, orders placed (cold cache, empty ledger)
 
 | Stage | Component | ms | % of wall | Calls |
 |---|---|---|---|---|
-| Market-feed processes | bars fetch+parse+cache | 65.50 | 39.6 | 12 |
-| Asset selection analyses | strategy signals | 37.07 | 22.4 | 12 |
-| Risk validation | post-trade reconcile (ledger re-read) | 7.38 | 4.5 | 6 |
-| Risk validation | signal audit record | 6.27 | 3.8 | 11 |
-| Risk validation | gate audit record | 6.16 | 3.7 | 11 |
-| Risk validation | intent audit record | 6.06 | 3.7 | 11 |
-| Sim & display | paper fill + book accounting | 5.10 | 3.1 | 6 |
-| Intel feedback | persistence gate | 5.09 | 3.1 | 11 |
-| Risk validation | per-trade risk (CVaR) | 3.32 | 2.0 | 11 |
-| Intel feedback | graph edge write | 1.60 | 1.0 | 11 |
-| Risk validation | gate decision (all caps) | 1.04 | 0.6 | 11 |
-| Risk validation | order journal | 0.93 | 0.6 | 22 |
-| Market-feed processes | broker candles | 0.64 | 0.4 | 12 |
-| Asset selection analyses | allocator bias lookup | 0.39 | 0.2 | 11 |
-| Sim & display | alert format + output | 0.36 | 0.2 | 12 |
-| Market-feed processes | quotes | 0.31 | 0.2 | 18 |
-| Intel feedback | interpret theses | 0.17 | 0.1 | 11 |
-| Asset selection analyses | position sizing | 0.13 | 0.1 | 11 |
-| Intel feedback | overlay scalar | 0.07 | 0.0 | 11 |
+| Market-feed processes | bars fetch+parse+cache | 67.26 | 39.3 | 12 |
+| Asset selection analyses | strategy signals | 39.97 | 23.4 | 12 |
+| Risk validation | signal audit record | 7.37 | 4.3 | 11 |
+| Risk validation | gate audit record | 7.30 | 4.3 | 11 |
+| Risk validation | post-trade reconcile (incremental index) | 7.10 | 4.2 | 6 |
+| Risk validation | intent audit record | 6.55 | 3.8 | 11 |
+| Intel feedback | persistence gate | 5.22 | 3.0 | 11 |
+| Sim & display | paper fill + book accounting | 5.14 | 3.0 | 6 |
+| Risk validation | per-trade risk (CVaR) | 3.22 | 1.9 | 11 |
+| Intel feedback | graph edge write | 1.62 | 0.9 | 11 |
+| Risk validation | gate decision (all caps) | 1.11 | 0.6 | 11 |
+| Risk validation | order journal | 1.07 | 0.6 | 22 |
+| Market-feed processes | broker candles | 0.78 | 0.5 | 12 |
+| Asset selection analyses | allocator bias lookup | 0.40 | 0.2 | 11 |
+| Sim & display | alert format + output | 0.40 | 0.2 | 12 |
+| Market-feed processes | quotes | 0.28 | 0.2 | 18 |
+| Intel feedback | interpret theses | 0.20 | 0.1 | 11 |
+| Asset selection analyses | position sizing | 0.16 | 0.1 | 11 |
+| Intel feedback | overlay scalar | 0.08 | 0.0 | 11 |
 
 ### B. Later poll: entry signal persists, gate re-evaluates, no fill
 
 | Stage | Component | ms | % of wall | Calls |
 |---|---|---|---|---|
-| Market-feed processes | bars fetch+parse+cache | 42.57 | 38.6 | 18 |
-| Asset selection analyses | strategy signals | 38.42 | 34.9 | 12 |
-| Risk validation | signal audit record | 3.25 | 2.9 | 5 |
-| Risk validation | per-trade risk (CVaR) | 3.22 | 2.9 | 11 |
-| Risk validation | gate audit record | 2.36 | 2.1 | 5 |
-| Risk validation | intent audit record | 1.87 | 1.7 | 5 |
-| Risk validation | portfolio heat (corr) | 1.49 | 1.3 | 1 |
-| Intel feedback | graph edge write | 0.80 | 0.7 | 5 |
-| Risk validation | gate decision (all caps) | 0.45 | 0.4 | 5 |
-| Risk validation | order journal | 0.36 | 0.3 | 10 |
-| Market-feed processes | quotes | 0.34 | 0.3 | 24 |
-| Sim & display | mark-to-market + equity journal | 0.21 | 0.2 | 1 |
-| Asset selection analyses | allocator bias lookup | 0.18 | 0.2 | 5 |
-| Intel feedback | interpret theses | 0.07 | 0.1 | 5 |
-| Asset selection analyses | position sizing | 0.06 | 0.1 | 5 |
+| Market-feed processes | bars fetch+parse+cache | 46.02 | 38.9 | 18 |
+| Asset selection analyses | strategy signals | 41.05 | 34.7 | 12 |
+| Risk validation | signal audit record | 3.60 | 3.0 | 5 |
+| Risk validation | per-trade risk (CVaR) | 3.44 | 2.9 | 11 |
+| Risk validation | gate audit record | 2.60 | 2.2 | 5 |
+| Risk validation | intent audit record | 1.97 | 1.7 | 5 |
+| Risk validation | portfolio heat (corr) | 1.57 | 1.3 | 1 |
+| Intel feedback | graph edge write | 0.81 | 0.7 | 5 |
+| Risk validation | gate decision (all caps) | 0.48 | 0.4 | 5 |
+| Risk validation | order journal | 0.38 | 0.3 | 10 |
+| Market-feed processes | quotes | 0.36 | 0.3 | 24 |
+| Sim & display | mark-to-market + equity journal | 0.22 | 0.2 | 1 |
+| Asset selection analyses | allocator bias lookup | 0.20 | 0.2 | 5 |
+| Intel feedback | interpret theses | 0.09 | 0.1 | 5 |
+| Asset selection analyses | position sizing | 0.07 | 0.1 | 5 |
 | Intel feedback | overlay scalar | 0.04 | 0.0 | 5 |
 | Intel feedback | persistence gate | 0.02 | 0.0 | 5 |
 
@@ -62,25 +62,25 @@ Timing is *exclusive*: when one wrapped stage runs inside another, the inner tim
 
 | Stage | Component | ms | % of wall | Calls |
 |---|---|---|---|---|
-| Risk validation | post-trade reconcile (ledger re-read) | 1,052.82 | 85.5 | 6 |
-| Market-feed processes | bars fetch+parse+cache | 75.48 | 6.1 | 12 |
-| Asset selection analyses | strategy signals | 40.50 | 3.3 | 12 |
-| Risk validation | signal audit record | 7.06 | 0.6 | 11 |
-| Risk validation | gate audit record | 6.86 | 0.6 | 11 |
-| Risk validation | intent audit record | 6.57 | 0.5 | 11 |
-| Intel feedback | persistence gate | 5.32 | 0.4 | 11 |
-| Sim & display | paper fill + book accounting | 5.17 | 0.4 | 6 |
-| Risk validation | per-trade risk (CVaR) | 3.41 | 0.3 | 11 |
-| Intel feedback | graph edge write | 1.89 | 0.2 | 11 |
-| Market-feed processes | broker candles | 1.32 | 0.1 | 12 |
-| Risk validation | gate decision (all caps) | 1.25 | 0.1 | 11 |
-| Risk validation | order journal | 0.97 | 0.1 | 22 |
-| Asset selection analyses | allocator bias lookup | 0.45 | 0.0 | 11 |
-| Market-feed processes | quotes | 0.39 | 0.0 | 18 |
-| Sim & display | alert format + output | 0.38 | 0.0 | 12 |
-| Intel feedback | interpret theses | 0.23 | 0.0 | 11 |
-| Asset selection analyses | position sizing | 0.15 | 0.0 | 11 |
-| Intel feedback | overlay scalar | 0.10 | 0.0 | 11 |
+| Risk validation | post-trade reconcile (incremental index) | 130.02 | 44.4 | 6 |
+| Market-feed processes | bars fetch+parse+cache | 67.89 | 23.2 | 12 |
+| Asset selection analyses | strategy signals | 37.36 | 12.7 | 12 |
+| Risk validation | gate audit record | 6.99 | 2.4 | 11 |
+| Risk validation | signal audit record | 6.85 | 2.3 | 11 |
+| Risk validation | intent audit record | 6.45 | 2.2 | 11 |
+| Intel feedback | persistence gate | 5.12 | 1.7 | 11 |
+| Sim & display | paper fill + book accounting | 4.99 | 1.7 | 6 |
+| Risk validation | per-trade risk (CVaR) | 3.23 | 1.1 | 11 |
+| Intel feedback | graph edge write | 1.67 | 0.6 | 11 |
+| Risk validation | gate decision (all caps) | 1.11 | 0.4 | 11 |
+| Risk validation | order journal | 0.97 | 0.3 | 22 |
+| Market-feed processes | broker candles | 0.68 | 0.2 | 12 |
+| Asset selection analyses | allocator bias lookup | 0.40 | 0.1 | 11 |
+| Sim & display | alert format + output | 0.38 | 0.1 | 12 |
+| Market-feed processes | quotes | 0.29 | 0.1 | 18 |
+| Intel feedback | interpret theses | 0.19 | 0.1 | 11 |
+| Asset selection analyses | position sizing | 0.15 | 0.1 | 11 |
+| Intel feedback | overlay scalar | 0.08 | 0.0 | 11 |
 
 ## Sensitivity: what a real feed does to the mix (case B)
 
@@ -88,13 +88,13 @@ The feed here is in-process, so the *network* part of market-feed time is zero. 
 
 | Assumed RTT per call | Poll wall ms | Asset selection analyses | Intel feedback | Market-feed processes | Sim & display | Risk validation | Loop glue (unattributed) |
 |---|---|---|---|---|---|---|---|
-| 0 ms | 110 | 35% | 1% | 39% | 0% | 12% | 13% |
-| 20 ms | 590 | 7% | 0% | 89% | 0% | 2% | 2% |
-| 100 ms | 2,510 | 2% | 0% | 97% | 0% | 1% | 1% |
-| 300 ms | 7,310 | 1% | 0% | 99% | 0% | 0% | 0% |
+| 0 ms | 118 | 35% | 1% | 39% | 0% | 12% | 13% |
+| 20 ms | 598 | 7% | 0% | 88% | 0% | 2% | 3% |
+| 100 ms | 2,518 | 2% | 0% | 97% | 0% | 1% | 1% |
+| 300 ms | 7,318 | 1% | 0% | 99% | 0% | 0% | 0% |
 
 ## Reading this honestly
 
 - **Not measured:** the WorldMonitor/overlay network fetch (it refreshes on a background thread every 900 s in a real session, so it is off the poll path), real broker order acknowledgement and fill latency (the paper broker fills in-process), real-terminal display cost, and the Telegram/SMTP send (alerts here format and print only).
 - "Sim & display" is therefore paper-only cost; on a money session that slot becomes broker order round trip, which this suite cannot measure.
-- Case C shows the audit-ledger defect (benchmark finding F-1) inside a real poll: the risk-validation share is the post-trade reconcile re-reading the ledger.
+- Case C is a long session. Before the F-1 fix, the post-trade reconcile re-read the whole ledger on every order and took 85 % of this poll (1,239 ms). It now builds its index once from the existing rows (the single first-poll cost visible here) and reads only new bytes afterwards.

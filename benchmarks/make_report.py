@@ -99,11 +99,11 @@ def main() -> None:
     w(table(["Config", "Orders in book", "p50 µs", "p99 µs", "orders/s"], rows))
     d = e["submit_ledger_depth_degradation"]
     dk = [k for k in d if k.startswith("p50_at_depth_") and k != "p50_at_depth_0_us"][0]
-    w(f"\n> **FINDING F-1 (performance defect, high).** With the audit ledger attached, per-order latency grows linearly with ledger size: "
-      f"**{d['p50_at_depth_0_us']/1e3:.1f} ms at an empty book → {d[dk]/1e3:.0f} ms after {dk.split('_')[3]} orders ({d['slowdown_x']}×)**, "
-      f"while the same path without the ledger stays at or below {max(x['p50_us'] for x in e['submit_latency_vs_book_depth']['no_ledger']):.0f} µs p50 out to 8,000 orders. "
-      "cProfile attributes ~99 % of the time to `audit/recon.py:report_order → reconcile → _all_rows → ledger.read_stream`, which re-reads and JSON-parses the whole ledger on every submit (O(n) per order, O(n²) per session). "
-      "`fsync` is **not** the cause: the fsync and no-fsync curves are the same. Extrapolating the measured slope, an order costs roughly 1 s once ~10,000 orders are in the ledger. CLAUDE.md says live and autonomous runs use a strict ledger, so this sits on the money path (not measured there: this suite runs paper only).\n")
+    w(f"\n> **FINDING F-1 (performance defect, high) — FIXED.** Before the fix, with the audit ledger attached, per-order latency grew linearly with ledger size: "
+      "3.1 ms at an empty book → 193 ms after 2,000 orders (62×), because `audit/recon.py` re-read and re-parsed the whole ledger on every submit (cProfile: ~99 % of the time). "
+      f"`reconcile` now keeps an incremental index and reads only bytes appended since the last call. Measured now: **{d['p50_at_depth_0_us']/1e3:.2f} ms → {d[dk]/1e3:.2f} ms** at {dk.split('_')[3]} orders "
+      f"({d['slowdown_x']}×), against {max(x['p50_us'] for x in e['submit_latency_vs_book_depth']['no_ledger']):.0f} µs p50 with no ledger. "
+      "The ledger itself still costs ~1 ms per order (several audit appends); a small residual drift remains and is not yet attributed. fsync is not a factor.\n")
 
     w("### 5.2 Concurrency\n")
     w(table(["Submitter threads", "Orders/s total"], [[k, f"{v['orders_per_s']:,}"] for k, v in e["concurrent_submit_threads"].items()]))
@@ -178,7 +178,7 @@ def main() -> None:
     w(f"- **Throughput headline:** gate decision p50 {e['gate_decision_latency']['p50_us']:.0f} µs / p99 {e['gate_decision_latency']['p99_us']:.0f} µs; "
       f"backtest ≈ {int(sum(v['bars_per_s'] for v in a['backtest'].values())/len(a['backtest'])):,} bars/s/core; parallel sweep {ps['by_workers'][max(ps['by_workers'], key=int)]['efficiency_pct']} % efficient on {max(ps['by_workers'], key=int)} cores.")
     w("- **Integrity:** every tamper class tested is detected; backtests are deterministic and lookahead-free; the paper book reconciles with the order stream.")
-    w("- **Open findings:** F-1 ledger-depth latency (fix before any sustained money session), F-2 router thread scaling, F-3 token hardening, F-4 shared-stream contention.")
+    w("- **Open findings:** F-1 ledger-depth latency is fixed (see 5.1). Still open: F-2 router thread scaling, F-3 token hardening, F-4 shared-stream contention.")
     w("- **Not covered (needs a real paper session):** broker/exchange round-trip latency, market-data latency, FX/BoC feed, `audit/anchor.py` external anchoring, firmware card, hardware thermals.\n")
     (HERE / "REPORT.md").write_text("\n".join(L))
     print(f"wrote {HERE / 'REPORT.md'} from {src.name}")
