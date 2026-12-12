@@ -453,6 +453,31 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   UX and connectivity once the card is physical.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
 
+### Wealth management layer (user direction 2026-12-12, none started)
+Two items, as asked. Nothing is built, designed or decided beyond what is written here.
+
+1. **LSTM ledger layer for wealth management, per user investment goals.** A ledger-style record of each
+   user's goals and holdings, with an LSTM over it that serves those goals.
+2. **Inverse-log modelling of transmissions, proportionate to their asset-specific time horizons.** Each
+   asset class carries its own horizon, and a transmission's weight is modelled by an inverse-log
+   relationship scaled to that horizon.
+
+Open questions to settle before building (not answered yet):
+- "Ledger" here: a new per-user goals and holdings record, or an extension of the audit ledger? The audit
+  ledger is hash-chained and order-path; a new event must be added to `LedgerEvent` first and a ledger row
+  is never edited. Keeping this separate from it is the cleaner default, but it is your call.
+- "Transmissions": what propagates, and between what? (Intel-graph edges, overlay class scalars, or
+  cross-asset return spillovers.) The definition decides which data feeds item 2.
+- Inverse log of what: the elapsed time since the shock, or the time horizon itself?
+- Per-user scope: how goals are expressed (target, date, risk tolerance) and where they live. The framework
+  is single-owner today.
+
+Starting points that already exist: `models/lstm_transformer.py` (needs the optional `deep` extra, `torch`,
+which is not installed in the cloud session), `intel/graph.py` edges and `GRAPH_INFLUENCE_SCOPE.md` for
+propagation, and `analysis/universe.py` for per-asset tiers.
+Constraints: data-first (accrue before wiring anything into gates), the model may only advise and never
+bypass `Router`, and no removals without your express permission.
+
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
 - Interlisted TSX⇄NYSE arb: 0/25 clear at retail FX. If revisited: market hours, a stale-quote filter,
