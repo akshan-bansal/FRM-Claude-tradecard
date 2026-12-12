@@ -1,0 +1,594 @@
+{
+ "config": {
+  "symbols": 12,
+  "reps": 7,
+  "steady_polls_per_rep": 25,
+  "strategy": "ts_momentum",
+  "risk_model": "cvar",
+  "heat_aggregation": "corr",
+  "ledger": "on (fsync)",
+  "feed": "synthetic in-process",
+  "bars_per_symbol": 900,
+  "aged_ledger_rows": 20000
+ },
+ "fresh_session": {
+  "first": {
+   "n": 7,
+   "wall_ms": 170.9,
+   "wall_ms_spread": [
+    155.78,
+    197.82
+   ],
+   "fills_per_run": 6,
+   "intents_gated_per_run": 11,
+   "stages": {
+    "selection": {
+     "ms": 37.589,
+     "pct": 22.7
+    },
+    "intel": {
+     "ms": 6.946,
+     "pct": 4.2
+    },
+    "feed": {
+     "ms": 66.79,
+     "pct": 40.4
+    },
+    "simdisplay": {
+     "ms": 5.428,
+     "pct": 3.3
+    },
+    "risk": {
+     "ms": 32.117,
+     "pct": 19.4
+    },
+    "other": {
+     "ms": 16.514,
+     "pct": 10.0
+    }
+   },
+   "subs": {
+    "feed|bars fetch+parse+cache": {
+     "ms": 65.495,
+     "pct_of_wall": 39.6,
+     "calls": 12
+    },
+    "feed|broker candles": {
+     "ms": 0.642,
+     "pct_of_wall": 0.4,
+     "calls": 12
+    },
+    "feed|quotes": {
+     "ms": 0.313,
+     "pct_of_wall": 0.2,
+     "calls": 18
+    },
+    "intel|graph edge write": {
+     "ms": 1.599,
+     "pct_of_wall": 1.0,
+     "calls": 11
+    },
+    "intel|interpret theses": {
+     "ms": 0.173,
+     "pct_of_wall": 0.1,
+     "calls": 11
+    },
+    "intel|overlay scalar": {
+     "ms": 0.072,
+     "pct_of_wall": 0.0,
+     "calls": 11
+    },
+    "intel|persistence gate": {
+     "ms": 5.087,
+     "pct_of_wall": 3.1,
+     "calls": 11
+    },
+    "risk|gate audit record": {
+     "ms": 6.155,
+     "pct_of_wall": 3.7,
+     "calls": 11
+    },
+    "risk|gate decision (all caps)": {
+     "ms": 1.043,
+     "pct_of_wall": 0.6,
+     "calls": 11
+    },
+    "risk|intent audit record": {
+     "ms": 6.058,
+     "pct_of_wall": 3.7,
+     "calls": 11
+    },
+    "risk|order journal": {
+     "ms": 0.928,
+     "pct_of_wall": 0.6,
+     "calls": 22
+    },
+    "risk|per-trade risk (CVaR)": {
+     "ms": 3.316,
+     "pct_of_wall": 2.0,
+     "calls": 11
+    },
+    "risk|portfolio heat (corr)": {
+     "ms": 0.004,
+     "pct_of_wall": 0.0,
+     "calls": 1
+    },
+    "risk|post-trade reconcile (ledger re-read)": {
+     "ms": 7.375,
+     "pct_of_wall": 4.5,
+     "calls": 6
+    },
+    "risk|signal audit record": {
+     "ms": 6.266,
+     "pct_of_wall": 3.8,
+     "calls": 11
+    },
+    "selection|allocator bias lookup": {
+     "ms": 0.388,
+     "pct_of_wall": 0.2,
+     "calls": 11
+    },
+    "selection|position sizing": {
+     "ms": 0.126,
+     "pct_of_wall": 0.1,
+     "calls": 11
+    },
+    "selection|strategy signals": {
+     "ms": 37.072,
+     "pct_of_wall": 22.4,
+     "calls": 12
+    },
+    "simdisplay|alert format + output": {
+     "ms": 0.359,
+     "pct_of_wall": 0.2,
+     "calls": 12
+    },
+    "simdisplay|equity read": {
+     "ms": 0.002,
+     "pct_of_wall": 0.0,
+     "calls": 1
+    },
+    "simdisplay|mark-to-market + equity journal": {
+     "ms": 0.006,
+     "pct_of_wall": 0.0,
+     "calls": 1
+    },
+    "simdisplay|paper fill + book accounting": {
+     "ms": 5.097,
+     "pct_of_wall": 3.1,
+     "calls": 6
+    }
+   }
+  },
+  "rejected": {
+   "n": 175,
+   "wall_ms": 110.91,
+   "wall_ms_spread": [
+    101.42,
+    160.16
+   ],
+   "fills_per_run": 0,
+   "intents_gated_per_run": 5,
+   "stages": {
+    "selection": {
+     "ms": 38.631,
+     "pct": 35.1
+    },
+    "intel": {
+     "ms": 0.929,
+     "pct": 0.8
+    },
+    "feed": {
+     "ms": 42.909,
+     "pct": 39.0
+    },
+    "simdisplay": {
+     "ms": 0.213,
+     "pct": 0.2
+    },
+    "risk": {
+     "ms": 13.044,
+     "pct": 11.8
+    },
+    "other": {
+     "ms": 14.423,
+     "pct": 13.1
+    }
+   },
+   "subs": {
+    "feed|bars fetch+parse+cache": {
+     "ms": 42.567,
+     "pct_of_wall": 38.6,
+     "calls": 18
+    },
+    "feed|broker candles": {
+     "ms": 0.0,
+     "pct_of_wall": 0.0,
+     "calls": 0
+    },
+    "feed|quotes": {
+     "ms": 0.345,
+     "pct_of_wall": 0.3,
+     "calls": 24
+    },
+    "intel|graph edge write": {
+     "ms": 0.796,
+     "pct_of_wall": 0.7,
+     "calls": 5
+    },
+    "intel|interpret theses": {
+     "ms": 0.075,
+     "pct_of_wall": 0.1,
+     "calls": 5
+    },
+    "intel|overlay scalar": {
+     "ms": 0.035,
+     "pct_of_wall": 0.0,
+     "calls": 5
+    },
+    "intel|persistence gate": {
+     "ms": 0.02,
+     "pct_of_wall": 0.0,
+     "calls": 5
+    },
+    "risk|gate audit record": {
+     "ms": 2.364,
+     "pct_of_wall": 2.1,
+     "calls": 5
+    },
+    "risk|gate decision (all caps)": {
+     "ms": 0.452,
+     "pct_of_wall": 0.4,
+     "calls": 5
+    },
+    "risk|intent audit record": {
+     "ms": 1.867,
+     "pct_of_wall": 1.7,
+     "calls": 5
+    },
+    "risk|order journal": {
+     "ms": 0.359,
+     "pct_of_wall": 0.3,
+     "calls": 10
+    },
+    "risk|per-trade risk (CVaR)": {
+     "ms": 3.22,
+     "pct_of_wall": 2.9,
+     "calls": 11
+    },
+    "risk|portfolio heat (corr)": {
+     "ms": 1.487,
+     "pct_of_wall": 1.3,
+     "calls": 1
+    },
+    "risk|signal audit record": {
+     "ms": 3.249,
+     "pct_of_wall": 2.9,
+     "calls": 5
+    },
+    "selection|allocator bias lookup": {
+     "ms": 0.183,
+     "pct_of_wall": 0.2,
+     "calls": 5
+    },
+    "selection|position sizing": {
+     "ms": 0.058,
+     "pct_of_wall": 0.1,
+     "calls": 5
+    },
+    "selection|strategy signals": {
+     "ms": 38.417,
+     "pct_of_wall": 34.9,
+     "calls": 12
+    },
+    "simdisplay|alert format + output": {
+     "ms": 0.0,
+     "pct_of_wall": 0.0,
+     "calls": 0
+    },
+    "simdisplay|equity read": {
+     "ms": 0.003,
+     "pct_of_wall": 0.0,
+     "calls": 1
+    },
+    "simdisplay|mark-to-market + equity journal": {
+     "ms": 0.209,
+     "pct_of_wall": 0.2,
+     "calls": 1
+    }
+   }
+  },
+  "idle": null,
+  "fills": null
+ },
+ "aged_session": {
+  "first": {
+   "n": 7,
+   "wall_ms": 1239.25,
+   "wall_ms_spread": [
+    1066.64,
+    1425.54
+   ],
+   "fills_per_run": 6,
+   "intents_gated_per_run": 11,
+   "stages": {
+    "selection": {
+     "ms": 41.052,
+     "pct": 3.3
+    },
+    "intel": {
+     "ms": 7.581,
+     "pct": 0.6
+    },
+    "feed": {
+     "ms": 76.69,
+     "pct": 6.2
+    },
+    "simdisplay": {
+     "ms": 5.546,
+     "pct": 0.5
+    },
+    "risk": {
+     "ms": 1083.056,
+     "pct": 87.9
+    },
+    "other": {
+     "ms": 18.125,
+     "pct": 1.5
+    }
+   },
+   "subs": {
+    "feed|bars fetch+parse+cache": {
+     "ms": 75.481,
+     "pct_of_wall": 6.1,
+     "calls": 12
+    },
+    "feed|broker candles": {
+     "ms": 1.318,
+     "pct_of_wall": 0.1,
+     "calls": 12
+    },
+    "feed|quotes": {
+     "ms": 0.386,
+     "pct_of_wall": 0.0,
+     "calls": 18
+    },
+    "intel|graph edge write": {
+     "ms": 1.891,
+     "pct_of_wall": 0.2,
+     "calls": 11
+    },
+    "intel|interpret theses": {
+     "ms": 0.228,
+     "pct_of_wall": 0.0,
+     "calls": 11
+    },
+    "intel|overlay scalar": {
+     "ms": 0.099,
+     "pct_of_wall": 0.0,
+     "calls": 11
+    },
+    "intel|persistence gate": {
+     "ms": 5.323,
+     "pct_of_wall": 0.4,
+     "calls": 11
+    },
+    "risk|gate audit record": {
+     "ms": 6.859,
+     "pct_of_wall": 0.6,
+     "calls": 11
+    },
+    "risk|gate decision (all caps)": {
+     "ms": 1.251,
+     "pct_of_wall": 0.1,
+     "calls": 11
+    },
+    "risk|intent audit record": {
+     "ms": 6.567,
+     "pct_of_wall": 0.5,
+     "calls": 11
+    },
+    "risk|order journal": {
+     "ms": 0.975,
+     "pct_of_wall": 0.1,
+     "calls": 22
+    },
+    "risk|per-trade risk (CVaR)": {
+     "ms": 3.408,
+     "pct_of_wall": 0.3,
+     "calls": 11
+    },
+    "risk|portfolio heat (corr)": {
+     "ms": 0.004,
+     "pct_of_wall": 0.0,
+     "calls": 1
+    },
+    "risk|post-trade reconcile (ledger re-read)": {
+     "ms": 1052.821,
+     "pct_of_wall": 85.5,
+     "calls": 6
+    },
+    "risk|signal audit record": {
+     "ms": 7.06,
+     "pct_of_wall": 0.6,
+     "calls": 11
+    },
+    "selection|allocator bias lookup": {
+     "ms": 0.454,
+     "pct_of_wall": 0.0,
+     "calls": 11
+    },
+    "selection|position sizing": {
+     "ms": 0.155,
+     "pct_of_wall": 0.0,
+     "calls": 11
+    },
+    "selection|strategy signals": {
+     "ms": 40.498,
+     "pct_of_wall": 3.3,
+     "calls": 12
+    },
+    "simdisplay|alert format + output": {
+     "ms": 0.384,
+     "pct_of_wall": 0.0,
+     "calls": 12
+    },
+    "simdisplay|equity read": {
+     "ms": 0.003,
+     "pct_of_wall": 0.0,
+     "calls": 1
+    },
+    "simdisplay|mark-to-market + equity journal": {
+     "ms": 0.007,
+     "pct_of_wall": 0.0,
+     "calls": 1
+    },
+    "simdisplay|paper fill + book accounting": {
+     "ms": 5.173,
+     "pct_of_wall": 0.4,
+     "calls": 6
+    }
+   }
+  },
+  "rejected": {
+   "n": 175,
+   "wall_ms": 110.29,
+   "wall_ms_spread": [
+    104.17,
+    194.58
+   ],
+   "fills_per_run": 0,
+   "intents_gated_per_run": 5,
+   "stages": {
+    "selection": {
+     "ms": 38.394,
+     "pct": 34.9
+    },
+    "intel": {
+     "ms": 0.913,
+     "pct": 0.8
+    },
+    "feed": {
+     "ms": 43.031,
+     "pct": 39.1
+    },
+    "simdisplay": {
+     "ms": 0.203,
+     "pct": 0.2
+    },
+    "risk": {
+     "ms": 12.893,
+     "pct": 11.7
+    },
+    "other": {
+     "ms": 14.508,
+     "pct": 13.2
+    }
+   },
+   "subs": {
+    "feed|bars fetch+parse+cache": {
+     "ms": 42.658,
+     "pct_of_wall": 38.8,
+     "calls": 18
+    },
+    "feed|broker candles": {
+     "ms": 0.0,
+     "pct_of_wall": 0.0,
+     "calls": 0
+    },
+    "feed|quotes": {
+     "ms": 0.352,
+     "pct_of_wall": 0.3,
+     "calls": 24
+    },
+    "intel|graph edge write": {
+     "ms": 0.783,
+     "pct_of_wall": 0.7,
+     "calls": 5
+    },
+    "intel|interpret theses": {
+     "ms": 0.072,
+     "pct_of_wall": 0.1,
+     "calls": 5
+    },
+    "intel|overlay scalar": {
+     "ms": 0.034,
+     "pct_of_wall": 0.0,
+     "calls": 5
+    },
+    "intel|persistence gate": {
+     "ms": 0.02,
+     "pct_of_wall": 0.0,
+     "calls": 5
+    },
+    "risk|gate audit record": {
+     "ms": 2.295,
+     "pct_of_wall": 2.1,
+     "calls": 5
+    },
+    "risk|gate decision (all caps)": {
+     "ms": 0.432,
+     "pct_of_wall": 0.4,
+     "calls": 5
+    },
+    "risk|intent audit record": {
+     "ms": 1.8,
+     "pct_of_wall": 1.6,
+     "calls": 5
+    },
+    "risk|order journal": {
+     "ms": 0.366,
+     "pct_of_wall": 0.3,
+     "calls": 10
+    },
+    "risk|per-trade risk (CVaR)": {
+     "ms": 3.261,
+     "pct_of_wall": 3.0,
+     "calls": 11
+    },
+    "risk|portfolio heat (corr)": {
+     "ms": 1.497,
+     "pct_of_wall": 1.4,
+     "calls": 1
+    },
+    "risk|signal audit record": {
+     "ms": 3.212,
+     "pct_of_wall": 2.9,
+     "calls": 5
+    },
+    "selection|allocator bias lookup": {
+     "ms": 0.181,
+     "pct_of_wall": 0.2,
+     "calls": 5
+    },
+    "selection|position sizing": {
+     "ms": 0.056,
+     "pct_of_wall": 0.1,
+     "calls": 5
+    },
+    "selection|strategy signals": {
+     "ms": 38.149,
+     "pct_of_wall": 34.7,
+     "calls": 12
+    },
+    "simdisplay|alert format + output": {
+     "ms": 0.0,
+     "pct_of_wall": 0.0,
+     "calls": 0
+    },
+    "simdisplay|equity read": {
+     "ms": 0.003,
+     "pct_of_wall": 0.0,
+     "calls": 1
+    },
+    "simdisplay|mark-to-market + equity journal": {
+     "ms": 0.2,
+     "pct_of_wall": 0.2,
+     "calls": 1
+    }
+   }
+  },
+  "idle": null,
+  "fills": null
+ }
+}
