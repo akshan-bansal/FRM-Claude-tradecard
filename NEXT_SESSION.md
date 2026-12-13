@@ -454,13 +454,24 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
 
 ### Wealth management layer (user direction 2026-12-12, none started)
-Two items, as asked. Nothing is built, designed or decided beyond what is written here.
+Two items, as asked. Item 2 has a first slice (below); item 1 and everything else is undesigned.
 
 1. **LSTM ledger layer for wealth management, per user investment goals.** A ledger-style record of each
    user's goals and holdings, with an LSTM over it that serves those goals.
 2. **Inverse-log modelling of transmissions, proportionate to their asset-specific time horizons.** Each
    asset class carries its own horizon, and a transmission's weight is modelled by an inverse-log
    relationship scaled to that horizon.
+
+**Item 2, first slice built (2026-12-13):** `models/transmission.py` + `tests/test_transmission.py`. Pure functions,
+advisory only, wired into nothing (no gate, size or order reads it). Your direction: resolution ns for 0DTE and ms
+for long-expiry (bonds, equities). Built as: resolution is log-linear in the asset's horizon, 1 ns at <= one
+session (6.5 h) and 1 ms at >= 1 year (clipped, so a 10y bond is still 1 ms); the transmission weight is an
+inverse-log decay of lag in that asset's own resolution, `w = 1 / (1 + ln(1 + lag/res))`. Interpretation to
+confirm: that "inverse log" means this kernel, and that the ns/ms anchors are the resolution of the model and not a
+claim about measured latency. This framework polls on a seconds cadence with ~ms clocks, so ns lags can only be
+modelled on a synthetic or future high-frequency feed, never observed here. Next for item 2: define "transmission"
+(open question below), fit the horizon anchors from data per class, then backtest it as a research feature only.
+Item 1 (the LSTM ledger layer) is not started.
 
 Open questions to settle before building (not answered yet):
 - "Ledger" here: a new per-user goals and holdings record, or an extension of the audit ledger? The audit
