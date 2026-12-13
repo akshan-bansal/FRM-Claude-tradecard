@@ -466,9 +466,9 @@ Two items, as asked. Item 2 has a first slice (below); item 1 and everything els
 advisory only, wired into nothing (no gate, size or order reads it). Your direction: resolution ns for 0DTE and ms
 for long-expiry (bonds, equities). Built as: resolution is log-linear in the asset's horizon, 1 ns at <= one
 session (6.5 h) and 1 ms at >= 1 year (clipped, so a 10y bond is still 1 ms); the transmission weight is an
-inverse-log decay of lag in that asset's own resolution, `w = 1 / (1 + ln(1 + lag/res))`. Interpretation to
-confirm: that "inverse log" means this kernel, and that the ns/ms anchors are the resolution of the model and not a
-claim about measured latency. This framework polls on a seconds cadence with ~ms clocks, so ns lags can only be
+inverse-log decay of lag in that asset's own resolution, `w = 1 / (1 + ln(1 + lag/res))`. Confirmed by you
+2026-12-13: "inverse log" means this kernel, and the ns/ms anchors are the resolution of the model, not a claim about
+measured latency. This framework polls on a seconds cadence with ~ms clocks, so ns lags can only be
 modelled on a synthetic or future high-frequency feed, never observed here. Next for item 2: define "transmission"
 (open question below), fit the horizon anchors from data per class, then backtest it as a research feature only.
 Item 1 (the LSTM ledger layer) is not started.
