@@ -469,16 +469,24 @@ session (6.5 h) and 1 ms at >= 1 year (clipped, so a 10y bond is still 1 ms); th
 inverse-log decay of lag in that asset's own resolution, `w = 1 / (1 + ln(1 + lag/res))`. Confirmed by you
 2026-12-13: "inverse log" means this kernel, and the ns/ms anchors are the resolution of the model, not a claim about
 measured latency. This framework polls on a seconds cadence with ~ms clocks, so ns lags can only be
-modelled on a synthetic or future high-frequency feed, never observed here. Next for item 2: define "transmission"
-(open question below), fit the horizon anchors from data per class, then backtest it as a research feature only.
+modelled on a synthetic or future high-frequency feed, never observed here. **Transmission defined (2026-12-13): overlay class-scalar
+changes**, i.e. how a change in one class's overlay scalar spreads to the other classes over time. Built:
+`intel/overlay_transmission.py` (+ `tests/test_overlay_transmission.py`, `scripts/overlay_transmission.py`). It reads
+`state/intel_overlay.jsonl` via `intel.history.load_journal` (degraded reads dropped) and gives, per ordered class
+pair, T = kernel-discounted later response of the target per unit move of the source, weighted in the TARGET's
+resolution. Limits: every class comes from one snapshot, so same-read moves are mechanical and excluded (reported as
+`coincident_share`); the journal cadence is the overlay refresh (900 s), so nothing finer is observed; under 8 source
+changes a pair is `n/a`. Class horizons in `CLASS_HORIZON_S` are ASSUMPTIONS (equity 1y, fixed_income 10y,
+precious_metals 1y, future/commodity 30d, fx 2d, crypto 7d): replace with measured holding periods. Next: run
+`python scripts/overlay_transmission.py` on the machine that holds the real journal (none in the cloud checkout),
+then decide whether any pair is worth a backtest as a research feature. Nothing is wired into a gate.
 Item 1 (the LSTM ledger layer) is not started.
 
 Open questions to settle before building (not answered yet):
 - "Ledger" here: a new per-user goals and holdings record, or an extension of the audit ledger? The audit
   ledger is hash-chained and order-path; a new event must be added to `LedgerEvent` first and a ledger row
   is never edited. Keeping this separate from it is the cleaner default, but it is your call.
-- "Transmissions": what propagates, and between what? (Intel-graph edges, overlay class scalars, or
-  cross-asset return spillovers.) The definition decides which data feeds item 2.
+- ~~"Transmissions": what propagates?~~ Answered 2026-12-13: overlay class-scalar changes (see above).
 - Inverse log of what: the elapsed time since the shock, or the time horizon itself?
 - Per-user scope: how goals are expressed (target, date, risk tolerance) and where they live. The framework
   is single-owner today.
