@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""greek_surfaces.py -- the twelve space-time greeks of a vanilla call, one portrait post each.
+"""greek_surfaces.py -- the twelve space-time greeks of a vanilla call or a binary digital, one post each.
 
 Research only: renders figures, imports nothing on the order path. Every value comes from
 ``bsm_spacetime.greeks``: one fourth-order jet in (S, v, tau) per grid point, so all twelve greeks
@@ -11,7 +11,12 @@ of calendar time (d/dt = -d/dtau). Each post is 1080 x 1350 (4:5): a dark field,
 greek's definition, the surface shaded by height, a dimmed reflection beneath it, a marker at today's
 state, and the contract's terms. A contact sheet of all twelve is written beside them.
 
+Contracts (both on a flat smile, skew 0): ``call``, the textbook European call, and ``digital``, the
+cash-or-nothing binary "spot ends above K" paying 1 (``bsm_event.BSMDigital``, the contract the spectral
+VaR engine is built around).
+
     python BSM_Spectral/greek_surfaces.py
+    python BSM_Spectral/greek_surfaces.py --contract digital
     python BSM_Spectral/greek_surfaces.py --vol 0.35 --out reports/greek_surfaces_vol35
 """
 from __future__ import annotations
@@ -64,15 +69,48 @@ GREEKS = {
               r'$\mathrm{Color} = -\dfrac{\partial^3 V}{\partial S^2\,\partial \tau}$'),
 }
 
+# The digital's own descriptions where its shape differs from a call's. Signs checked at tau = 3 months:
+# below the strike gamma, vega and volga are positive and theta negative; above it they flip.
+DIGITAL_GLOSS = {
+    'delta': 'how the payout probability moves with spot: a ridge at the strike',
+    'gamma': 'how fast delta turns: positive below the strike, negative above',
+    'speed': 'the rate at which gamma itself changes with spot',
+    'vega': 'sensitivity to vol: positive below the strike, negative above',
+    'vanna': 'how delta moves when vol moves (and vega when spot moves)',
+    'volga': 'how vega changes as vol changes',
+    'zomma': 'how gamma changes as vol changes',
+    'ultima': 'third-order sensitivity to vol: how volga changes with vol',
+    'theta': 'value change from time passing, per year: lost below the strike, gained above',
+    'charm': 'how delta drifts as time passes',
+    'veta': 'how vega drifts as time passes',
+    'color': 'how gamma drifts as time passes',
+}
+
 # Height colour: the hue wheel from red to magenta, stopping short of wrapping back to red.
 CMAP = matplotlib.colors.LinearSegmentedColormap.from_list(
     'hue', plt.get_cmap('hsv')(np.linspace(0.0, 0.83, 256)))
 
 
-def contract(strike=100.0, rate=0.04, dividend=0.015):
-    """A vanilla call on a flat smile (skew 0): the textbook Black-Scholes-Merton call."""
+def contract(strike=100.0, rate=0.04, dividend=0.015, kind='call'):
+    """A vanilla call or a binary digital on a flat smile (skew 0): textbook Black-Scholes-Merton."""
     base = be.BSMDigital(strike=strike, expiry=0.25, rate=rate, dividend=dividend, skew=0.0)
+    if kind == 'digital':
+        return base
     return be.SmileOption(base=base, strike=strike, kind='call')
+
+
+def terms(model):
+    """(base contract, description) for the footer."""
+    if isinstance(model, be.SmileOption):
+        return model.base, f'European call, strike {model.strike:.0f}'
+    return model, f'Binary digital paying 1 above strike {model.strike:.0f}'
+
+
+def describe(name, model):
+    title, gloss, formula = GREEKS[name]
+    if not isinstance(model, be.SmileOption):
+        gloss = DIGITAL_GLOSS[name]
+    return title, gloss, formula
 
 
 def grid(model, vol, spots, taus):
@@ -96,7 +134,7 @@ def _clip(z, tail=8.0):
 
 
 def render(name, Z, spots, taus, *, model, vol, mark, path, dpi=150):
-    title, gloss, formula = GREEKS[name]
+    title, gloss, formula = describe(name, model)
     Z = _clip(Z)
     S, T = np.meshgrid(spots, taus * 12.0)                  # months on the time axis
     span = float(Z.max() - Z.min()) or 1.0
@@ -139,11 +177,11 @@ def render(name, Z, spots, taus, *, model, vol, mark, path, dpi=150):
     cb.outline.set_visible(False)
     cb.ax.tick_params(colors=MUTED, labelsize=7, length=0)
 
-    K = model.strike
+    base, label = terms(model)
     fig.text(0.5, 0.085, f'Spot {spots[0]:.0f}\u2013{spots[-1]:.0f}  \u00d7  time to expiry '
              f'{taus[0] * 12:.0f}\u2013{taus[-1] * 12:.0f} months', ha='center', color=MUTED, fontsize=9)
-    fig.text(0.5, 0.06, f'European call, strike {K:.0f}, vol {vol:.0%}, rate {model.base.rate:.1%}, '
-             f'dividend {model.base.dividend:.1%}.  \u25cf spot {ms:.0f}, {mt * 12:.0f} months to expiry: '
+    fig.text(0.5, 0.06, f'{label}, vol {vol:.0%}, rate {base.rate:.1%}, '
+             f'dividend {base.dividend:.1%}.  \u25cf spot {ms:.0f}, {mt * 12:.0f} months to expiry: '
              f'{title.lower()} {st.greeks(model, ms, vol, mt)[name]:+.4g}',
              ha='center', color=MUTED, fontsize=8)
     fig.text(0.5, 0.025, 'FRM-Claude  \u00b7  BSM_Spectral / space-time greeks', ha='center',
@@ -167,6 +205,7 @@ def contact_sheet(paths, out, cols=4):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--contract', choices=('call', 'digital'), default='call')
     ap.add_argument('--strike', type=float, default=100.0)
     ap.add_argument('--vol', type=float, default=0.20)
     ap.add_argument('--rate', type=float, default=0.04)
@@ -175,13 +214,14 @@ def main(argv=None):
     ap.add_argument('--out', default=None)
     args = ap.parse_args(argv)
 
-    model = contract(args.strike, args.rate, args.dividend)
+    model = contract(args.strike, args.rate, args.dividend, kind=args.contract)
     spots = np.linspace(0.6 * args.strike, 1.4 * args.strike, args.n)
     taus = np.linspace(1 / 12, 12 / 12, args.n)               # one month to one year
     Z = grid(model, args.vol, spots, taus)
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out = args.out or os.path.join(root, 'reports', f'greek_surfaces_{date.today().isoformat()}')
+    out = args.out or os.path.join(root, 'reports', f'greek_surfaces_{date.today().isoformat()}'
+                                    + ('' if args.contract == 'call' else f'_{args.contract}'))
     os.makedirs(out, exist_ok=True)
     paths = []
     for k, name in enumerate(GREEKS, start=1):
