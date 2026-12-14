@@ -453,6 +453,20 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   UX and connectivity once the card is physical.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
 
+### Gaps found against the Quant Research Decoded posts (2026-12-14)
+From a check of the Instagram account's posts against this repo (research only; nothing here touches
+the order path).
+- **No SPDE (stochastic partial differential equation) model.** The nearest is the Itô generator and
+  Dynkin horizon moments in `BSM_Spectral/bsm_spacetime.py`, and the Kramers-Moyal coefficients in
+  `BSM_Spectral/bsm_microstructure.py`. All of these are finite-dimensional; nothing evolves a whole
+  surface or density with noise.
+- **STARK_5.3 ("where is probability mass flowing?"): compute the Kramers-Moyal D1–D4.**
+  `bsm_microstructure.kramers_moyal` already gives D1..D4 on quantile bins of one tick-level series.
+  Still to do: compute them across the state on daily and intraday bars (not just ticks), take D1 as
+  the drift and D2 as the diffusion of a Fokker-Planck equation, and from them get the probability
+  current, i.e. where mass is flowing. Use D4 (Pawula) to say where a diffusion description fails
+  because of jumps.
+
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
 - Interlisted TSX⇄NYSE arb: 0/25 clear at retail FX. If revisited: market hours, a stale-quote filter,
