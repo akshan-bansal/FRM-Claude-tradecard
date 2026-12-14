@@ -463,6 +463,17 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   UX and connectivity once the card is physical.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
 
+### Spectral VaR breach feedback: built 2026-12-14, off until turned on
+`risk/var_feedback.py`, wired through `SpectralVarGate`, `spectral_var_feedback` / `--spectral-var-feedback`
+(needs `spectral_var_cap`), `LiveMonitor(on_symbol_poll=...)`, ledger events `VAR_FORECAST` and `VAR_MATURED`
+on the shared `var-feedback` stream. Your choices: factors both ways 0.5x-2x, a daily forecast for every
+monitored symbol, one factor per symbol, a CUSUM alarm jumps to 2x, "fast" gains (kp 0.2, ki 0.5), one record
+per venue shared by paper and money, a model change starts fresh. Tested (`tests/test_var_feedback.py`), not
+yet run on a session. Open: (1) with the Hill tail the factors will mostly sit high, correcting that bias;
+ship the tail-index fix above first, which also restarts every factor (new model fingerprint); (2) the gains
+were chosen, not fitted: check them on `BSM_Spectral/var_windows.py` once 2000-2026 data is on disk; (3) the
+poll fetches ~1100 daily candles per symbol at most hourly, so watch IB Web's rate limit on a wide book.
+
 ### Gaps found against the Quant Research Decoded posts (2026-12-14)
 From a check of the Instagram account's posts against this repo (research only; nothing here touches
 the order path).

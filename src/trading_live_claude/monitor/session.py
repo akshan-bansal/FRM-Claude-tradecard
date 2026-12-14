@@ -157,6 +157,7 @@ class SessionOptions:
     spectral_var_cap: float | None = None
     spectral_var_level: float | None = None
     spectral_var_horizon: int | None = None
+    spectral_var_feedback: bool | None = None
     gap_risk_level: float | None = None
     paper_equity: float | None = None
     audit_ledger: bool = True
@@ -235,6 +236,7 @@ class SessionPlan:
     spectral_var_cap: float | None
     spectral_var_level: float
     spectral_var_horizon: int
+    spectral_var_feedback: bool
     gap_risk_level: float | None
     gap_risk_min_gaps: int
     intel_overlay: bool
@@ -401,6 +403,7 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         spectral_var_cap=pick(o.spectral_var_cap, settings.spectral_var_cap),
         spectral_var_level=float(pick(o.spectral_var_level, settings.spectral_var_level)),
         spectral_var_horizon=int(pick(o.spectral_var_horizon, settings.spectral_var_horizon)),
+        spectral_var_feedback=bool(pick(o.spectral_var_feedback, settings.spectral_var_feedback)),
         gap_risk_level=pick(o.gap_risk_level, settings.gap_risk_level),
         gap_risk_min_gaps=int(settings.gap_risk_min_gaps),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
@@ -1052,8 +1055,12 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
     if attach_basket_gate(router, _BASKET_VENUES[plan.venue], state_dir, enabled=plan.require_basket):
         emit(f"basket gate ON: entries need a card-signed {_BASKET_VENUES[plan.venue]} basket "
              "(python scripts/basket.py status).")
+    if plan.spectral_var_feedback and plan.spectral_var_cap is None:
+        raise SessionError("spectral_var_feedback scales the spectral VaR gate; set spectral_var_cap to turn it on.")
     spectral = attach_spectral_gate(router, feed, cap_pct=plan.spectral_var_cap, level=plan.spectral_var_level,
-                                    horizon_days=plan.spectral_var_horizon)
+                                    horizon_days=plan.spectral_var_horizon,
+                                    feedback_ledger_dir=state_dir / "ledger" if plan.spectral_var_feedback else None,
+                                    venue=plan.venue)
     if spectral is not None:
         emit(f"spectral VaR gate ON: {spectral.thresholds()}")
     gap = attach_gap_gate(router, feed, level=plan.gap_risk_level, risk_pct=settings.risk_pct_per_trade,
@@ -1117,6 +1124,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         oversold_entry=OversoldEntry() if plan.oversold_entry else None,
         oversold_entry_only=set(plan.oversold_entry_only),
         parallel_sizing=plan.parallel_sizing, mute_symbols=set(plan.mute_alerts),
+        on_symbol_poll=spectral.poll if getattr(spectral, "feedback", None) is not None else None,
         **monitor_policy(settings),
     )
     monitor_ref.append(monitor)
@@ -1223,6 +1231,9 @@ def add_session_args(ap: argparse.ArgumentParser) -> None:
                     help="Quantile of adverse close-to-open gaps entries are sized for. Default from trading.yaml.")
     ap.add_argument("--spectral-var-horizon", dest="spectral_var_horizon", type=int, default=None,
                     help="VaR horizon in trading days.")
+    ap.add_argument("--spectral-var-feedback", dest="spectral_var_feedback", action=bool_flag, default=None,
+                    help="Scale each symbol's spectral VaR 0.5x-2x by its own matured forecasts (shared "
+                         "var-feedback ledger stream). Needs --spectral-var-cap.")
     ap.add_argument("--flatten-on-exit", dest="flatten_on_exit", action=bool_flag, default=None,
                     help="PAPER ONLY. Close every open position through the Router when the session stops. To stop "
                          "cleanly, touch state/STOP_<session_id>; a hard kill skips this.")
@@ -1257,6 +1268,7 @@ def options_from_args(args: argparse.Namespace, *, level: bool | None = None) ->
                           card_shim_host=args.card_shim_host, card_attach=args.card_attach, card_ttl=args.card_ttl,
                           require_basket=args.require_basket, spectral_var_cap=args.spectral_var_cap,
                           spectral_var_level=args.spectral_var_level, spectral_var_horizon=args.spectral_var_horizon,
+                          spectral_var_feedback=args.spectral_var_feedback,
                           gap_risk_level=args.gap_risk_level,
                           paper_equity=args.paper_equity, audit_ledger=args.audit_ledger,
                           flatten_on_exit=args.flatten_on_exit, warmup_interval=args.warmup_interval,

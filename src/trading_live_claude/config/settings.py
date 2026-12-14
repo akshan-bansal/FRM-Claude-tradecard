@@ -179,6 +179,8 @@ class Settings(BaseSettings):
     spectral_var_cap: float | None = Field(default=None, gt=0.0, le=1.0)  # None = gate off
     spectral_var_level: float = Field(default=0.99, gt=0.5, lt=1.0)
     spectral_var_horizon: int = Field(default=1, ge=1, le=60)
+    # Breach feedback (risk/var_feedback.py): scale each symbol's VaR 0.5x-2x by its own matured record.
+    spectral_var_feedback: bool = False
     # Gap risk (risk/gap_risk.py): size entries for the close-to-open jump a polled stop cannot catch.
     gap_risk_level: float | None = Field(default=0.99, gt=0.5, lt=1.0)   # None = gate off
     gap_risk_min_gaps: int = Field(default=250, ge=20)
@@ -327,6 +329,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "spectral_var_cap",
     "spectral_var_level",
     "spectral_var_horizon",
+    "spectral_var_feedback",
     "gap_risk_level",
     "gap_risk_min_gaps",
     "hedge_symbol",

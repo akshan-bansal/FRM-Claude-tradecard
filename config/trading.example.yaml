@@ -103,6 +103,7 @@ allocator_bias_cap: 3.0
 spectral_var_cap: null            # e.g. 0.005 turns the gate on
 spectral_var_level: 0.99
 spectral_var_horizon: 1
+spectral_var_feedback: false      # needs the gate on; per-symbol 0.5x-2x factor from matured forecasts (risk/var_feedback.py)
 gap_risk_level: 0.99              # size entries for this quantile of close-to-open gaps; null = off
 gap_risk_min_gaps: 250
 hedge_symbol: ""                  # UUP runs the dollar-hedge overlay

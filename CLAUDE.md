@@ -190,8 +190,8 @@ Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 
 - Every runner writes the hash-chained ledger under `state/ledger/<date>.<stream>.jsonl`, one stream
   per process (`kraken`, `kraken-live`, `ib`, `ib-live`, `autonomous`; `qt`, `qt-paper`, `qt-live` are Questrade's history,
-  read and never written; `manual`, `control`, `recon`, `thesis`
-  and `var-shadow` are shared and locked). Live and autonomous are strict: a failed ledger write stops the order.
+  read and never written; `manual`, `control`, `recon`, `thesis`,
+  `var-shadow` and `var-feedback` are shared and locked). Live and autonomous are strict: a failed ledger write stops the order.
 - Never edit or delete a ledger row. A correction is a new `CORRECTION` row. Never "repair" a chain.
 - `OrderIntent.intent_id` is the one identity from signal to execution; the approval stores reuse it.
 - New order-path behaviour gets a ledger event, added to `LedgerEvent` in `audit/ledger.py` first.
@@ -200,7 +200,9 @@ Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 - Semantic (CRA) facts are derived, not stored: `audit/semantics.py` over `EXECUTION_REPORTED`, with
   `config/audit_vocabulary.yaml`. Never redefine a vocabulary term; add one and bump `vocab`.
 - The spectral VaR gate (`risk/spectral_var.py`, over `BSM_Spectral/`) is opt-in, entries only, and may
-  only trim or reject.
+  only trim or reject. Its breach feedback (`risk/var_feedback.py`, `spectral_var_feedback`) scales each
+  symbol's VaR 0.5x-2x from that symbol's matured forecasts in the `var-feedback` stream, shared by paper and
+  money on a venue and keyed by model fingerprint. Never reset a factor by touching that stream.
 
 ## Routing and monitor policy
 

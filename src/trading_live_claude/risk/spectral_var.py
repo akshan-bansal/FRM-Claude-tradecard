@@ -18,6 +18,11 @@ The gate then compares ``shares * entry * loss_fraction`` with ``cap_pct * equit
 intended size exceeds the cap it returns the largest whole quantity that fits, and the Router trims
 to it; the Router never lets this gate enlarge an order, and never runs it on an exit.
 
+Breach feedback (opt-in, ``risk/var_feedback.py``): when attached, the loss fraction is multiplied by the
+symbol's feedback factor (0.5x-2x, learned from the gate's own matured forecasts) before it is compared
+with the cap. The plain forecast and the factor are both in ``observed``, so a replay reproduces the
+decision. :meth:`SpectralVarGate.poll` is the monitor's once-a-poll hook that records forecasts.
+
 It fails closed. When the gate is on and the VaR cannot be computed (too little history, a fetch
 error, a fit that does not converge to a finite variance), the entry is rejected with the reason.
 A gate that quietly passed whatever it could not measure would be no gate.
@@ -31,15 +36,17 @@ from __future__ import annotations
 import importlib.util
 import math
 import sys
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 from ..logging_setup import get_logger
+from .var_feedback import VarFeedback, model_key
 
 log = get_logger(__name__)
 
@@ -127,12 +134,21 @@ def estimate_tail(closes: Sequence[float], *, level: float, horizon_days: int,
                         xi_lower=float(law.xi_lo), q_level=q, last_close=float(px[-1]))
 
 
+DatedCloses = Callable[[str], tuple[list[str], list[float]]]
+
+
 class SpectralVarGate:
-    """Opt-in Router gate. ``closes_for(symbol)`` returns daily closes, oldest first."""
+    """Opt-in Router gate. ``closes_for(symbol)`` returns daily closes, oldest first.
+
+    ``feedback`` and ``dated_closes_for`` (ISO dates and closes of completed bars) go together: with
+    them the gate scales by each symbol's feedback factor and :meth:`poll` keeps the record.
+    """
 
     def __init__(self, closes_for: Callable[[str], Sequence[float]], *, cap_pct: float,
                  level: float = 0.99, horizon_days: int = 1, min_returns: int = 500,
-                 tail_frac: float = 0.10, engine_dir: Path = ENGINE_DIR) -> None:
+                 tail_frac: float = 0.10, engine_dir: Path = ENGINE_DIR,
+                 feedback: VarFeedback | None = None, dated_closes_for: DatedCloses | None = None,
+                 poll_seconds: float = 3600.0) -> None:
         if not 0.0 < cap_pct < 1.0:
             raise ValueError("cap_pct is a fraction of equity in (0, 1)")
         if not 0.5 < level < 1.0:
@@ -149,11 +165,50 @@ class SpectralVarGate:
         # (symbol, n_closes, last_close) -> estimate. A new bar changes the key; within a bar the
         # fit is reused instead of re-running SLSQP on every poll.
         self._cache: dict[tuple[str, int, float], TailEstimate] = {}
+        if (feedback is None) != (dated_closes_for is None):
+            raise ValueError("feedback and dated_closes_for go together")
+        if feedback is not None and feedback.model != self.model():
+            raise ValueError("the feedback record belongs to another model")
+        self.feedback = feedback
+        self.dated_closes_for = dated_closes_for
+        self.poll_seconds = float(poll_seconds)
+        self._polled: dict[str, float] = {}
+
+    def model(self) -> str:
+        """Fingerprint of what produces the forecast; the feedback record is keyed by it."""
+        return model_key(self._engine_version, level=self.level, horizon_days=self.horizon_days,
+                         tail_frac=self.tail_frac, min_returns=self.min_returns)
 
     def thresholds(self) -> dict[str, Any]:
-        return {"cap_pct": self.cap_pct, "level": self.level, "horizon_days": self.horizon_days,
-                "min_returns": self.min_returns, "tail_frac": self.tail_frac,
-                "engine": f"BSM_Spectral/bsm_event.py@{self._engine_version}"}
+        out = {"cap_pct": self.cap_pct, "level": self.level, "horizon_days": self.horizon_days,
+               "min_returns": self.min_returns, "tail_frac": self.tail_frac,
+               "engine": f"BSM_Spectral/bsm_event.py@{self._engine_version}"}
+        if self.feedback is not None:
+            out["feedback"] = self.feedback.thresholds()
+        return out
+
+    def poll(self, symbol: str) -> None:
+        """Feedback record for one symbol: mature its due forecasts, forecast its last completed bar.
+
+        Runs at most once per ``poll_seconds`` per symbol, fits only when a new bar needs a forecast,
+        and never raises: a failure is logged and retried on a later poll.
+        """
+        if self.feedback is None or self.dated_closes_for is None:
+            return
+        now = time.monotonic()
+        if symbol in self._polled and now - self._polled[symbol] < self.poll_seconds:
+            return
+        self._polled[symbol] = now
+        try:
+            dates, closes = self.dated_closes_for(symbol)
+            loss: float | None = None
+            if (dates and len(closes) - 1 >= self.min_returns
+                    and self.feedback.needs_forecast(symbol, dates[-1])):
+                loss = estimate_tail(closes, level=self.level, horizon_days=self.horizon_days,
+                                     tail_frac=self.tail_frac, engine=self._engine).loss_fraction
+            self.feedback.observe(symbol, list(dates), [float(c) for c in closes], loss)
+        except Exception as e:
+            log.warning("spectral_var.feedback_poll_failed", symbol=symbol, error=str(e))
 
     def estimate(self, symbol: str) -> TailEstimate:
         closes = list(self.closes_for(symbol))
@@ -178,25 +233,31 @@ class SpectralVarGate:
             return SpectralCheck(reason=unavailable_reason(symbol, str(e)),
                                  max_shares=None, summary="", observed={"error": str(e)})
         cap_usd = self.cap_pct * equity
-        per_unit = entry * est.loss_fraction
+        factor = self.feedback.factor(symbol) if self.feedback is not None else None
+        loss = min(1.0, est.loss_fraction * factor) if factor is not None else est.loss_fraction
+        per_unit = entry * loss
         var_usd = shares * per_unit
         # Unrounded: the Router floors this to what the symbol can actually trade.
         max_shares = cap_usd / per_unit if per_unit > 0 else shares
-        summary = summary_text(self.level, self.horizon_days, var_usd, est.loss_fraction,
-                               cap_usd, self.cap_pct)
-        observed = {"loss_fraction": est.loss_fraction, "var_usd": var_usd, "cap_usd": cap_usd,
+        summary = summary_text(self.level, self.horizon_days, var_usd, loss,
+                               cap_usd, self.cap_pct, factor=factor)
+        observed: dict[str, Any] = {"loss_fraction": loss, "var_usd": var_usd, "cap_usd": cap_usd,
                     "n_returns": est.n_returns, "sigma_next": est.sigma_next,
                     "persistence": est.persistence, "xi_lower": est.xi_lower,
                     "q_level": est.q_level, "last_close": est.last_close,
                     "max_shares": max_shares}
+        if self.feedback is not None:
+            observed["raw_loss_fraction"] = est.loss_fraction
+            observed["feedback"] = self.feedback.snapshot(symbol)
         return SpectralCheck(reason=None, max_shares=max_shares, summary=summary,
                              observed=observed)
 
 
 def summary_text(level: float, horizon_days: int, var_usd: float, loss_fraction: float,
-                 cap_usd: float, cap_pct: float) -> str:
+                 cap_usd: float, cap_pct: float, factor: float | None = None) -> str:
     """The gate's one-line verdict, shared with ``trading audit replay`` so a replay reproduces it."""
-    return (f"{level:.0%} {horizon_days}d VaR ${var_usd:,.0f} ({loss_fraction:.2%} of notional) "
+    scaled = f", feedback x{factor:.2f}" if factor is not None else ""
+    return (f"{level:.0%} {horizon_days}d VaR ${var_usd:,.0f} ({loss_fraction:.2%} of notional{scaled}) "
             f"vs cap ${cap_usd:,.0f} ({cap_pct:.2%} of equity)")
 
 
@@ -223,13 +284,39 @@ def closes_from_broker(broker: Any, *, days: int = 1100) -> Callable[[str], list
     return closes_for
 
 
+def dated_closes_from_broker(broker: Any, *, days: int = 1100,
+                             today: Callable[[], date] | None = None) -> DatedCloses:
+    """ISO dates and closes of *completed* daily bars: a bar dated today (UTC) may still be forming."""
+    def dated(symbol: str) -> tuple[list[str], list[float]]:
+        end = datetime.now(UTC)
+        cutoff = today() if today is not None else end.date()
+        bars = sorted(broker.candles(symbol, end - timedelta(days=days), end, "OneDay"), key=lambda b: b.start)
+        done = [b for b in bars if b.start.date() < cutoff]
+        return [b.start.date().isoformat() for b in done], [float(b.close) for b in done]
+    return dated
+
+
 def attach_spectral_gate(router: Any, broker: Any, *, cap_pct: float | None,
                          level: float = 0.99, horizon_days: int = 1,
-                         min_returns: int = 500) -> SpectralVarGate | None:
-    """Turn the gate on for ``router`` when ``cap_pct`` is given; None (the default) leaves it off."""
+                         min_returns: int = 500, feedback_ledger_dir: Path | None = None,
+                         venue: str = "") -> SpectralVarGate | None:
+    """Turn the gate on for ``router`` when ``cap_pct`` is given; None (the default) leaves it off.
+
+    ``feedback_ledger_dir`` turns breach feedback on: the factors are rebuilt from, and recorded to,
+    the shared ``var-feedback`` stream there, under ``venue``.
+    """
     if cap_pct is None:
         return None
     gate = SpectralVarGate(closes_from_broker(broker), cap_pct=cap_pct, level=level,
                            horizon_days=horizon_days, min_returns=min_returns)
+    if feedback_ledger_dir is not None:
+        if not venue:
+            raise ValueError("breach feedback is keyed by venue; pass one")
+        from ..audit.ledger import Ledger
+        from .var_feedback import MODE, STREAM
+        led = Ledger(feedback_ledger_dir, stream=STREAM, mode=MODE, shared=True)
+        gate.feedback = VarFeedback(venue=venue, model=gate.model(), level=level, horizon_days=horizon_days,
+                                    engine=gate._engine, ledger=led)
+        gate.dated_closes_for = dated_closes_from_broker(broker)
     router.spectral_gate = gate
     return gate
