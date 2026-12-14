@@ -156,6 +156,16 @@ Read these first:
 The accrual clock restarted at zero: the journals did not survive the repo reconstruction (as of
 2026-11-01, `state/intel_graph.jsonl` held 27 `traded` edges, mostly test leftovers, no `elevated_in`).
 
+- **Spectral VaR accuracy and error by 5-year window, 2000–2026** (asked 2026-12-14; downloads deferred).
+  Built and tested (`BSM_Spectral/var_windows.py`, `tests/test_var_windows.py`), not yet run on market
+  data: none is on disk, and FRED, stooq, Yahoo and Cboe are not allowed in the cloud session. Needs a
+  daily close CSV per underlying in one folder, starting by early 1998 (the first 504 days only train);
+  FRED `SP500` covers ten years only, so SPX from 2000 comes from `^GSPC` or `SPX.csv`. Then run
+  `python BSM_Spectral/var_windows.py --data DIR --underlying SPX` and again with `--tail-k 10`; it
+  writes `reports/var_windows_<date>/`. Reports, per window, 1- and 5-day horizon and 95/97.5/99% level:
+  breach rate, Kupiec and Christoffersen p, mean pinball loss and mean excess past VaR on breach days.
+  The synthetic dry run already breaches about 1.6× nominal with the Hill tail, as the tail-index item
+  in section 4 predicts.
 - **Risk-guard analysis** (`scripts/risk_guard_analysis.py`). Rerun after a week of paper on two venues;
   under that it recommends nothing, and neither should you. Count `RISK_TRIMMED` ledger rows too.
 - **Cross-path tiers 4 and 5.** Realized P&L → thesis calibration (~30 days of fills matched to theses);
