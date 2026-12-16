@@ -164,6 +164,11 @@ regime adapter (httpx + hishel)  →  Disclosure (pydantic v2)  →  resolve fil
 
 ## 6. The alert
 
+**Channel (decided 2026-12-16):** the existing interface. The formatter's `(title, body)` goes to
+`Alerter.send` unchanged, so it inherits what that path already guarantees: Telegram's 4096-character trim,
+and an alert outage that logs but never raises. No new channel, setting or secret is added, and the
+`AlertConfig` tokens stay in `.env`.
+
 One new formatter in `intel/notification.py` returning `(title, body)` for `Alerter.send` unchanged, so the
 shape stays consistent with entry, exit and thesis alerts: what happened first, then context, then plain
 gloss, phone-readable, no emoji, no tables.
@@ -261,8 +266,10 @@ test, and a test that the Alerter outage path does not raise.
 1b. **Which corporations?** *Decided 2026-12-16:* any corporate holder that crosses a threshold in a desk
    symbol, no list (§4). **Asset managers alert by default**, like every other class. The class mute
    stays available (§6) if the volume proves too high; it is an operator knob, not a default.
-2. **Where do alerts go?** The existing Telegram and email channels, or a separate one so they do not
-   dilute trade alerts?
+2. **Where do alerts go?** *Decided 2026-12-16:* the existing alert interface. Alerts go through
+   `Alerter.send` (stdout, Telegram, email) with no new channel, config or credentials (§6). They share the
+   channel with trade alerts, so each title starts with a fixed `DISCLOSURE` tag to tell them apart at a
+   glance on a phone.
 3. **Universe or world?** *Decided 2026-12-16:* the desk's holdings and universe only (§6). Everything
    else is recorded as `out_of_scope` and not pushed.
 3a. **Funds.** The default symbols are mostly funds (`XIC.TO`, `VOO`, `IWM`), which file no insider or
