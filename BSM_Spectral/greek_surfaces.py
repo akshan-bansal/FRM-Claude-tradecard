@@ -133,10 +133,11 @@ def _clip(z, tail=8.0):
     return np.clip(z, p1 - w, p99 + w)
 
 
-def render(name, Z, spots, taus, *, model, vol, mark, path, dpi=150):
-    title, gloss, formula = describe(name, model)
-    Z = _clip(Z)
-    S, T = np.meshgrid(spots, taus * 12.0)                  # months on the time axis
+def post(Z, X, Y, *, title, gloss, formula, mark, axes_line, terms_line, path,
+         footer='FRM-Claude  \u00b7  BSM_Spectral / space-time greeks', view=(24, -58), clip=True, dpi=150):
+    """One 1080 x 1350 post of the surface Z[i, j] over X[j] x Y[i]; `mark` = (i, j) gets the white dot."""
+    Z = _clip(Z) if clip else np.asarray(Z, dtype=float)
+    XX, YY = np.meshgrid(X, Y)
     span = float(Z.max() - Z.min()) or 1.0
     norm = Normalize(Z.min(), Z.max())
 
@@ -148,27 +149,24 @@ def render(name, Z, spots, taus, *, model, vol, mark, path, dpi=150):
     ax = fig.add_axes([-0.07, 0.08, 1.00, 0.74], projection='3d', facecolor=BG)
     ax.set_axis_off()
     ax.computed_zorder = False          # draw in call order, so the marker stays on top
-    ax.view_init(elev=24, azim=-58)
+    ax.view_init(elev=view[0], azim=view[1])
     ax.set_box_aspect((1.25, 1.0, 0.75), zoom=1.12)
 
     ls = LightSource(azdeg=315, altdeg=38)
-    face = ls.shade(Z, cmap=CMAP, norm=norm, vert_exag=0.6 * len(spots) / span, blend_mode='soft')
+    face = ls.shade(Z, cmap=CMAP, norm=norm, vert_exag=0.6 * len(X) / span, blend_mode='soft')
     floor = Z.min() - 0.30 * span
     # The reflection: the same surface flipped below a floor, flattened and dimmed.
     refl = floor - 0.45 * (Z - Z.min())
     rface = face.copy()
     rface[..., :3] *= 0.45
     rface[..., 3] = 0.55
-    ax.plot_surface(S, T, refl, facecolors=rface, rstride=1, cstride=1, linewidth=0, antialiased=False,
+    ax.plot_surface(XX, YY, refl, facecolors=rface, rstride=1, cstride=1, linewidth=0, antialiased=False,
                     shade=False)
-    ax.plot_surface(S, T, Z, facecolors=face, rstride=1, cstride=1, linewidth=0, antialiased=True,
+    ax.plot_surface(XX, YY, Z, facecolors=face, rstride=1, cstride=1, linewidth=0, antialiased=True,
                     shade=False)
 
-    # Today's state: a bright marker on the surface.
-    ms, mt = mark
-    j = int(np.argmin(abs(spots - ms)))
-    i = int(np.argmin(abs(taus - mt)))
-    ax.scatter([spots[j]], [taus[i] * 12.0], [Z[i, j] + 0.03 * span], s=42, color='white',
+    i, j = mark
+    ax.scatter([X[j]], [Y[i]], [Z[i, j] + 0.03 * span], s=42, color='white',
                edgecolors='none', depthshade=False, zorder=10)
     ax.set_zlim(floor - 0.5 * span, Z.max() + 0.05 * span)
 
@@ -177,17 +175,25 @@ def render(name, Z, spots, taus, *, model, vol, mark, path, dpi=150):
     cb.outline.set_visible(False)
     cb.ax.tick_params(colors=MUTED, labelsize=7, length=0)
 
-    base, label = terms(model)
-    fig.text(0.5, 0.085, f'Spot {spots[0]:.0f}\u2013{spots[-1]:.0f}  \u00d7  time to expiry '
-             f'{taus[0] * 12:.0f}\u2013{taus[-1] * 12:.0f} months', ha='center', color=MUTED, fontsize=9)
-    fig.text(0.5, 0.06, f'{label}, vol {vol:.0%}, rate {base.rate:.1%}, '
-             f'dividend {base.dividend:.1%}.  \u25cf spot {ms:.0f}, {mt * 12:.0f} months to expiry: '
-             f'{title.lower()} {st.greeks(model, ms, vol, mt)[name]:+.4g}',
-             ha='center', color=MUTED, fontsize=8)
-    fig.text(0.5, 0.025, 'FRM-Claude  \u00b7  BSM_Spectral / space-time greeks', ha='center',
-             color=INK, fontsize=10, alpha=0.85, fontweight='bold')
+    fig.text(0.5, 0.085, axes_line, ha='center', color=MUTED, fontsize=9)
+    fig.text(0.5, 0.06, terms_line, ha='center', color=MUTED, fontsize=8)
+    fig.text(0.5, 0.025, footer, ha='center', color=INK, fontsize=10, alpha=0.85, fontweight='bold')
     fig.savefig(path, facecolor=BG, dpi=dpi)
     plt.close(fig)
+
+
+def render(name, Z, spots, taus, *, model, vol, mark, path, dpi=150):
+    title, gloss, formula = describe(name, model)
+    ms, mt = mark
+    j = int(np.argmin(abs(spots - ms)))
+    i = int(np.argmin(abs(taus - mt)))
+    base, label = terms(model)
+    post(Z, spots, taus * 12.0, title=title, gloss=gloss, formula=formula, mark=(i, j), path=path, dpi=dpi,
+         axes_line=(f'Spot {spots[0]:.0f}\u2013{spots[-1]:.0f}  \u00d7  time to expiry '
+                    f'{taus[0] * 12:.0f}\u2013{taus[-1] * 12:.0f} months'),
+         terms_line=(f'{label}, vol {vol:.0%}, rate {base.rate:.1%}, '
+                     f'dividend {base.dividend:.1%}.  \u25cf spot {ms:.0f}, {mt * 12:.0f} months to expiry: '
+                     f'{title.lower()} {st.greeks(model, ms, vol, mt)[name]:+.4g}'))
 
 
 def contact_sheet(paths, out, cols=4):
