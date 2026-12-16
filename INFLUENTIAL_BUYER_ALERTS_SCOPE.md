@@ -195,7 +195,7 @@ meets at least one:
 | Tier A official buys | on | still inside the symbol gate |
 | Tier C corporate holder crosses a threshold upward | on | states the threshold crossed and the filer class, not a purchase size it does not know |
 | Tier C repeat window | one alert per (filer, symbol, threshold) | an amendment says "amended", it does not re-announce |
-| Tier C class mute | off | the operator can mute a class, e.g. `asset_manager`; the filing is still recorded |
+| Tier C class mute | off for every class, `asset_manager` included | the operator can mute a class later; the filing is still recorded |
 | Tier B industry player buys another issuer | on | labelled cross-company, never "insider" |
 | Size above a per-currency floor | off until the operator sets it | no default floor is guessed |
 
@@ -259,9 +259,8 @@ test, and a test that the Alerter outage path does not raise.
 1a. **Industry players.** I read "industry players" as named executives and founders buying a different
    issuer than their own. Confirm, or say if you meant something broader, such as notable funds.
 1b. **Which corporations?** *Decided 2026-12-16:* any corporate holder that crosses a threshold in a desk
-   symbol, no list (§4). Still open: **asset managers.** They are corporate holders, and most threshold
-   crossings in a large name are theirs. Alert on them by default (as written), or default-mute the
-   `asset_manager` class so the strategic corporations stand out?
+   symbol, no list (§4). **Asset managers alert by default**, like every other class. The class mute
+   stays available (§6) if the volume proves too high; it is an operator knob, not a default.
 2. **Where do alerts go?** The existing Telegram and email channels, or a separate one so they do not
    dilute trade alerts?
 3. **Universe or world?** *Decided 2026-12-16:* the desk's holdings and universe only (§6). Everything
