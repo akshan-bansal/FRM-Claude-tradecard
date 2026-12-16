@@ -189,10 +189,23 @@ before every trigger below, for every tier, so no tier can reach past it.
   stake notice of their own, so a fund is covered through its **constituents**: a disclosure in a company
   the fund holds can alert for the fund. The alert says so plainly ("via VOO, weight 6.2%") and never
   presents a constituent's filing as the fund's own.
-  - **Weight floor.** A 500- or 2,000-name fund would flood the channel, so look-through covers only
-    constituents above an operator-set weight floor (`disclosure_lookthrough_min_weight`, a
-    `trading.yaml` knob in `SessionPlan`). Proposed starting point: the top 10 holdings by weight. That
-    is a suggestion for the operator to confirm, not a measured value.
+  - **Qualifying rule (decided 2026-12-16).** A constituent qualifies for look-through if **either**
+    holds:
+    1. it is one of the fund's **top 10 holdings by weight**; or
+    2. the disclosed **purchase is valued above 250,000 in the constituent's local currency**.
+    Rule 1 keeps the fund's core names always covered; rule 2 catches a large purchase in any other
+    holding without opening the whole fund. Both numbers are `trading.yaml` knobs carried in
+    `SessionPlan` (`disclosure_lookthrough_top_n: 10`, `disclosure_lookthrough_min_value: 250000`).
+    - *Reading taken.* "Valued at above $250,000" is read as the value of the **disclosed purchase**,
+      not of the fund's own position. Read as the fund's position, every constituent of `VOO` or `IWM`
+      is worth far more than 250,000 and the rule would admit all of them.
+    - *Local currency, not converted.* The figure is compared in the constituent's own currency
+      (`venues.currency_of`: USD, CAD, GBP, AUD, JPY, HKD), so the same number means very different sums.
+      250,000 yen is about US$1,600, against about US$340,000 for 250,000 pounds. The default is applied
+      as given; set a per-currency figure if yen and Hong Kong dollar names need a different bar.
+    - *Unvalued filings.* A range (congressional reports) is compared on its **lower bound**, so a range
+      is never counted as larger than it provably is. A stake-threshold filing with no stated value
+      cannot qualify under rule 2 and reaches an alert only through rule 1.
   - **Source and freshness.** Weights come from the fund sponsor's published holdings, which is not
     yet verified as a machine-readable source for any of the three. Weights are stored with their as-of
     date and the alert shows it; weights older than a configured age are flagged, not hidden.
@@ -289,9 +302,8 @@ test, and a test that the Alerter outage path does not raise.
    glance on a phone.
 3. **Universe or world?** *Decided 2026-12-16:* the desk's holdings and universe only (§6). Everything
    else is recorded as `out_of_scope` and not pushed.
-3a. **Funds.** *Decided 2026-12-16:* funds get alerts, by look-through to their constituents (§6).
-   Still open: the **weight floor**. The doc proposes the top 10 holdings by weight; the operator sets the
-   real value.
+3a. **Funds.** *Decided 2026-12-16:* funds get alerts, by look-through to their constituents (§6), for
+   the top 10 holdings by weight or any purchase valued above 250,000 in local currency.
 4. **Sales:** *Decided 2026-12-16:* context only. A sale is recorded and shown inside a purchase alert
    (a cluster with a larger sale count reads differently), and never alerts on its own, in any tier.
 5. **Ledger stream:** *Decided 2026-12-16:* the existing shared `thesis` stream (§7).
