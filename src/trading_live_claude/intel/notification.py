@@ -352,3 +352,63 @@ def format_heartbeat(
     lines.append("These are the inputs the interpret layer reads — research context, not a signal.")
     lines.append(f"Next heartbeat in ~{interval_hours:g}h.")
     return title, "\n".join(lines)
+
+
+def format_disclosure(
+    *, symbol: str, purchases: list[dict[str, Any]], held: bool, via_fund: str | None = None,
+    weight: float | None = None, weights_as_of: Any = None, weights_stale: bool = False,
+    cluster_people: int | None = None, sales_in_window: int = 0, max_listed: int = 3,
+) -> tuple[str, str]:
+    """An influential-buyer alert: a public filing of a past purchase, reported, never advised on.
+
+    Every ``purchases`` row is a dict of plain values (``filer_name``, ``filer_role``, ``quantity``,
+    ``price``, ``value``, ``currency``, ``transaction_date``, ``filed_at``, ``lag_days``,
+    ``filing_url``, ``amended``) so this formatter imports nothing from the disclosure package. The
+    title carries the fixed ``DISCLOSURE`` tag that tells it apart from a trade alert on a phone.
+    """
+    n = len(purchases)
+    if cluster_people:
+        title = f"DISCLOSURE  {symbol}  {cluster_people} insiders have filed purchases"
+    else:
+        title = f"DISCLOSURE  {symbol}  {n} insider purchase{'s' if n != 1 else ''} filed"
+
+    lines: list[str] = ["What was filed:"]
+    for p in purchases[:max_listed]:
+        who = p["filer_name"] + (f" ({p['filer_role']})" if p.get("filer_role") else "")
+        size = ""
+        if p.get("quantity") is not None:
+            size = f" of {p['quantity']:,.0f} shares"
+            if p.get("price") is not None:
+                size += f" at {p['price']:,.2f} {p['currency']}"
+            if p.get("value") is not None:
+                size += f", about {p['value']:,.0f} {p['currency']}"
+        lines.append(
+            f"  · {who} reported a purchase{size}. Traded {p['transaction_date']}, filed "
+            f"{p['filed_at']:%Y-%m-%d}, {p['lag_days']} days later."
+            + (" This is an amended filing." if p.get("amended") else "")
+        )
+    if n > max_listed:
+        lines.append(f"  · and {n - max_listed} more in this scan.")
+    lines.append("")
+
+    if via_fund:
+        pct = f"{weight * 100:.1f}%" if weight is not None else "a weight not stated"
+        lines.append(f"Reached through {via_fund}, where {symbol} is {pct} of the fund"
+                     + (f" as of {weights_as_of}." if weights_as_of else "."))
+        if weights_stale:
+            lines.append("Those weights are older than the configured age, so the fund may now hold more or less.")
+        lines.append(f"This is a filing about {symbol}, not about {via_fund} itself.")
+    elif held:
+        lines.append(f"The desk holds {symbol}.")
+    else:
+        lines.append(f"{symbol} is watched by the desk and not held.")
+    if cluster_people:
+        lines.append(f"{cluster_people} different insiders have filed purchases in {symbol} within the cluster window.")
+    if sales_in_window:
+        lines.append(f"In the same window {sales_in_window} sale filing{'s were' if sales_in_window != 1 else ' was'} "
+                     f"also reported, which changes how the purchases read.")
+    lines.append("")
+    lines.append("This reports a past purchase from a public filing. It does not say why it was made.")
+    for p in purchases[:max_listed]:
+        lines.append(f"Filing: {p['filing_url']}")
+    return title, "\n".join(lines)

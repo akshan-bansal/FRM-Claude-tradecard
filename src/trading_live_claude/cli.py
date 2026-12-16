@@ -641,6 +641,42 @@ def positions(venue: str = _O_VENUE) -> None:
     console.print(t)
 
 
+@app.command("disclosures-scan")
+def disclosures_scan(
+    held: str = typer.Option("", "--held", help="Comma-separated symbols to treat as held, if the broker cannot be read."),
+    since_days: int = typer.Option(14, "--since-days", min=1, help="Read filings made in the last N days."),
+    push: bool = typer.Option(True, "--push/--no-push", help="Send to Telegram/email too; --no-push prints only."),
+) -> None:
+    """Scan public insider filings for symbols the desk holds, watches, or reaches through a fund. Alerts only."""
+    from .intel.disclosures.edgar import EdgarForm4Source, SourceError
+    from .intel.disclosures.runner import scan_once
+
+    settings = get_settings()
+    if not settings.disclosure_alerts:
+        console.print("[yellow]disclosure_alerts is off in trading.yaml; set it true to run the scan.[/yellow]")
+        raise typer.Exit(code=2)
+    try:
+        source = EdgarForm4Source()
+    except SourceError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(code=2) from e
+
+    holdings = {s.strip().upper() for s in held.split(",") if s.strip()}
+    if not holdings:
+        try:   # reading positions only; this command places nothing
+            broker = _make_broker(settings, "ib")
+            holdings = {p.symbol.upper() for p in broker.positions(_account(settings, broker, "ib"))}
+        except Exception as e:  # an unreadable book must not stop the scan of the universe
+            console.print(f"[yellow]Holdings not read ({e}); scanning the universe only. Pass --held to name them.[/yellow]")
+
+    alerter = build_alerter(settings) if push else Alerter(AlertConfig())
+    result = scan_once(settings, source, alerter, holdings, since_days=since_days)
+    console.print(f"scanned {len(result.scanned)} symbols; observed {result.observed} new filings; "
+                  f"alerted {result.alerted}; skipped {result.skipped or 'none'}")
+    for err in result.errors:
+        console.print(f"[yellow]{err}[/yellow]")
+
+
 @app.command("risk-report")
 def risk_report(venue: str = _O_VENUE) -> None:
     """Print current portfolio heat + VaR + kill-switch state for one venue's book."""

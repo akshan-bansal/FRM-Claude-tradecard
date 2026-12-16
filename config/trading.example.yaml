@@ -95,6 +95,16 @@ ib_access: {}
 #   data:   {north_america: [socket, web, connector], futures: [web, connector]}
 #   orders: {north_america: socket, europe: socket, asia_pacific: socket, futures: web}
 #   account: socket
+# Influential-buyer alerts: public filings by insiders in symbols you hold, watch, or reach through a fund.
+# Alerts only; nothing here places or sizes an order. See INFLUENTIAL_BUYER_ALERTS_SCOPE.md.
+disclosure_alerts: false
+disclosure_lookthrough_top_n: 10          # a fund's top N holdings by weight are always covered...
+disclosure_lookthrough_min_value: 250000  # ...and so is any purchase above this, in its own currency
+disclosure_cluster_min_people: 3          # distinct filers in one symbol...
+disclosure_cluster_days: 30               # ...within this many days make a cluster alert
+disclosure_cooldown_hours: 24             # one alert per symbol per window; 0 = off
+disclosure_daily_cap: 20                  # alerts per UTC day; 0 = off
+disclosure_weights_max_age_days: 45       # fund weights older than this are flagged in the alert
 persistence_min_polls: 5
 persistence_max_age_hours: 6      # an older run counts as no run, and is logged
 allocator_refresh_seconds: 3600   # weights recomputed between polls; 0 = boot only

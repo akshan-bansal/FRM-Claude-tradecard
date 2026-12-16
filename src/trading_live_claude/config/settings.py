@@ -163,6 +163,16 @@ class Settings(BaseSettings):
     oversold_entry_only: str = "ts_momentum"
     parallel_sizing: bool = True             # each poll's entries sized jointly
     mute_alerts: str = ""                    # comma-separated symbols: still traded and journaled
+    # Influential-buyer alerts (INFLUENTIAL_BUYER_ALERTS_SCOPE.md). Advisory only: they act on no order,
+    # so they are knobs here and not part of SessionPlan (whose fingerprint they would reset).
+    disclosure_alerts: bool = False          # off until the operator turns the scan on
+    disclosure_lookthrough_top_n: int = Field(default=10, ge=0)
+    disclosure_lookthrough_min_value: float = Field(default=250_000.0, ge=0.0)  # a purchase, in its own currency
+    disclosure_cluster_min_people: int = Field(default=3, ge=2)
+    disclosure_cluster_days: int = Field(default=30, ge=1)
+    disclosure_cooldown_hours: float = Field(default=24.0, ge=0.0)   # per symbol; 0 = off
+    disclosure_daily_cap: int = Field(default=20, ge=0)              # alerts per UTC day; 0 = off
+    disclosure_weights_max_age_days: int = Field(default=45, ge=1)   # older fund weights are flagged
     max_round_trip_cost_ratio: float = Field(default=0.0, ge=0.0)  # 0 = off
     params: Literal["default", "wf", "calibrated"] = "default"     # where strategy parameters come from
     sizing_v2: bool = True                   # Kraken's own lot rules; refuses to start without them
@@ -313,6 +323,14 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "oversold_entry_only",
     "parallel_sizing",
     "mute_alerts",
+    "disclosure_alerts",
+    "disclosure_lookthrough_top_n",
+    "disclosure_lookthrough_min_value",
+    "disclosure_cluster_min_people",
+    "disclosure_cluster_days",
+    "disclosure_cooldown_hours",
+    "disclosure_daily_cap",
+    "disclosure_weights_max_age_days",
     "max_round_trip_cost_ratio",
     "params",
     "sizing_v2",

@@ -1,7 +1,7 @@
 # Influential-buyer alerts — scope
 
-**Status:** drafted 2026-12-16. Specification only; nothing below is built. Against the code on
-`claude/nifty-hopper-ddlhxx` @ `364ea5d`.
+**Status:** drafted 2026-12-16. **Phase 0 built 2026-12-16** (see section 11); everything else below is
+specification only. Against the code on `claude/nifty-hopper-ddlhxx`.
 
 **What this is:** a design for one more alert layer. It watches **public disclosures of purchases made by
 people in positions of influence** (legislators and senior officials, industry players and company insiders, and
@@ -237,9 +237,16 @@ one); transaction date, filing date, and the **days between**; whether the desk 
 and one line that this is a disclosure of a past purchase. Sales are recorded and shown in cluster context
 (a purchase cluster with a larger sale count reads differently), but do not alert on their own in v1.
 
-Controls: a per-symbol cool-down, a per-day alert cap, and quiet hours, all knobs in `trading.yaml` and
-`SessionPlan` so paper and money behave the same. If paper and money must differ, it goes in
-`NECESSARY_DIFFERENCES` with a reason, per `tests/test_session.py`.
+Controls: a per-symbol cool-down and a per-day alert cap, both `trading.yaml` knobs.
+
+**These knobs are deliberately not in `SessionPlan`.** The repo's rule is that a new knob goes in
+`SessionPlan` so paper and money match, and `SessionPlan.fingerprint()` is what the paper-week and the
+14-day autonomous paper record compare. These knobs act on no order, so adding them would change every
+plan's fingerprint and restart that evidence for nothing. They live in `Settings` and `trading.yaml`
+only, and the scan is a separate command, not a trading session. If the operator wants them in the plan
+anyway, that is a one-line change that resets the counts, and is theirs to make.
+
+Quiet hours are **not built** (section 11).
 
 ## 7. Audit and state
 
@@ -309,3 +316,31 @@ test, and a test that the Alerter outage path does not raise.
 5. **Ledger stream:** *Decided 2026-12-16:* the existing shared `thesis` stream (§7).
 6. **EDGAR contact.** SEC fair-access needs a contact in the `User-Agent`. Set `EDGAR_USER_AGENT` in the
    environment on the local machine; do not commit one.
+
+## 11. Phase 0 build status (2026-12-16)
+
+Code is in `src/trading_live_claude/intel/disclosures/`, the formatter is `format_disclosure` in
+`intel/notification.py`, the command is `trading disclosures-scan`, and the tests are
+`tests/test_disclosures.py` (53 tests; the full suite is 3,033 and passes).
+
+**Built:** Form 4 parser (purchases and sales only; DTD and entity refused); EDGAR source; store with
+dedupe, amendment handling, alert counters and a retry queue; the symbol gate; held, watched, cluster and
+fund look-through triggers (top 10 by weight, or a purchase above 250,000 in local currency, a range
+compared on its lower bound); cooldown and daily cap; the `DISCLOSURE` alert through `Alerter.send`;
+`DISCLOSURE_OBSERVED` and `DISCLOSURE_ALERTED` in the shared `thesis` stream.
+
+**Not built:** Tier A officials and the Tier B named industry players (they need `config/influencers.yaml`
+and a source); Tier C corporate-holder filings; every economy other than the US; quiet hours; a
+scheduler (the scan runs when the command is run); any source for fund weights.
+
+**Not verified, and the first thing to do:**
+- The EDGAR endpoints and field names were written from the SEC's published conventions. The build session
+  could not reach `sec.gov`, so none was fetched. Run `trading disclosures-scan` once against the live site
+  and read the result before trusting an alert.
+- The Form 4 test documents are hand-built to the schema, not recorded from EDGAR. Run the parser over a few
+  real filings.
+- Fund weights come from `state/disclosures/fund_weights/<FUND>.json` (`{"fund", "as_of", "weights": {SYM:
+  fraction}}`). Nothing writes that file yet. Until it exists, `VOO`, `IWM` and `XIC.TO` produce no alerts.
+- Holdings are read from the IB broker's `positions()` when the command runs, or named with `--held`. The
+  scope says "from the journal"; reading the broker is the nearer source, but it is not the journal.
+- To run it: `EDGAR_USER_AGENT` set in the environment, `disclosure_alerts: true` in `trading.yaml`.
