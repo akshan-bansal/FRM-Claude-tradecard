@@ -503,6 +503,20 @@ the order path).
     `bsm_microstructure.simulate` draws a bar's jumps as count x one normal rather than a sum of
     normals; harmless at its rate (1/600 a second), wrong if the rate is raised.
 
+### Engine: the series-trust gate checks the wrong draws (found 2026-12-16, bansal_spectre)
+- `bsm_event.risk_vector`'s repriced gate trusts Taylor-4 when it is within 5% of exact repricing on
+  the Gaussian 99% circle, but `spectral_var` then evaluates the VaR over whatever draws it is given.
+  With the gate's GPD tail draws, Taylor-4 understates the exact 99% VaR inside the trusted region:
+  up to 16.9% for the 3-month digital (spot 111, 21-day horizon: 0.327 vs 0.393), against at most
+  about 6% under Gaussian draws. At the gate's own setting (spot 100, 1 day) the two agree.
+- Not on the order path: the live gate (`risk/spectral_var.py`) prices a position in the underlying,
+  which needs no Taylor series. Research numbers that use option positions with tail draws are affected.
+- Fix to decide: make the gate compare Taylor-4 with exact repricing on the VaR's own draws (or at
+  their 99% quantile ray), not on a Gaussian circle. It changes `bsm_event.py`, so the engine hash and
+  the Router's `risk_check_version` move: a deliberate change, not a quiet one.
+- Seen in `reports/bansal_spectre_2026-12-16/bansal_spectre.png` as the step under the white seam;
+  `BSM_Spectral/bansal_spectre.py` saves the grid, exact VaR included, beside it.
+
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
 - Interlisted TSX⇄NYSE arb: 0/25 clear at retail FX. If revisited: market hours, a stale-quote filter,
