@@ -487,6 +487,21 @@ the order path).
   the drift and D2 as the diffusion of a Fokker-Planck equation, and from them get the probability
   current, i.e. where mass is flowing. Use D4 (Pawula) to say where a diffusion description fails
   because of jumps.
+  - **Built 2026-12-16:** `BSM_Spectral/bsm_kramers_moyal.py`, tests in `tests/test_kramers_moyal.py`.
+    State: deviation of log price from its trailing moving average, in units of the window's vol
+    (past bars only). D1..D6 with standard errors at several bar sizes; Fokker-Planck flow and fixed
+    points from smooth fits of D1 and D2; Pawula ratio K = mu4 / (3 mu2^2) with Bonferroni bootstrap
+    bounds as the jump flag, and jump size and rate from the cumulants (kappa4, kappa6).
+  - The trend state reverts toward 0 even for a random walk (the average catches up), so D1 is read
+    net of a surrogate null: the symbol's own returns shuffled in time. The flow uses that excess.
+  - First reading, daily (local panels, window 63): MSFT, GLD and BTC show no 1-bar excess drift
+    beyond a random walk's in any bin. The jump flag fires above trend for MSFT, far above trend for
+    GLD (K about 5.8), and in two BTC bins. Synthetic 1-minute bars give the known answers: a pure
+    diffusion flags nothing and has no excess drift; jumps flag every bin and fade by 15-minute bars.
+  - Still open: real intraday bars (no data locally; the `vendor_drop` source in
+    `bsm_microstructure.py` is the way in), and a cross-section over the whole panel. Small:
+    `bsm_microstructure.simulate` draws a bar's jumps as count x one normal rather than a sum of
+    normals; harmless at its rate (1/600 a second), wrong if the rate is raised.
 
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
