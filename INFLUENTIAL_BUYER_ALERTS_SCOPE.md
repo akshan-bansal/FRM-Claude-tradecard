@@ -55,7 +55,8 @@ widen it.
 | crypto (Kraken) | `CRYPTO` | — | **no** — `desk_policy.py` keeps crypto off IB, and a holder register does not exist |
 
 A disclosure maps to the desk only through `venues.venue_for(symbol)`. A filing whose issuer cannot be
-resolved to a desk symbol is **logged as unmapped and not alerted**; it is never force-matched.
+resolved to a desk symbol is **logged as unmapped and not alerted**; it is never force-matched. Beyond
+that, §6 narrows alerts to symbols the desk holds or has in its universe.
 
 ## 3. Disclosure regimes per economy (to verify before build)
 
@@ -154,15 +155,32 @@ One new formatter in `intel/notification.py` returning `(title, body)` for `Aler
 shape stays consistent with entry, exit and thesis alerts: what happened first, then context, then plain
 gloss, phone-readable, no emoji, no tables.
 
-An alert fires for a **purchase** (or a new/larger holding for range regimes) that meets at least one:
+**The symbol gate (decided 2026-12-16).** An alert fires only for a symbol the desk **holds or has in its
+universe**. A disclosure in any other symbol is recorded as `out_of_scope` and never pushed. The gate runs
+before every trigger below, for every tier, so no tier can reach past it.
+
+- **Holdings** are read from the journal and the broker's `positions()`, never recomputed (`state/` is
+  ground truth). A held symbol is always in scope, whatever else the universe says.
+- **Universe** is the union of the symbols the desk is configured to watch or trade:
+  `default_symbols`, `autonomous_symbols`, the symbols of any running session, and any member of the
+  screened universe the operator has selected (`analysis/universe.py`). It is read at alert time, so adding
+  a symbol to `trading.yaml` brings it into scope without a code change.
+- **Muted symbols stay muted.** A symbol in `mute_alerts` gets no disclosure alert either; the setting
+  already means "still traded and journaled, never pushed".
+- **Funds and indexes have no issuer.** `XIC.TO`, `VOO` and `IWM` file no Form 4 or stake notice of their
+  own, so they produce no disclosure alert in v1. Extending to a fund's constituents is a separate,
+  larger scope and is not assumed here.
+
+Within that gate, an alert fires for a **purchase** (or a new/larger holding for range regimes) that
+meets at least one:
 
 | Trigger | Default | Note |
 |---|---|---|
-| Symbol is held in the book | on | read from the journal, never recomputed (`state/` is ground truth) |
-| Symbol is in the desk universe | on | |
+| Symbol is held in the book | on | the strongest case; the alert says "held" |
+| Symbol is in the desk universe, not held | on | the alert says "watched, not held" |
 | Cluster | ≥3 distinct people, same symbol, 30 days | a stronger alert than a single filing |
-| Tier A person, any symbol the desk can trade | on | |
-| Tier C corporation crosses a stake threshold in a desk symbol | on | states the threshold crossed, not a purchase size it does not know |
+| Tier A official buys | on | still inside the symbol gate |
+| Tier C corporation crosses a stake threshold | on | states the threshold crossed, not a purchase size it does not know |
 | Tier B industry player buys another issuer | on | labelled cross-company, never "insider" |
 | Size above a per-currency floor | off until the operator sets it | no default floor is guessed |
 
@@ -225,12 +243,17 @@ test, and a test that the Alerter outage path does not raise.
    and an existing EDGAR client.
 1a. **Industry players.** I read "industry players" as named executives and founders buying a different
    issuer than their own. Confirm, or say if you meant something broader, such as notable funds.
-1b. **Which corporations?** A named list of multinationals, or every corporate holder that crosses a
-   threshold in a desk symbol (a far larger and noisier set)?
+1b. **Which corporations?** Narrowed by the symbol gate (§6): only stakes in a symbol the desk holds or
+   has in its universe can alert. Still open: a named list of multinationals, or **any** corporate holder
+   that crosses a threshold in those symbols? The second is bounded now, but still the noisier of the two.
 2. **Where do alerts go?** The existing Telegram and email channels, or a separate one so they do not
    dilute trade alerts?
-3. **Universe or world?** Alert only on symbols the desk holds or has in its universe, or on any symbol it
-   could route through IB (a much larger, noisier set)?
+3. **Universe or world?** *Decided 2026-12-16:* the desk's holdings and universe only (§6). Everything
+   else is recorded as `out_of_scope` and not pushed.
+3a. **Funds.** The default symbols are mostly funds (`XIC.TO`, `VOO`, `IWM`), which file no insider or
+   stake disclosures. With the symbol gate, a fund-only book gets **no alerts** until a single-name
+   position or a single-name universe entry exists. Confirm that is acceptable, or scope a
+   constituent-level extension.
 4. **Sales:** context only (proposed), or alerted on their own?
 5. **Ledger stream:** new `disclosures` stream or the shared `thesis` stream?
 6. **Legal review.** The layer names real people from public filings. Whether and how long to retain
