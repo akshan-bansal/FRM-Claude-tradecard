@@ -502,6 +502,12 @@ the order path).
     `bsm_microstructure.py` is the way in), and a cross-section over the whole panel. Small:
     `bsm_microstructure.simulate` draws a bar's jumps as count x one normal rather than a sum of
     normals; harmless at its rate (1/600 a second), wrong if the rate is raised.
+- **Note (2026-12-16): "GJR-GARCH process is the only model within the stochastic processes
+  dictionary."** The dictionary is not in this repo. To check against it: besides GJR-GARCH
+  (`bsm_event.fit_gjr`, the spectral VaR gate's filter), the repo fits state dynamics for implied vol
+  in `bsm_spacetime.py` (`fit_log_ou`, `fit_three_halves`, `fit_random_walk`), simulates jump
+  diffusion in `bsm_microstructure.simulate`, and uses OU and compound-Poisson jumps as test processes
+  in `tests/test_kramers_moyal.py`. None of those is a fitted model of returns on the order path.
 
 ### Engine: the series-trust gate checks the wrong draws (found 2026-12-16, bansal_spectre)
 - `bsm_event.risk_vector`'s repriced gate trusts Taylor-4 when it is within 5% of exact repricing on
