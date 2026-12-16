@@ -218,8 +218,10 @@ Controls: a per-symbol cool-down, a per-day alert cap, and quiet hours, all knob
 - New order-path-adjacent behaviour gets a ledger event, added to `LedgerEvent` in `audit/ledger.py`
   **first**: `DISCLOSURE_OBSERVED` and `DISCLOSURE_ALERTED`. Nothing here is an order event; the pair is for
   "what did the desk know, and when did it tell the operator".
-- The stream is an open question (§10): a new `disclosures` stream, or the shared `thesis` stream. A new
-  stream needs a line in `docs/compliance/AUDIT_SCOPE.md`.
+- **Stream (decided 2026-12-16):** the existing shared `thesis` stream. It is already one of the shared,
+  locked streams (`manual`, `control`, `recon`, `thesis`, `var-shadow`), so both events append to it under
+  its lock, and no new stream line is needed in `docs/compliance/AUDIT_SCOPE.md`. The two new event names
+  still go into `LedgerEvent` first, and the chain is never repaired or edited.
 - Raw filings are cached under `state/disclosures/` so an alert can be re-derived from the record alone,
   in the same spirit as `state/intel_writeups/`.
 - Never edit or delete a ledger row. A mis-attribution is fixed by a `CORRECTION` row and a corrected
@@ -278,7 +280,7 @@ test, and a test that the Alerter outage path does not raise.
    constituent-level extension.
 4. **Sales:** *Decided 2026-12-16:* context only. A sale is recorded and shown inside a purchase alert
    (a cluster with a larger sale count reads differently), and never alerts on its own, in any tier.
-5. **Ledger stream:** new `disclosures` stream or the shared `thesis` stream?
+5. **Ledger stream:** *Decided 2026-12-16:* the existing shared `thesis` stream (§7).
 6. **Legal review.** The layer names real people from public filings. Whether and how long to retain
    named records, and any data-protection rules in the UK, Australia and elsewhere, is a question for
    counsel before P1, not something this document settles.
