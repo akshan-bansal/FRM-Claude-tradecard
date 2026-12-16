@@ -18,6 +18,9 @@ def _isolated_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EXECUTION_MODE", "paper")
     monkeypatch.setenv("QUESTRADE_ENV", "practice")
     monkeypatch.setenv("TOKEN_ENCRYPTION_KEY", "test-key-do-not-use-in-production")
+    # Tests run as a declared local machine so guarded CLI commands can be exercised;
+    # tests/test_run_guard.py removes it to check the refusal itself.
+    monkeypatch.setenv("TRADING_RUN_LOCATION", "local")
     monkeypatch.setenv("QUESTRADE_REFRESH_TOKEN", "test-refresh-token")
     # Redirect trading.yaml to a sandbox path so tests don't pick up the real repo's yaml.
     monkeypatch.setenv("TRADING_YAML_PATH", str(tmp_path / "trading.yaml"))

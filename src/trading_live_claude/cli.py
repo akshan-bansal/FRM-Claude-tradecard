@@ -54,6 +54,7 @@ from .monitor.session import (
 )
 from .optimize import PARAM_GRIDS, optimize_parameters
 from .risk import KillSwitch
+from .run_guard import check_run_location
 from .scoring.objective import DEFAULT_METRIC_WEIGHTS, OBJECTIVES, make_dot_product
 from .scoring.qc_bridge import rank_qc_library
 from .scoring.routing import (
@@ -310,7 +311,8 @@ def _strategy_or_die(name: str):
 
 
 @app.callback()
-def main_callback() -> None:
+def main_callback(ctx: typer.Context) -> None:
+    check_run_location(ctx.invoked_subcommand)
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_dir)
 
