@@ -276,7 +276,8 @@ test, and a test that the Alerter outage path does not raise.
    stake disclosures. With the symbol gate, a fund-only book gets **no alerts** until a single-name
    position or a single-name universe entry exists. Confirm that is acceptable, or scope a
    constituent-level extension.
-4. **Sales:** context only (proposed), or alerted on their own?
+4. **Sales:** *Decided 2026-12-16:* context only. A sale is recorded and shown inside a purchase alert
+   (a cluster with a larger sale count reads differently), and never alerts on its own, in any tier.
 5. **Ledger stream:** new `disclosures` stream or the shared `thesis` stream?
 6. **Legal review.** The layer names real people from public filings. Whether and how long to retain
    named records, and any data-protection rules in the UK, Australia and elsewhere, is a question for
