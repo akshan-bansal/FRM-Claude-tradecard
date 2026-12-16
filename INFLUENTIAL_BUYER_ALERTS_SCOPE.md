@@ -185,9 +185,24 @@ before every trigger below, for every tier, so no tier can reach past it.
   a symbol to `trading.yaml` brings it into scope without a code change.
 - **Muted symbols stay muted.** A symbol in `mute_alerts` gets no disclosure alert either; the setting
   already means "still traded and journaled, never pushed".
-- **Funds and indexes have no issuer.** `XIC.TO`, `VOO` and `IWM` file no Form 4 or stake notice of their
-  own, so they produce no disclosure alert in v1. Extending to a fund's constituents is a separate,
-  larger scope and is not assumed here.
+- **Funds get alerts, by look-through (decided 2026-12-16).** `XIC.TO`, `VOO` and `IWM` file no Form 4 or
+  stake notice of their own, so a fund is covered through its **constituents**: a disclosure in a company
+  the fund holds can alert for the fund. The alert says so plainly ("via VOO, weight 6.2%") and never
+  presents a constituent's filing as the fund's own.
+  - **Weight floor.** A 500- or 2,000-name fund would flood the channel, so look-through covers only
+    constituents above an operator-set weight floor (`disclosure_lookthrough_min_weight`, a
+    `trading.yaml` knob in `SessionPlan`). Proposed starting point: the top 10 holdings by weight. That
+    is a suggestion for the operator to confirm, not a measured value.
+  - **Source and freshness.** Weights come from the fund sponsor's published holdings, which is not
+    yet verified as a machine-readable source for any of the three. Weights are stored with their as-of
+    date and the alert shows it; weights older than a configured age are flagged, not hidden.
+  - **Coverage follows the constituent's economy.** `VOO` and `IWM` constituents are US issuers, so
+    Form 4 and stake notices apply from P0. `XIC.TO` constituents are Canadian, where §3 found the
+    insider feed unclear, so `XIC.TO` alerts depend on the Canada adapter (P3) and will be sparse until then.
+  - **Gate order.** A constituent is in scope only through a fund the desk holds or has in its universe.
+    It is not added to the universe, and `out_of_scope` still applies to everything else.
+  - **Ledger.** `DISCLOSURE_ALERTED` records `via_fund` and `constituent_weight` so the route from a
+    filing to an alert is in the record.
 
 Within that gate, an alert fires for a **purchase** (or a new/larger holding for range regimes) that
 meets at least one:
@@ -248,10 +263,10 @@ The first job is to *measure*, using alerts that change no behaviour:
 
 | Phase | Deliverable | Gate to the next |
 |---|---|---|
-| P0 | US Form 4 adapter, resolver, store, formatter, tests on recorded fixtures | alerts correct against 20 hand-checked filings |
+| P0 | US Form 4 adapter, resolver, store, formatter, and **fund look-through for `VOO` and `IWM`**, tests on recorded fixtures | alerts correct against 20 hand-checked filings; weights traced to a sponsor file |
 | P1 | US congressional reports (range handling); UK PDMR; Australia 3Y | each adapter has a fixture suite |
 | P2 | Tier C: US 13D/G and 13F, UK TR-1, Australia 603, with filer-class labelling | filer class read from the filing only; no guessed roll-up |
-| P3 | Canada, Japan, Hong Kong (Tiers A to C); holdings-register events | adapter format confirmed per regime |
+| P3 | Canada, Japan, Hong Kong (Tiers A to C); holdings-register events; `XIC.TO` look-through goes live | adapter format confirmed per regime |
 | P4 | Event study: forward return from **filing date**, per regime, by tier | enough events to say anything; else the study reports "nothing" |
 
 Tests follow the repo style: `respx` fixtures, no live calls in CI, a **lookahead guard** that fails if any
@@ -263,8 +278,8 @@ test, and a test that the Alerter outage path does not raise.
 1. **Who counts?** *Decided 2026-12-16:* legislators and officials, industry players and insiders, and
    multinational corporations (§4). P0 stays Form 4, since it is the one regime with a documented feed
    and an existing EDGAR client.
-1a. **Industry players.** I read "industry players" as named executives and founders buying a different
-   issuer than their own. Confirm, or say if you meant something broader, such as notable funds.
+1a. **Industry players.** *Decided 2026-12-16:* named executives and founders buying a different issuer
+   than their own (§4).
 1b. **Which corporations?** *Decided 2026-12-16:* any corporate holder that crosses a threshold in a desk
    symbol, no list (§4). **Asset managers alert by default**, like every other class. The class mute
    stays available (§6) if the volume proves too high; it is an operator knob, not a default.
@@ -274,15 +289,11 @@ test, and a test that the Alerter outage path does not raise.
    glance on a phone.
 3. **Universe or world?** *Decided 2026-12-16:* the desk's holdings and universe only (§6). Everything
    else is recorded as `out_of_scope` and not pushed.
-3a. **Funds.** The default symbols are mostly funds (`XIC.TO`, `VOO`, `IWM`), which file no insider or
-   stake disclosures. With the symbol gate, a fund-only book gets **no alerts** until a single-name
-   position or a single-name universe entry exists. Confirm that is acceptable, or scope a
-   constituent-level extension.
+3a. **Funds.** *Decided 2026-12-16:* funds get alerts, by look-through to their constituents (§6).
+   Still open: the **weight floor**. The doc proposes the top 10 holdings by weight; the operator sets the
+   real value.
 4. **Sales:** *Decided 2026-12-16:* context only. A sale is recorded and shown inside a purchase alert
    (a cluster with a larger sale count reads differently), and never alerts on its own, in any tier.
 5. **Ledger stream:** *Decided 2026-12-16:* the existing shared `thesis` stream (§7).
-6. **Legal review.** The layer names real people from public filings. Whether and how long to retain
-   named records, and any data-protection rules in the UK, Australia and elsewhere, is a question for
-   counsel before P1, not something this document settles.
-7. **EDGAR contact.** SEC fair-access needs a contact in the `User-Agent`. Set `EDGAR_USER_AGENT` in the
+6. **EDGAR contact.** SEC fair-access needs a contact in the `User-Agent`. Set `EDGAR_USER_AGENT` in the
    environment on the local machine; do not commit one.
