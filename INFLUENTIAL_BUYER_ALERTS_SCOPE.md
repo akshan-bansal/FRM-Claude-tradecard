@@ -100,8 +100,8 @@ only when a holding appears or grows between two published registers.
 ## 4. Who counts as "an actor of influence"
 
 Decided 2026-12-16 by the operator: **legislators and officials, industry players and insiders, and
-multinational corporations.** All three are in scope. A **watchlist**, not a heuristic, with three
-explicit tiers:
+multinational corporations.** All three are in scope. Tiers A and B are a **watchlist**, not a heuristic.
+Tier C is the opposite: it has **no watchlist**, and is defined by what a filing shows (see below).
 
 - **Tier A, officials.** Legislators, ministers, central-bank and regulator officials, and any other
   individuals the operator chooses. One row each: name, jurisdiction, role, and the regime's filer
@@ -111,15 +111,25 @@ explicit tiers:
   *Industry players by name*: senior executives and founders of the operator's named companies or
   sectors, alerted when they buy a **different** issuer than their own (a cross-company purchase is a
   different fact from an insider buying their employer, and the alert says which).
-- **Tier C, multinational corporations.** A company acting as an investor: a strategic stake, a
-  substantial-holder notice, a 5%-plus filing, or a quarterly institutional holdings report. One row
-  each: legal name, home jurisdiction, and the identifiers it files under. A corporation's purchase of
-  **its own shares (a buyback) is not in scope**: it is a different event with a different record, and
-  it would swamp the layer.
+- **Tier C, corporate holders (decided 2026-12-16).** **Any** corporate holder that crosses a
+  disclosure threshold in a desk symbol: a substantial-holder notice, a 5%-plus filing, or a quarterly
+  institutional holdings report. There is no list of corporations to maintain; the filing names the
+  filer. A corporation's purchase of **its own shares (a buyback) is not in scope**: it is a different
+  event with a different record, and it would swamp the layer.
+  - **The filer is labelled by class, because "corporate holder" is not one thing.** Strategic
+    corporations, asset managers and funds, banks and brokers, and sovereign or state-linked funds all
+    cross thresholds, for different reasons. An index or asset manager crossing 5% is routine
+    mechanics; a strategic corporation doing so is news. The class is read from what the filing states
+    (form type, filer category) and shown in the alert; where a filing does not state it, the class is
+    `unclassified`, never inferred from the name.
+  - **Direction.** An upward crossing is a purchase and alerts. A downward crossing is a sale and is
+    recorded as context only, like every other sale in v1.
+  - **Noise is bounded by the symbol gate, not by a list.** Only symbols the desk holds or has in its
+    universe (§6) can alert. A per-class mute and a repeat window (§6) cover the remainder.
 
-The watchlist lives in `config/influencers.yaml` (per-machine, gitignored, like `trading.yaml`), with a
-committed `config/influencers.example.yaml`. No removals from it without the operator's say, matching the
-repo rule for symbols and strategies.
+The Tier A and B watchlist lives in `config/influencers.yaml` (per-machine, gitignored, like
+`trading.yaml`), with a committed `config/influencers.example.yaml`. No removals from it without the
+operator's say, matching the repo rule for symbols and strategies.
 
 ## 5. Pipeline
 
@@ -130,12 +140,15 @@ regime adapter (httpx + hishel)  →  Disclosure (pydantic v2)  →  resolve fil
 
 - **Module:** `src/trading_live_claude/intel/disclosures/` — one small adapter per regime behind a common
   `DisclosureSource` protocol; one `Disclosure` model; one resolver; one store.
-- **Entity resolution (Tier C).** A multinational files under many names (parent, subsidiaries, funds).
-  The watchlist names the parent and lists the filer identifiers that roll up to it; a filing from an
-  unlisted subsidiary is **not** attributed to the parent by guess. It is logged as unresolved and shown
-  to the operator to add or ignore.
+- **Filer identity (Tier C).** With no watchlist, the alert reports the filer **exactly as the filing
+  names it**, with the filing's own identifier. A corporate group files under many names (parent,
+  subsidiaries, funds); the layer does not assert that two filers are the same group unless a filing
+  states the relationship. Where a filing names a parent, the alert shows it as "filed by X, on behalf of
+  Y" in the filing's words. A guessed roll-up is a published error about a company, so there is none.
+  Two filings by related filers can therefore appear as two alerts, which is the safe failure.
 - **`Disclosure` fields:** `regime`, `filing_id`, `filing_url`, `filer_type` (`official` / `insider` /
-  `industry_player` / `corporation`), `filer_name`, `filer_role`, `jurisdiction`,
+  `industry_player` / `corporation`), `filer_class` (Tier C only: `strategic` / `asset_manager` / `bank` /
+  `sovereign` / `unclassified`), `filer_name`, `filer_role`, `jurisdiction`,
   `issuer`, `symbol` (desk form, e.g. `AZN.L`), `side` (`buy` / `sell` / `holding_change`),
   `transaction_date`, `filed_at`, `ingested_at`, `quantity` (nullable), `value` and `currency`
   (nullable), `value_is_range` plus `value_low` / `value_high` for range regimes, `raw_ref`.
@@ -180,7 +193,9 @@ meets at least one:
 | Symbol is in the desk universe, not held | on | the alert says "watched, not held" |
 | Cluster | ≥3 distinct people, same symbol, 30 days | a stronger alert than a single filing |
 | Tier A official buys | on | still inside the symbol gate |
-| Tier C corporation crosses a stake threshold | on | states the threshold crossed, not a purchase size it does not know |
+| Tier C corporate holder crosses a threshold upward | on | states the threshold crossed and the filer class, not a purchase size it does not know |
+| Tier C repeat window | one alert per (filer, symbol, threshold) | an amendment says "amended", it does not re-announce |
+| Tier C class mute | off | the operator can mute a class, e.g. `asset_manager`; the filing is still recorded |
 | Tier B industry player buys another issuer | on | labelled cross-company, never "insider" |
 | Size above a per-currency floor | off until the operator sets it | no default floor is guessed |
 
@@ -228,7 +243,7 @@ The first job is to *measure*, using alerts that change no behaviour:
 |---|---|---|
 | P0 | US Form 4 adapter, resolver, store, formatter, tests on recorded fixtures | alerts correct against 20 hand-checked filings |
 | P1 | US congressional reports (range handling); UK PDMR; Australia 3Y | each adapter has a fixture suite |
-| P2 | Tier C: US 13D/G and 13F, UK TR-1, Australia 603, with entity resolution | resolver never attributes an unlisted subsidiary |
+| P2 | Tier C: US 13D/G and 13F, UK TR-1, Australia 603, with filer-class labelling | filer class read from the filing only; no guessed roll-up |
 | P3 | Canada, Japan, Hong Kong (Tiers A to C); holdings-register events | adapter format confirmed per regime |
 | P4 | Event study: forward return from **filing date**, per regime, by tier | enough events to say anything; else the study reports "nothing" |
 
@@ -243,9 +258,10 @@ test, and a test that the Alerter outage path does not raise.
    and an existing EDGAR client.
 1a. **Industry players.** I read "industry players" as named executives and founders buying a different
    issuer than their own. Confirm, or say if you meant something broader, such as notable funds.
-1b. **Which corporations?** Narrowed by the symbol gate (§6): only stakes in a symbol the desk holds or
-   has in its universe can alert. Still open: a named list of multinationals, or **any** corporate holder
-   that crosses a threshold in those symbols? The second is bounded now, but still the noisier of the two.
+1b. **Which corporations?** *Decided 2026-12-16:* any corporate holder that crosses a threshold in a desk
+   symbol, no list (§4). Still open: **asset managers.** They are corporate holders, and most threshold
+   crossings in a large name are theirs. Alert on them by default (as written), or default-mute the
+   `asset_manager` class so the strategic corporations stand out?
 2. **Where do alerts go?** The existing Telegram and email channels, or a separate one so they do not
    dilute trade alerts?
 3. **Universe or world?** *Decided 2026-12-16:* the desk's holdings and universe only (§6). Everything
