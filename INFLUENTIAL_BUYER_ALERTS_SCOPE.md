@@ -4,8 +4,8 @@
 `claude/nifty-hopper-ddlhxx` @ `364ea5d`.
 
 **What this is:** a design for one more alert layer. It watches **public disclosures of purchases made by
-people in positions of influence** (legislators, senior officials, company directors and officers, large
-holders) in the economies the desk can reach through Interactive Brokers, and pushes a plain,
+people in positions of influence** (legislators and senior officials, industry players and company insiders, and
+multinational corporations acting as investors) in the economies the desk can reach through Interactive Brokers, and pushes a plain,
 sourced notification when a purchase lands in a symbol the desk can trade or holds.
 
 **What this is not:** a signal that trades. Nothing here places an order, raises a size, or opens a
@@ -74,20 +74,47 @@ Lags are indicative. Machine-readability is the main unknown and decides each ad
 | Japan | Officers and large holders | EDINET | days to weeks | API exists |
 | Hong Kong | Directors and substantial holders | HKEX disclosure of interests | ~3 business days | HTML |
 
+Tier C (corporations as investors) rides on the substantial-holder regimes, which exist in most of these
+economies. Indicative, all to verify:
+
+| Economy | Corporate-holder disclosure | Threshold and lag |
+|---|---|---|
+| US | 13D/G beneficial-ownership filings; 13F institutional holdings | 5% stake, days; 13F quarterly, ~45 days after quarter end |
+| Canada | early-warning reports | 10% stake, prompt |
+| UK | major shareholding notifications (TR-1) | 3% stake, prompt |
+| Australia | substantial-holder notices (Form 603) | 5% stake, prompt |
+| Japan | large-shareholding reports | 5% stake, days |
+| Hong Kong | substantial-shareholder disclosure of interests | 5% stake, days |
+
+Honest consequence for Tier C: a stake notice only fires **when a threshold is crossed**, so a
+corporation buying 2% of a company is invisible. 13F is the only broad corporate-holder view, and it is
+quarterly and late, so it can report a holding change but never a purchase date. Both are weaker than a
+Form 4, and the alert says so.
+
 Honest consequence: **corporate-insider coverage is real in every economy; legislator coverage is real in
 the US only**, and elsewhere it is holdings snapshots, which cannot say *when* someone bought. The
 design treats those as a separate, weaker event type (`HOLDING_CHANGE`, not `PURCHASE`) and alerts on them
 only when a holding appears or grows between two published registers.
 
-## 4. Who counts as "a person of influence"
+## 4. Who counts as "an actor of influence"
 
-A **watchlist**, not a heuristic. Two tiers, both explicit:
+Decided 2026-12-16 by the operator: **legislators and officials, industry players and insiders, and
+multinational corporations.** All three are in scope. A **watchlist**, not a heuristic, with three
+explicit tiers:
 
-- **Tier A, named people.** Legislators, ministers, central-bank and regulator officials, and any
-  other individuals the operator chooses. One row each: name, jurisdiction, role, and the regime's
-  filer identifier once resolved.
-- **Tier B, roles.** Directors, officers and 10%+ holders of any issuer already in the desk universe.
-  No names needed; the filing itself carries the role.
+- **Tier A, officials.** Legislators, ministers, central-bank and regulator officials, and any other
+  individuals the operator chooses. One row each: name, jurisdiction, role, and the regime's filer
+  identifier once resolved.
+- **Tier B, insiders and industry players.** Two parts. *Insiders by role*: directors, officers and 10%+
+  holders of any issuer already in the desk universe; no names needed, the filing carries the role.
+  *Industry players by name*: senior executives and founders of the operator's named companies or
+  sectors, alerted when they buy a **different** issuer than their own (a cross-company purchase is a
+  different fact from an insider buying their employer, and the alert says which).
+- **Tier C, multinational corporations.** A company acting as an investor: a strategic stake, a
+  substantial-holder notice, a 5%-plus filing, or a quarterly institutional holdings report. One row
+  each: legal name, home jurisdiction, and the identifiers it files under. A corporation's purchase of
+  **its own shares (a buyback) is not in scope**: it is a different event with a different record, and
+  it would swamp the layer.
 
 The watchlist lives in `config/influencers.yaml` (per-machine, gitignored, like `trading.yaml`), with a
 committed `config/influencers.example.yaml`. No removals from it without the operator's say, matching the
@@ -102,7 +129,12 @@ regime adapter (httpx + hishel)  →  Disclosure (pydantic v2)  →  resolve fil
 
 - **Module:** `src/trading_live_claude/intel/disclosures/` — one small adapter per regime behind a common
   `DisclosureSource` protocol; one `Disclosure` model; one resolver; one store.
-- **`Disclosure` fields:** `regime`, `filing_id`, `filing_url`, `filer_name`, `filer_role`, `jurisdiction`,
+- **Entity resolution (Tier C).** A multinational files under many names (parent, subsidiaries, funds).
+  The watchlist names the parent and lists the filer identifiers that roll up to it; a filing from an
+  unlisted subsidiary is **not** attributed to the parent by guess. It is logged as unresolved and shown
+  to the operator to add or ignore.
+- **`Disclosure` fields:** `regime`, `filing_id`, `filing_url`, `filer_type` (`official` / `insider` /
+  `industry_player` / `corporation`), `filer_name`, `filer_role`, `jurisdiction`,
   `issuer`, `symbol` (desk form, e.g. `AZN.L`), `side` (`buy` / `sell` / `holding_change`),
   `transaction_date`, `filed_at`, `ingested_at`, `quantity` (nullable), `value` and `currency`
   (nullable), `value_is_range` plus `value_low` / `value_high` for range regimes, `raw_ref`.
@@ -130,6 +162,8 @@ An alert fires for a **purchase** (or a new/larger holding for range regimes) th
 | Symbol is in the desk universe | on | |
 | Cluster | ≥3 distinct people, same symbol, 30 days | a stronger alert than a single filing |
 | Tier A person, any symbol the desk can trade | on | |
+| Tier C corporation crosses a stake threshold in a desk symbol | on | states the threshold crossed, not a purchase size it does not know |
+| Tier B industry player buys another issuer | on | labelled cross-company, never "insider" |
 | Size above a per-currency floor | off until the operator sets it | no default floor is guessed |
 
 Each alert states: who and in what role; the issuer and desk symbol; side and size (with "range" if it is
@@ -176,8 +210,9 @@ The first job is to *measure*, using alerts that change no behaviour:
 |---|---|---|
 | P0 | US Form 4 adapter, resolver, store, formatter, tests on recorded fixtures | alerts correct against 20 hand-checked filings |
 | P1 | US congressional reports (range handling); UK PDMR; Australia 3Y | each adapter has a fixture suite |
-| P2 | Canada, Japan, Hong Kong; holdings-register events | adapter format confirmed per regime |
-| P3 | Event study: forward return from **filing date**, per regime, by tier | enough events to say anything; else the study reports "nothing" |
+| P2 | Tier C: US 13D/G and 13F, UK TR-1, Australia 603, with entity resolution | resolver never attributes an unlisted subsidiary |
+| P3 | Canada, Japan, Hong Kong (Tiers A to C); holdings-register events | adapter format confirmed per regime |
+| P4 | Event study: forward return from **filing date**, per regime, by tier | enough events to say anything; else the study reports "nothing" |
 
 Tests follow the repo style: `respx` fixtures, no live calls in CI, a **lookahead guard** that fails if any
 window or join uses `transaction_date`, a dedupe and amendment test, a range-value test, an unmapped-symbol
@@ -185,8 +220,13 @@ test, and a test that the Alerter outage path does not raise.
 
 ## 10. Open questions for the operator
 
-1. **Who counts?** Legislators and officials only, corporate insiders only, or both tiers? This changes
-   P0 from "Form 4 first" to "congressional reports first".
+1. **Who counts?** *Decided 2026-12-16:* legislators and officials, industry players and insiders, and
+   multinational corporations (§4). P0 stays Form 4, since it is the one regime with a documented feed
+   and an existing EDGAR client.
+1a. **Industry players.** I read "industry players" as named executives and founders buying a different
+   issuer than their own. Confirm, or say if you meant something broader, such as notable funds.
+1b. **Which corporations?** A named list of multinationals, or every corporate holder that crosses a
+   threshold in a desk symbol (a far larger and noisier set)?
 2. **Where do alerts go?** The existing Telegram and email channels, or a separate one so they do not
    dilute trade alerts?
 3. **Universe or world?** Alert only on symbols the desk holds or has in its universe, or on any symbol it
