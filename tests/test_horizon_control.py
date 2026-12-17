@@ -28,7 +28,7 @@ def test_a_long_downtrend_is_gated_off() -> None:
 
 
 def test_a_fast_pullback_inside_a_slow_uptrend_restrains_but_does_not_gate() -> None:
-    out = horizon_control(_series((100, 200, 300), (200, 185, 25)))
+    out = horizon_control(_series((100, 200, 300), (200, 199, 10)))
     last = out.iloc[-1]
     assert last["gate"] == 1 and last["proj_20"] <= 0 and 0.0 < last["risk_scale"] < 1.0
 

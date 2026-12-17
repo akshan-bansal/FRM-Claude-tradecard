@@ -653,6 +653,50 @@ the order path).
 
 ### Fix before any live or autonomous run
 
+### Wealth management layer (user direction 2026-12-12, none started)
+Two items, as asked. Item 2 has a first slice (below); item 1 and everything else is undesigned.
+
+1. **LSTM ledger layer for wealth management, per user investment goals.** A ledger-style record of each
+   user's goals and holdings, with an LSTM over it that serves those goals.
+2. **Inverse-log modelling of transmissions, proportionate to their asset-specific time horizons.** Each
+   asset class carries its own horizon, and a transmission's weight is modelled by an inverse-log
+   relationship scaled to that horizon.
+
+**Item 2, first slice built (2026-12-13):** `models/transmission.py` + `tests/test_transmission.py`. Pure functions,
+advisory only, wired into nothing (no gate, size or order reads it). Your direction: resolution ns for 0DTE and ms
+for long-expiry (bonds, equities). Built as: resolution is log-linear in the asset's horizon, 1 ns at <= one
+session (6.5 h) and 1 ms at >= 1 year (clipped, so a 10y bond is still 1 ms); the transmission weight is an
+inverse-log decay of lag in that asset's own resolution, `w = 1 / (1 + ln(1 + lag/res))`. Confirmed by you
+2026-12-13: "inverse log" means this kernel, and the ns/ms anchors are the resolution of the model, not a claim about
+measured latency. This framework polls on a seconds cadence with ~ms clocks, so ns lags can only be
+modelled on a synthetic or future high-frequency feed, never observed here. **Transmission defined (2026-12-13): overlay class-scalar
+changes**, i.e. how a change in one class's overlay scalar spreads to the other classes over time. Built:
+`intel/overlay_transmission.py` (+ `tests/test_overlay_transmission.py`, `scripts/overlay_transmission.py`). It reads
+`state/intel_overlay.jsonl` via `intel.history.load_journal` (degraded reads dropped) and gives, per ordered class
+pair, T = kernel-discounted later response of the target per unit move of the source, weighted in the TARGET's
+resolution. Limits: every class comes from one snapshot, so same-read moves are mechanical and excluded (reported as
+`coincident_share`); the journal cadence is the overlay refresh (900 s), so nothing finer is observed; under 8 source
+changes a pair is `n/a`. Class horizons in `CLASS_HORIZON_S` are ASSUMPTIONS (equity 1y, fixed_income 10y,
+precious_metals 1y, future/commodity 30d, fx 2d, crypto 7d): replace with measured holding periods. Next: run
+`python scripts/overlay_transmission.py` on the machine that holds the real journal (none in the cloud checkout),
+then decide whether any pair is worth a backtest as a research feature. Nothing is wired into a gate.
+Item 1 (the LSTM ledger layer) is not started.
+
+Open questions to settle before building (not answered yet):
+- "Ledger" here: a new per-user goals and holdings record, or an extension of the audit ledger? The audit
+  ledger is hash-chained and order-path; a new event must be added to `LedgerEvent` first and a ledger row
+  is never edited. Keeping this separate from it is the cleaner default, but it is your call.
+- ~~"Transmissions": what propagates?~~ Answered 2026-12-13: overlay class-scalar changes (see above).
+- Inverse log of what: the elapsed time since the shock, or the time horizon itself?
+- Per-user scope: how goals are expressed (target, date, risk tolerance) and where they live. The framework
+  is single-owner today.
+
+Starting points that already exist: `models/lstm_transformer.py` (needs the optional `deep` extra, `torch`,
+which is not installed in the cloud session), `intel/graph.py` edges and `GRAPH_INFLUENCE_SCOPE.md` for
+propagation, and `analysis/universe.py` for per-asset tiers.
+Constraints: data-first (accrue before wiring anything into gates), the model may only advise and never
+bypass `Router`, and no removals without your express permission.
+
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
 - Interlisted TSX⇄NYSE arb: 0/25 clear at retail FX. If revisited: market hours, a stale-quote filter,
