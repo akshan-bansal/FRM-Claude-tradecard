@@ -23,6 +23,7 @@ import csv
 import itertools
 import json
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Iterator, Literal
@@ -89,6 +90,9 @@ class PaperBroker(Broker):
         self._commission_override = commission_per_trade
         self._positions: dict[str, Position] = {}
         self._fills: list[Fill] = []
+        # The same fills by order id, so a one-order execution report (the Router's check right
+        # after a placement) does not walk, build and discard every fill of the session.
+        self._fills_by_order: dict[str, list[Fill]] = {}
         self._journal_dir = journal_dir
         # Per-instance session id — kept short (uuid4 hex is 32 chars). Two paper runs against the
         # same journal_dir must never commingle in accounting queries, and this is the primary key
@@ -206,6 +210,7 @@ class PaperBroker(Broker):
             venue=self._venue,    # type: ignore[arg-type]  # validated against models.Venue
         )
         self._fills.append(fill)
+        self._fills_by_order.setdefault(str(fill.order_id), []).append(fill)
         log.info(
             "paper.order.filled",
             order_id=order.id,
@@ -554,15 +559,25 @@ class PaperBroker(Broker):
     def fills(self) -> list[Fill]:
         return list(self._fills)
 
-    def executions(self, account_number: str, *, since: datetime | None = None) -> list[Execution]:
+    def executions(self, account_number: str, *, since: datetime | None = None,
+                   order_ids: Iterable[str] | None = None) -> list[Execution]:
         """This session's simulated fills as executions, for the same reconciliation live uses.
+
+        ``order_ids`` limits the report to those orders' fills (cost then follows their fills, not
+        the session's); omitted, every fill since ``since`` is reported, as before.
 
         Currency is the quote currency the instrument is listed in (``instrument_currency``); a
         paper fill has no broker report to take it from, and the row says so.
         """
         from ..audit.semantics import instrument_currency
         out: list[Execution] = []
-        for f in self._fills:
+        fills: Iterable[Fill]
+        if order_ids is None:
+            fills = self._fills
+        else:
+            fills = (f for oid in dict.fromkeys(str(o) for o in order_ids)
+                     for f in self._fills_by_order.get(oid, ()))
+        for f in fills:
             if since is not None and f.fill_time < since:
                 continue
             ccy = self._book_currency or instrument_currency(f.symbol, self._venue)
