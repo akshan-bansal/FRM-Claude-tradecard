@@ -198,7 +198,7 @@ class SpectralVarGate:
     def model(self) -> str:
         """Fingerprint of what produces the forecast; the feedback record is keyed by it."""
         return model_key(self._engine_version, level=self.level, horizon_days=self.horizon_days,
-                         tail_frac=self.tail_frac, min_returns=self.min_returns)
+                         tail_frac=self.tail_frac, min_returns=self.min_returns, tail_k=self.tail_k)
 
     def thresholds(self) -> dict[str, Any]:
         out = {"cap_pct": self.cap_pct, "level": self.level, "horizon_days": self.horizon_days,

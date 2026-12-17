@@ -49,10 +49,17 @@ FORECAST, MATURED = "VAR_FORECAST", "VAR_MATURED"
 KP, KI, LO, HI, CUSUM_H = 0.2, 0.5, 0.5, 2.0, 3.0
 
 
-def model_key(engine_version: str, *, level: float, horizon_days: int, tail_frac: float, min_returns: int) -> str:
-    """Fingerprint of the forecasting model. Rows from another model never feed this one's factors."""
-    spec = {"engine": engine_version, "level": level, "horizon_days": int(horizon_days),
-            "tail_frac": tail_frac, "min_returns": int(min_returns)}
+def model_key(engine_version: str, *, level: float, horizon_days: int, tail_frac: float, min_returns: int,
+              tail_k: float | None = None) -> str:
+    """Fingerprint of the forecasting model. Rows from another model never feed this one's factors.
+
+    The GPD tail index changes the VaR a factor was learned against, so a set ``tail_k`` is part of the key.
+    Hill (``None``) adds nothing, so a record kept before the index existed still feeds a Hill gate.
+    """
+    spec: dict[str, object] = {"engine": engine_version, "level": level, "horizon_days": int(horizon_days),
+                               "tail_frac": tail_frac, "min_returns": int(min_returns)}
+    if tail_k is not None:
+        spec["tail_k"] = float(tail_k)
     return sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:16]
 
 
