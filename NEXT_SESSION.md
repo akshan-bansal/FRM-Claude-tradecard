@@ -823,10 +823,23 @@ round-trip test and a lookahead guard (`signals.generator.no_lookahead_check`), 
 `reports/`, never to `state/`. The five-field and five-granularity surfaces drawn in session on
 2026-12-17 are illustrative, not a result.
 
-**Step 1: Diffusion (heat kernel on the asset graph).** Code-complete and unit-tested 2026-12-17
-(`analysis/graph_diffusion.py`, `tests/test_graph_diffusion.py`); not run on real data. The
-pre-registration in `docs/FIELD_STEP1_DIFFUSION_PREREG.md` is a draft waiting on your approval, and
-the run script that feeds it a returns frame is not written yet.
+**Step 1: Diffusion (heat kernel on the asset graph).** ❌ **Failed its pre-registered test,
+2026-12-17** (`reports/field_models/step1_2026-12-17/report.md`). Frozen in
+`docs/FIELD_STEP1_DIFFUSION_PREREG.md` before the look, run once by `scripts/field_step1_diffusion.py`
+on the crypto panel's 288 test bars (2025-12-07 to 2026-09-20; 1.97 years in all, so overfitting risk
+flagged). Denoised graph, t = 1, mean per-bar IC with 95% block-bootstrap intervals:
+- Diffusion IC +0.018 [-0.021, +0.053]: not above zero.
+- Minus lag-1 operator +0.024 [-0.018, +0.074]: not above zero.
+- Minus own-lag -0.012 [-0.029, +0.001]: diffusing did slightly *worse* than doing nothing, and at the
+  secondary t = 0.5 it was worse with the whole interval below zero (-0.006 [-0.014, -0.001]).
+- No forecast on the page had an IC interval above zero, the baselines included: this window held no
+  next-day cross-sectional predictability for any of them to find.
+- Why it could not have worked here: the training graph linked 98% of asset pairs and every half-life
+  sat at 0.70-0.71, so the graph was nearly uniform (market mode). On a uniform graph diffusion only adds
+  a common term to every asset, which a cross-sectional IC ignores, so the forecast was close to own-lag
+  with a little smoothing. Raw and denoised graphs gave the same numbers to 3 decimals.
+- Never re-tune it on these bars. Leads, each a new pre-registration on fresh data: the market-mode
+  removed graph (item 4 below), and the news co-mention graph.
 1. Build the normalised graph Laplacian `L = I - D^(-1/2) W D^(-1/2)` from the training window's
    correlation (raw, or RMT-denoised by `analysis/rmt.py`), not from `analysis/graph_adapter.py`, whose
    graph is news co-mentions. Check that it is symmetric, PSD, with one zero eigenvalue per connected
@@ -853,8 +866,7 @@ the run script that feeds it a returns frame is not written yet.
 2. Tendencies, derived and never stored: ridge and saddle detection on the return surface (symbol x
    horizon), and drift of the curvature through time as a regime read.
 3. Test: does a curvature drop precede a rise in cross-cluster correlation? Compare against the 2-atom
-   regime forecaster B (`analysis/vol_regime.py`, only on `claude/great-thompson-bf1smr` so far), which
-   it has to beat to count.
+   regime forecaster B (model `"B"` in `quantum/panel.py` on `main`), which it has to beat to count.
 
 **Step 4: Regime-switch k-means (clusters the Steps 2 and 3 readings).**
 1. Features per bar, all from Steps 2 and 3 and all lagged one bar (checked with `no_lookahead_check`):
@@ -868,8 +880,8 @@ the run script that feeds it a returns frame is not written yet.
    flips don't count as switches. Report the transition matrix, the dwell times, and centroid drift
    between refits, since an unstable centroid means the regimes are not real.
 4. Test: the regime has to explain next-period volatility or cross-asset correlation out of sample
-   better than the 2-atom forecaster B (`analysis/vol_regime.py`, on `claude/great-thompson-bf1smr`
-   only). If it does not beat B, it stays a diagnostic and nothing else.
+   better than the 2-atom forecaster B (model `"B"` in `quantum/panel.py`). If it does not beat B, it
+   stays a diagnostic and nothing else.
 
 **Order and gates.** Step 1 first (smallest, and Steps 2 and 3 both need `L`). Step 4 last, since it
 reads their outputs. Each step needs its own frozen pre-registration (constants, windows, pass bar)
@@ -877,28 +889,47 @@ committed before the run, and a failed test is recorded as failed, with the cons
 the same weeks. Output stays in shadow for 12+ weeks, then the §17 promotion gate, then your approval.
 
 **Left from the 2026-12-17 session, in order.**
-1. 🔴 **Your call: the Step 1 pre-registration.** Approve or change the proposed universe, window,
-   primary t, block length and pass bar in `docs/FIELD_STEP1_DIFFUSION_PREREG.md`, then commit it with
-   the date. That commit is the freeze; no constant moves on the same bars after it.
+1. ✅ **Step 1 frozen and run: FAIL** (above). The freeze could not be a commit, because the repo is
+   mid-merge; the report records the SHA-256 of the pre-registration, the module and the script as they
+   stood at the start of the run (all three still match). The merge is now resolved: commit them with
+   the report, and leave the pre-registration file unedited so its hash still matches.
 2. **Data: hourly is not available, daily is.** `reports/rmt_lstm_crypto_2026-09-21/panel.parquet` holds
    exactly 720 daily bars (2024-10-01 to 2026-09-20, 19 assets), which matches Kraken's public OHLC
    endpoint returning at most 720 bars per interval: 720 hourly bars would be 30 days. The draft now
    proposes the daily panel; two years of hourly bars needs another source (trade history rebuilt into
    bars, or the IB side for equities). The equities panel beside it has 1460 daily bars from 2020-08.
-3. **Build: the Step 1 run script.** Read the panel's `close` columns, take log returns, call
-   `evaluate_diffusion` with the frozen constants, and write a markdown report (every row of the
-   evaluation, the n_trials caveat, and the overfitting flag under 2 years) to
-   `reports/field_models/step1_<date>/`, never `state/`. Run it once, and record a fail as a fail.
+3. ✅ **Run script built:** `scripts/field_step1_diffusion.py`. It refuses to overwrite a report, so
+   the frozen test runs once.
 4. **Later pre-registrations, each its own:** the graph with the market mode removed before building
-   `W` (a nearly complete correlation graph mostly diffuses toward the market factor), and the news
-   co-mention backbone from `analysis/graph_adapter.py` as the graph instead of correlation.
+   `W` (Step 1 showed the plain correlation graph is nearly uniform), and the news co-mention backbone
+   from `analysis/graph_adapter.py` as the graph instead of correlation. Fresh data only: the 720 panel
+   bars are spent. The only unseen daily bars are those after 2026-09-20 (about 88 by 2026-12-17), too
+   few for a test on their own; accrue first, per the data-first rule.
 5. **Steps 2, 3 and 4: not started.** Step 2 reuses `DiffusionFit.eigenvalues` and `.eigenvectors`.
-   Steps 3 and 4 are judged against forecaster B, which is only on `claude/great-thompson-bf1smr`: they
-   need that branch merged, or B ported, before their test can run. That is your call.
-6. **Housekeeping.** Nothing from this session is committed. New and untracked:
+   - **Step 1's lesson applies to them.** They read the same graph, and the plain correlation graph of
+     this basket is nearly uniform (98% of pairs linked, every half-life 0.70-0.71). Its low modes are
+     the market and little else. Pre-register them on the market-mode-removed graph, and on fresh bars
+     (the 720 panel bars are spent for any test of this family).
+   - **Forecaster B is on `main`.** `claude/great-thompson-bf1smr` is fully merged: B is model `"B"` in
+     `quantum/panel.py`. The planned move to `analysis/vol_regime.py` (§18.6) was never done, so the
+     file does not exist. Steps 3 and 4 can compare against `quantum/panel.py` as it is, or wait for
+     that move. Both are research, so reading the quantum package from them breaks no rule (only the
+     Router, gates and runners must never import it).
+6. **CLAUDE.md names a function that does not exist.** It says to use
+   `signals.generator.no_lookahead(df)`; the function is `no_lookahead_check(df, signal_col="entry")`
+   (`signals/generator.py:216`). This section uses the real name. Correcting CLAUDE.md is your call,
+   since it is the project's instructions.
+7. **The `.venv` stand-in is temporary.** The throwaway venv used today lived in a session scratch
+   folder that may already be gone. Rebuild with `uv sync` before running anything here.
+8. **Committed 2026-12-17 on branch `feat/field-models-step1`, not merged into `main`, not pushed:**
    `src/trading_live_claude/analysis/graph_diffusion.py`, `tests/test_graph_diffusion.py`,
-   `docs/FIELD_STEP1_DIFFUSION_PREREG.md`. `NEXT_SESSION.md` and many other files still show `UU` from
-   an unresolved merge (no conflict markers in this file); resolve the merge before committing.
+   `docs/FIELD_STEP1_DIFFUSION_PREREG.md`, `scripts/field_step1_diffusion.py`,
+   `reports/field_models/step1_2026-12-17/` (`report.md`, `results.json`) and this section. The
+   module and the script match the report's SHA-256 as committed. The pre-registration's text is
+   unchanged, but `core.autocrlf=true` stored it with LF endings, while the report hashed the Windows
+   (CRLF) copy. To check it, convert first:
+   `git show <rev>:docs/FIELD_STEP1_DIFFUSION_PREREG.md | sed 's/$/\r/' | sha256sum` gives `05463458…`,
+   the recorded value, as does a Windows checkout of the file.
 
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
