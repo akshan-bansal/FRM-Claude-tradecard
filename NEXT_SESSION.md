@@ -8,11 +8,66 @@ is `git show 1364cc8:NEXT_SESSION.md`.
 Read these first:
 - **`origin/main` is 3 commits ahead of this checkout.** It removes Questrade and moves every equity
   listing to IB (`2111b5d`, `1f7df7e`, `faabeb4`). Below, "the QT book" means the equity book, which
-  now runs on IB. Items that existed only for Questrade's code were dropped.
+  now runs on IB. Items that existed only for Questrade's code were dropped. *(Stale on 2026-12-17:
+  `main` and `origin/main` are equal.)*
 - **The quantum-state work (QHFT, old §18) is only on `claude/great-thompson-bf1smr`**, not on
   `main`. Its open item is the 2-atom regime forecaster B climbing shadow → promotion gate → approval
-  (that branch's §18.6).
+  (that branch's §18.6). *(Merged into `main` on 2026-12-17 as `0996965`; the open item stands.)*
 - **`.venv` is missing on this machine**, so neither the `.venv/Scripts/python.exe` commands nor `mypy` run here.
+  On 2026-12-17 the tests ran in a throwaway venv instead: `uv venv <dir>`, then
+  `uv pip install --python <dir>/Scripts/python.exe -r pyproject.toml statsmodels arch fastapi pytest
+  mypy ruff`, then `PYTHONPATH=src <python> -m pytest <tests> -o addopts=""` (the repo's addopts need
+  `pytest-cov`). `uv sync` would rebuild `.venv` properly.
+
+## Session 2026-12-17 — every branch merged, Port.os on Windows, gap tests (what is still open)
+
+Pushed to `main`: all 13 remote branches merged (`ed91bdc` … `a31bedf`; each merge commit says what it
+kept), the Windows device card (`a754d80`), and the breach-feedback fingerprint fix with the gap tests
+(`b1c9802`). The local branch `pre-merge-backup` is `main` before the merges. The merged branch heads stay
+on GitHub, your call. In this clone `.venv` exists (`uv sync --all-extras --all-groups`).
+
+1. **Review the merge resolutions.** Conflicts were resolved by judgment and no person has reviewed them;
+   the suite covers only what it tests (the fingerprint bug below was found by a test written afterwards).
+   Riskiest:
+   - `execution/router.py`: the gap-risk gate, order styles / working orders and the VPIN gate side by side.
+     Both new steps are numbered "11b" in comments (gap first, then VPIN).
+   - `monitor/session.py`: plan fields and gate attachment from five branches.
+   - The card path: `approval.py`, `approval_asgi.py`, `approval_sqlite.py`. The `X-Card-Id` display record
+     now sits beside the poll cursors; the signing path is untouched.
+   - `audit/replay.py`: `_Gap` and `_Vpin` replay classes.
+2. **Settings the merges switched on by default.** `disaster_watch: true` (a shadow alert, orders nothing)
+   and `corr_lead_lag: 1` in the heat gate on every runner. Check both are wanted. New `SessionPlan` fields
+   change the settings fingerprint, so any AQO paper count restarts (none was recorded in this clone).
+3. **Left out in the merges.** `tests/test_recon_incremental.py` (from `claude/quirky-clarke-ctmks5`) pins
+   the other reconcile index's private API, so it was dropped; `tests/test_audit_recon_index.py` covers the
+   behaviour on `main`. Where `main`'s pruned notes won a conflict here, the branches' long notes were not
+   carried over; they are in each branch's history.
+4. **Five tests fail on Windows only; confirm on Linux or CI.** `test_a_sealed_day_cannot_be_appended_to_by_a_strict_writer`
+   (`os.geteuid`), `test_concurrent_run_equals_serial_run` (`forkserver`),
+   `test_an_installed_package_finds_the_catalogue_through_the_asset_root` (strips to a POSIX `PATH`),
+   `test_growth_after_the_last_bytes_read_were_changed_is_rebuilt` (`\r\n`), `test_default_url_and_env`
+   (backslashes). `test_a_key_press_decides_the_prompt_on_screen[R-ACCEPT]` failed once and passed on rerun.
+   Last full run: 8,881 passed, 5 failed, 19 skipped on `a31bedf`, before `a754d80` and `b1c9802`.
+5. **Port.os device card on Windows.** CPU, memory and uptime now read through `ctypes`. The network list
+   is still empty, and temperature is unreported (no sensor readable without a driver or admin rights).
+6. **Firmware not compiled.** The `X-Card-Id` header in `firmware/tradecard/main/main.c`: run `idf.py build`.
+7. **QuantPort.os.** "Render the operating system view in a uniform Port.os and QuantPort.os frontend" was
+   asked and only the Port.os HUD was shown. The QuantPort app (`webhud/`) is not built here (no
+   `webhud/dist`). Needs a spec of what "uniform" means.
+8. **Order-4 Greeks.** Nine entries in `BSM_Spectral/bsm_spacetime.py` `GREEKS` (landed in `e456e91`);
+   their tests in `tests/test_spacetime.py` are **uncommitted**. Error against a central difference of the
+   order-3 jet, 1,215 cases: median 3e-5, p95 4e-4, max 2.6e-2 (`dS3_dt`, likely a near-zero reference).
+   Order-4 terms with two or more time derivatives are not in the table.
+9. **Uncommitted and not from this session:** `docs/FIELD_STEP1_DIFFUSION_PREREG.md`,
+   `src/trading_live_claude/analysis/graph_diffusion.py`, `tests/test_graph_diffusion.py`, and the
+   2026-12-17 venv and drawing notes in this file. Where they come from is unchecked.
+10. **A 1×10⁻¹⁹ you asked about** is in neither the repo nor this session's output; its source is unknown.
+11. **Lint and types.** `ruff --select F` reports about 28 unused imports and placeholder-less f-strings in
+    tests and scripts; `cli.py` has about 14 `mypy` errors. All were there before this session.
+12. **Port.os tests.** 3,466 added toward the +5,000 asked, with no padding; the card simulator's prompt
+    flow was the next area. The whole-repo garble scan did not finish (`../garble.py` is broken); the
+    files changed by the influential-buyer branch were clean.
+13. **Influential-buyer alerts:** see §4 below.
 
 ## Session 2026-12-03 — QuantMedia research incorporated (code-complete, unit-tested; not run on real data)
 
@@ -677,6 +732,11 @@ the order path).
     `bsm_microstructure.py` is the way in), and a cross-section over the whole panel. Small:
     `bsm_microstructure.simulate` draws a bar's jumps as count x one normal rather than a sum of
     normals; harmless at its rate (1/600 a second), wrong if the rate is raised.
+  - **Drawn 2026-12-17** as 3D surfaces of p(t, x) and J(t, x) from `flow` (BTC, MSFT, GLD; daily
+    panels, window 63, 8 bins, 1-bar increments, 20 bars ahead). The excess drift was within two
+    standard errors of zero in every bin for all three. Jump flags: BTC 2 bins, MSFT 2 (above trend),
+    GLD 0. GLD's top bin has K 5.47 but its bound did not clear 1 in this run, while the 12-16 reading
+    above says the flag fires far above trend for GLD: check which settings that reading used.
 - **Note (2026-12-16): "GJR-GARCH process is the only model within the stochastic processes
   dictionary."** The dictionary is not in this repo. To check against it: besides GJR-GARCH
   (`bsm_event.fit_gjr`, the spectral VaR gate's filter), the repo fits state dynamics for implied vol
@@ -753,19 +813,24 @@ propagation, and `analysis/universe.py` for per-asset tiers.
 Constraints: data-first (accrue before wiring anything into gates), the model may only advise and never
 bypass `Router`, and no removals without your express permission.
 
-### Field models: diffusion, Laplacian waves, geometric tendencies (user direction 2026-12-17, none started)
+### Field models: diffusion, Laplacian waves, geometric tendencies (user direction 2026-12-17; Step 1 code-complete)
 
-Four model steps to build as research steps (three families, plus a regime clusterer over them), each in its own module under `analysis/` and each
-**research only**: nothing here places, sizes or gates an order, the Router and runners never import
-it, and wiring any of it in needs a pre-registered test it has passed plus your go-ahead (same rule as
-the quantum engine and the analyst desk). Each step ships a synthetic-data round-trip test and a
-lookahead guard (`signals.generator.no_lookahead`), and writes a report to `reports/`, never to `state/`.
-The five-field and five-granularity surfaces drawn in session on 2026-12-17 are illustrative, not a result.
+Four research steps (three model families, plus a regime clusterer over them), each in its own module
+under `analysis/` and each **research only**: nothing here places, sizes or gates an order, the Router
+and runners never import it, and wiring any of it in needs a pre-registered test it has passed plus your
+go-ahead (same rule as the quantum engine and the analyst desk). Each step ships a synthetic-data
+round-trip test and a lookahead guard (`signals.generator.no_lookahead_check`), and writes a report to
+`reports/`, never to `state/`. The five-field and five-granularity surfaces drawn in session on
+2026-12-17 are illustrative, not a result.
 
-**Step 1: Diffusion (heat kernel on the asset graph).**
-1. Build the graph Laplacian `L = D - W` from `analysis/graph_adapter.py` edges (correlation, or the
-   RMT-denoised one from `analysis/rmt.py`). Normalise it, and check that it is symmetric, PSD, with one
-   zero eigenvalue per connected component.
+**Step 1: Diffusion (heat kernel on the asset graph).** Code-complete and unit-tested 2026-12-17
+(`analysis/graph_diffusion.py`, `tests/test_graph_diffusion.py`); not run on real data. The
+pre-registration in `docs/FIELD_STEP1_DIFFUSION_PREREG.md` is a draft waiting on your approval, and
+the run script that feeds it a returns frame is not written yet.
+1. Build the normalised graph Laplacian `L = I - D^(-1/2) W D^(-1/2)` from the training window's
+   correlation (raw, or RMT-denoised by `analysis/rmt.py`), not from `analysis/graph_adapter.py`, whose
+   graph is news co-mentions. Check that it is symmetric, PSD, with one zero eigenvalue per connected
+   component. (A news-graph variant is a separate pre-registration, below.)
 2. Diffuse a shock vector: `u(t) = exp(-tL) u0`. Output per symbol: how much of a shock at A reaches B
    at horizon t, and the half-life of the spread.
 3. Test: does the diffused shock predict next-bar cross-asset returns better than the raw lag-1
@@ -788,11 +853,13 @@ The five-field and five-granularity surfaces drawn in session on 2026-12-17 are 
 2. Tendencies, derived and never stored: ridge and saddle detection on the return surface (symbol x
    horizon), and drift of the curvature through time as a regime read.
 3. Test: does a curvature drop precede a rise in cross-cluster correlation? Compare against the 2-atom
-   regime forecaster B (`analysis/vol_regime.py`, only on `claude/great-thompson-bf1smr` so far), which it has to beat to count.
+   regime forecaster B (`analysis/vol_regime.py`, only on `claude/great-thompson-bf1smr` so far), which
+   it has to beat to count.
 
 **Step 4: Regime-switch k-means (clusters the Steps 2 and 3 readings).**
-1. Features per bar, all from Steps 2 and 3 and all lagged one bar (`no_lookahead`): low-mode energy
-   share, high-mode energy share, mean edge curvature, and the share of negative-curvature edges.
+1. Features per bar, all from Steps 2 and 3 and all lagged one bar (checked with `no_lookahead_check`):
+   low-mode energy share, high-mode energy share, mean edge curvature, and the share of
+   negative-curvature edges.
    Standardise on the training window only.
 2. Fit k-means on a rolling or expanding window for k = 2 to 4, with a fixed seed and several restarts.
    Choose k by silhouette on the training window, never on the test weeks. Label the clusters after
@@ -805,10 +872,33 @@ The five-field and five-granularity surfaces drawn in session on 2026-12-17 are 
    only). If it does not beat B, it stays a diagnostic and nothing else.
 
 **Order and gates.** Step 1 first (smallest, and Steps 2 and 3 both need `L`). Step 4 last, since it
-reads their outputs. Each step needs its own
-frozen pre-registration (constants, windows, pass bar) committed before the run, and a failed test is
-recorded as failed, with the constants never re-tuned on the same weeks. Output stays in shadow for
-12+ weeks, then the §17 promotion gate, then your approval.
+reads their outputs. Each step needs its own frozen pre-registration (constants, windows, pass bar)
+committed before the run, and a failed test is recorded as failed, with the constants never re-tuned on
+the same weeks. Output stays in shadow for 12+ weeks, then the §17 promotion gate, then your approval.
+
+**Left from the 2026-12-17 session, in order.**
+1. 🔴 **Your call: the Step 1 pre-registration.** Approve or change the proposed universe, window,
+   primary t, block length and pass bar in `docs/FIELD_STEP1_DIFFUSION_PREREG.md`, then commit it with
+   the date. That commit is the freeze; no constant moves on the same bars after it.
+2. **Data: hourly is not available, daily is.** `reports/rmt_lstm_crypto_2026-09-21/panel.parquet` holds
+   exactly 720 daily bars (2024-10-01 to 2026-09-20, 19 assets), which matches Kraken's public OHLC
+   endpoint returning at most 720 bars per interval: 720 hourly bars would be 30 days. The draft now
+   proposes the daily panel; two years of hourly bars needs another source (trade history rebuilt into
+   bars, or the IB side for equities). The equities panel beside it has 1460 daily bars from 2020-08.
+3. **Build: the Step 1 run script.** Read the panel's `close` columns, take log returns, call
+   `evaluate_diffusion` with the frozen constants, and write a markdown report (every row of the
+   evaluation, the n_trials caveat, and the overfitting flag under 2 years) to
+   `reports/field_models/step1_<date>/`, never `state/`. Run it once, and record a fail as a fail.
+4. **Later pre-registrations, each its own:** the graph with the market mode removed before building
+   `W` (a nearly complete correlation graph mostly diffuses toward the market factor), and the news
+   co-mention backbone from `analysis/graph_adapter.py` as the graph instead of correlation.
+5. **Steps 2, 3 and 4: not started.** Step 2 reuses `DiffusionFit.eigenvalues` and `.eigenvectors`.
+   Steps 3 and 4 are judged against forecaster B, which is only on `claude/great-thompson-bf1smr`: they
+   need that branch merged, or B ported, before their test can run. That is your call.
+6. **Housekeeping.** Nothing from this session is committed. New and untracked:
+   `src/trading_live_claude/analysis/graph_diffusion.py`, `tests/test_graph_diffusion.py`,
+   `docs/FIELD_STEP1_DIFFUSION_PREREG.md`. `NEXT_SESSION.md` and many other files still show `UU` from
+   an unresolved merge (no conflict markers in this file); resolve the merge before committing.
 
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.

@@ -66,6 +66,36 @@ def test_time_cross_greeks_match_finite_differences(name: str, step: tuple[int, 
     assert st.greeks(DIGITAL, S, v, tau)[name] == pytest.approx(expected, rel=2e-3)
 
 
+ORDER4 = {n: e for n, e in st.GREEKS.items() if sum(e) == 4}
+
+
+def test_order_four_greeks_are_the_nine_spot_vol_and_one_time_derivative_terms() -> None:
+    assert len(st.GREEKS) == 21 and len(ORDER4) == 9
+    assert {e for e in ORDER4.values() if e[2] == 0} == {(4 - k, k, 0) for k in range(5)}
+    assert {e for e in ORDER4.values() if e[2] == 1} == {(3 - k, k, 1) for k in range(4)}
+    assert set(st.greeks(DIGITAL, *POINT, deg=3)) == {n for n, e in st.GREEKS.items() if sum(e) <= 3}
+
+
+@pytest.mark.parametrize("model", [DIGITAL, CALL, PUT])
+@pytest.mark.parametrize("name", sorted(ORDER4))
+def test_order_four_greeks_match_a_difference_of_the_exact_order_three_jet(model, name: str) -> None:
+    """Each fourth derivative is checked against a central difference of a third-order jet derivative at nearby
+    points: well-conditioned, and independent of the fourth-order arithmetic being tested."""
+    e = ORDER4[name]
+    i = next(k for k in (0, 1, 2) if e[k] > 0)
+    lower = tuple(x - (1 if k == i else 0) for k, x in enumerate(e))
+    h = [0.05, 5e-4, 5e-4][i]
+
+    def third(shift: float) -> float:
+        x = list(POINT)
+        x[i] += shift
+        J, _ = st.spacetime_jet(model, *x)
+        return J.derivative(lower) * (-1) ** lower[2]
+
+    expected = (third(h) - third(-h)) / (2 * h) * (-1 if i == 2 else 1)
+    assert st.greeks(model, *POINT)[name] == pytest.approx(expected, rel=2e-3, abs=1e-6)
+
+
 @pytest.mark.parametrize("model", [FLAT, CALL, be.SmileOption(base=FLAT, strike=90.0, kind="put")])
 def test_a_flat_smile_satisfies_the_black_scholes_pde(model) -> None:
     """Ito's lemma under the pricing measure: L P = r P, so the residual vanishes."""
