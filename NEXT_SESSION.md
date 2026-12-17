@@ -921,15 +921,19 @@ the same weeks. Output stays in shadow for 12+ weeks, then the §17 promotion ga
    since it is the project's instructions.
 7. **The `.venv` stand-in is temporary.** The throwaway venv used today lived in a session scratch
    folder that may already be gone. Rebuild with `uv sync` before running anything here.
-8. **Committed 2026-12-17 on branch `feat/field-models-step1`, not merged into `main`, not pushed:**
-   `src/trading_live_claude/analysis/graph_diffusion.py`, `tests/test_graph_diffusion.py`,
+8. **Merged into `main` 2026-12-17** (`e7c5aeb` on `feat/field-models-step1`, merged as `d5a607b`; not
+   pushed): `src/trading_live_claude/analysis/graph_diffusion.py`, `tests/test_graph_diffusion.py`,
    `docs/FIELD_STEP1_DIFFUSION_PREREG.md`, `scripts/field_step1_diffusion.py`,
-   `reports/field_models/step1_2026-12-17/` (`report.md`, `results.json`) and this section. The
-   module and the script match the report's SHA-256 as committed. The pre-registration's text is
-   unchanged, but `core.autocrlf=true` stored it with LF endings, while the report hashed the Windows
-   (CRLF) copy. To check it, convert first:
-   `git show <rev>:docs/FIELD_STEP1_DIFFUSION_PREREG.md | sed 's/$/\r/' | sha256sum` gives `05463458…`,
-   the recorded value, as does a Windows checkout of the file.
+   `reports/field_models/step1_2026-12-17/` (`report.md`, `results.json`) and this section.
+   - **Checking the report's SHA-256 against the files: compare line-ending-free hashes.** The text is
+     unchanged, but the endings are not. At run time the module and the script had LF endings and the
+     pre-registration had CRLF. Git stores all three with LF (`core.autocrlf=true`), and a Windows
+     checkout writes all three back with CRLF. So hash with the carriage returns stripped:
+     `tr -d '\r' < <file> | sha256sum`. For the module and the script that gives the report's values
+     (`f5682c94…`, `23333539…`). For the pre-registration it gives
+     `41e4bf06902381344538ec1a357d86e4048d2ba2e381e334e76317f87482c42b`, because the report hashed its
+     CRLF form; `tr -d '\r' < <file> | sed 's/$/\r/' | sha256sum` gives that recorded `05463458…`
+     exactly.
 
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
