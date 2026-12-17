@@ -238,6 +238,27 @@ Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 - `scripts/risk_guard_analysis.py` is how to judge the guards. Under a week of paper data on two venues it
   recommends nothing, and neither should you.
 
+## Quantum-state research engine (`src/trading_live_claude/quantum/`)
+
+- **Research only.** Nothing in it places, sizes or gates an order, and the Router, gates and runners never
+  import it. Wiring it into any order path needs a pre-registered test it has passed, plus the user's go-ahead.
+- **Stage 1 failed its pre-registered test** (`reports/qhft/stage1_2026-11-28/`). A 10-qubit network over
+  Bansal_Spectre (BSM_Spectral) atoms lost to the 2-atom GJR + VIX baseline.
+- **Stage 2 failed every pre-registered test** (`reports/qhft/stage2/`; frozen, then run once on 2026-11-28).
+  - Learned cross-asset couplings, through the field equations (P1) or 8-qubit evolution (P2), were *worse*
+    than the per-asset 2-atom baseline: +0.020 and +0.024 nats per asset-week, both intervals above zero.
+  - Both uncertainty relations (S1, S2) had no effect.
+  - The loss comes from the shared 10-atom layer, not from coupling. There was no quantum advantage over the field twin.
+  - Never re-tune its constants on those weeks. Any follow-up is a new stage with fresh data and its own freeze.
+- **What is being incorporated next** (user, 2026-11-28; plan in NEXT_SESSION.md §18.6):
+  - Only the 2-atom regime forecaster **B**, moved to `analysis/vol_regime.py`. It climbs shadow (12+ weeks)
+    → §17 promotion gate → user approval, and only then becomes a trim-only entry overlay and a spectral-VaR supplement.
+  - The networks stay in shadow as challengers. Their jump-change claim is untested and needs its own freeze.
+  - Until it passes, nothing of theirs feeds society or the Router.
+- **Simulation.** The exact NumPy simulator is the reference. Qiskit is the optional `quantum` extra and only
+  cross-checks it.
+- **Field equations.** Their coupling must stay contractive (`||J||_2 < 1`), or the solution is not unique.
+
 ## Skills available in this repo
 
 `.claude/skills/`:

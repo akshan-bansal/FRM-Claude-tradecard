@@ -1,0 +1,47 @@
+frozen 2026-11-28T08:49:01Z  prereg 755e3d6f7257  spec 974b5b5424bd  panel 945c7152fd14
+weeks 329 (2020-04-09 .. 2026-11-18), assets SPX, NDX, DJIA, WTI, BTC, ETH, EURUSD, USDJPY; scored NDX, DJIA, WTI, BTC, ETH, EURUSD, USDJPY
+2026-11-28 19:30:16 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:32:22 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:34:19 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:36:15 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:38:14 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:40:25 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:42:49 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:47:11 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:49:06 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:51:07 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:53:00 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+2026-11-28 19:55:09 [warning  ] network_fit_not_converged      iterations=200 kind=quantum message='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+validity: all atoms finite; truncation at week 200 reproduces 97 weeks for every model
+evaluated 225 weeks; uncertainty constraint moved 2.0% of asset-weeks
+network refits not converged: {'uncoupled': 0, 'field': 0, 'quantum': 8}
+
+PRIMARY (family of two, each at 97.5%)
+   P1 field (learned couplings) - B             +0.0200  [+0.0016, +0.0412] at 97.5%  -> FAIL
+   P2 quantum (learned couplings) - B           +0.0240  [+0.0039, +0.0458] at 97.5%  -> FAIL
+
+SECONDARY (uncertainty relations, each at 95%)
+   S1 joint complementarity - joint free        +0.0000  [-0.0004, +0.0004] at 95.0%  -> FAIL
+   S2 direction Christoffersen-Diebold - base rate -0.0007  [-0.0039, +0.0025] at 95.0%  -> FAIL
+
+DIAGNOSTICS (95%, do not change any verdict)
+   field - uncoupled                            +0.0028  [-0.0091, +0.0143] at 95.0%  -> FAIL
+   quantum - field                              +0.0040  [-0.0038, +0.0115] at 95.0%  -> FAIL
+   quantum - uncoupled                          +0.0068  [-0.0075, +0.0205] at 95.0%  -> FAIL
+   composite - B                                -0.0017  [-0.0073, +0.0042] at 95.0%  -> FAIL
+   uncoupled - B                                +0.0172  [+0.0025, +0.0330] at 95.0%  -> FAIL
+   direction logit - base rate                  +0.0048  [-0.0019, +0.0123] at 95.0%  -> FAIL
+
+per asset, mean log loss (regimes)
+                     B  uncoupled      field    quantum  composite
+   SPX          0.8899     0.9378     0.9106     0.8931     0.8936
+   NDX          0.9087     0.9573     0.9480     0.9328     0.9095
+   DJIA         0.9231     0.9946     0.9625     0.9502     0.9290
+   WTI          0.9320     0.9645     0.9721     0.9807     0.9362
+   BTC          1.0228     1.0412     1.0364     1.0495     1.0213
+   ETH          1.0572     1.0937     1.0706     1.0797     1.0544
+   EURUSD       0.9923     0.9620     0.9712     0.9882     0.9772
+   USDJPY       0.9666     0.9094     0.9816     0.9893     0.9633
+
+mean cross-asset correlation of loss differences (field - B): +0.03
+last composite weights {'B': 0.646, 'uncoupled': 0.157, 'field': 0.001, 'quantum': 0.196}
