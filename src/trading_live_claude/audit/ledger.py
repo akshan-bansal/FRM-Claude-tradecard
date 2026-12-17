@@ -61,6 +61,7 @@ LedgerEvent = Literal[
     "SESSION_PLAN",            # every setting the session runs on, and the fingerprint to compare by
     # signal -> gate
     "STRATEGY_SIGNAL", "SIGNAL_SUPPRESSED", "SIZED",
+    "SIZING_READ",             # the forward read and the size it would have given, in shadow: acts on nothing
     "THESIS_SIGNAL",           # what a thesis would have said, in shadow: stream `thesis`, acts on nothing
     "DISCLOSURE_OBSERVED",     # a public filing by an influential buyer was seen: stream `thesis`, acts on nothing
     "DISCLOSURE_ALERTED",      # an alert about such a filing was sent to the operator: stream `thesis`, acts on nothing

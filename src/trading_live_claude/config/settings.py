@@ -174,6 +174,9 @@ class Settings(BaseSettings):
     disclosure_daily_cap: int = Field(default=20, ge=0)              # alerts per UTC day; 0 = off
     disclosure_weights_max_age_days: int = Field(default=45, ge=1)   # older fund weights are flagged
     max_round_trip_cost_ratio: float = Field(default=0.0, ge=0.0)  # 0 = off
+    # Phase 4 of POSITION_SIZING_SCOPE.md: path to a forward-read trade table. Logs the read and the size it
+    # would have given beside every entry; the order keeps today's size. Empty = off.
+    forward_read_shadow: str = ""
     params: Literal["default", "wf", "calibrated"] = "default"     # where strategy parameters come from
     sizing_v2: bool = True                   # Kraken's own lot rules; refuses to start without them
     ib_futures_only: bool = False            # True narrows an IB book to futures; equities are refused there
@@ -332,6 +335,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "disclosure_daily_cap",
     "disclosure_weights_max_age_days",
     "max_round_trip_cost_ratio",
+    "forward_read_shadow",
     "params",
     "sizing_v2",
     "ib_futures_only",
