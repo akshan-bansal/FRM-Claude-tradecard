@@ -35,7 +35,7 @@ READ_ONLY: frozenset[str] = frozenset({"connector"})
 
 _REGION_OF_VENUE: Mapping[str, Region] = {
     "US": "north_america", "TSX": "north_america", "TSXV": "north_america",
-    "LSE": "europe",
+    "LSE": "europe", "LSEETF": "europe",
     "ASX": "asia_pacific", "TSEJ": "asia_pacific", "SEHK": "asia_pacific",
 }
 

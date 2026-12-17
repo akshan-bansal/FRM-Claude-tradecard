@@ -65,6 +65,7 @@ from ..execution.router import (
 from ..execution.venue_costs import VenueCostModel
 from ..execution.working_orders import WorkingOrders
 from ..intel.apply import OverlaidBias
+from ..intel.disaster_watch import DisasterWatch
 from ..intel.routing import OverlayProvider, PersistenceGate, futures_overrides
 from ..intel.vs_engine import MarketContext, VSInvestmentEngine
 from ..logging_setup import get_logger
@@ -77,12 +78,14 @@ from ..risk.toxicity import attach_vpin_gate
 from ..signals.candle_exit import CandleExit
 from ..signals.overbought_exit import OverboughtExit
 from ..signals.oversold_entry import OversoldEntry
+from ..signals.policy import SignalPolicy, resolve_policies
 from ..signals.profit_lock import ProfitLock
 from ..strategies import STRATEGIES
 from ..strategies.base import Strategy
 from ..venues import currency_of
 from .alerter import AlertConfig, Alerter
 from .live_loop import LiveMonitor, MonitorEvent, monitor_policy
+from .market_inputs_feed import JOURNAL_NAME, MarketInputsReader, append_market_inputs
 
 log = get_logger(__name__)
 
@@ -224,6 +227,10 @@ class SessionPlan:
     risk_per_trade: float
     risk_model: str
     heat_aggregation: str
+    corr_lead_lag: int
+    entry_diversification: float
+    holdings_rebalance: bool
+    holdings_band: float
     respect_market_hours: bool
     forced_exits: bool
     entry_triggers: dict[str, str]
@@ -239,6 +246,7 @@ class SessionPlan:
     forward_read_shadow: str               # forward-read table path, logged in shadow; "" = off
     sizing_v2: bool
     mute_alerts: tuple[str, ...]
+    disaster_watch: bool
     require_card: bool
     card_shim_port: int
     card_shim_host: str
@@ -260,6 +268,8 @@ class SessionPlan:
     allocator_hrp_denoise: bool
     intel_overlay: bool
     intel_refresh_seconds: float
+    market_inputs: bool
+    market_inputs_ib_client_id: int
     hedge_symbol: str
     daily_budget: tuple[int, float] | None
     paper_equity: float | None
@@ -400,6 +410,9 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         stale_quote={"frozen_s": settings.stale_quote_frozen_s, "max_trade_age_s": settings.stale_quote_max_trade_age_s,
                      "on_stale": settings.on_stale_quote},
         risk_model=policy["risk_model"], heat_aggregation=policy["heat_aggregation"],
+        corr_lead_lag=int(policy["corr_lead_lag"]),
+        entry_diversification=float(policy["entry_diversification"]),
+        holdings_rebalance=bool(policy["holdings_rebalance"]), holdings_band=float(policy["holdings_band"]),
         respect_market_hours=settings.respect_market_hours,
         forced_exits=bool(settings.forced_exits_money if money else settings.forced_exits),
         entry_triggers=dict(policy["entry_triggers"]),
@@ -415,6 +428,7 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         forward_read_shadow=str(pick(o.forward_read_shadow, settings.forward_read_shadow) or ""),
         sizing_v2=bool(pick(o.sizing_v2, settings.sizing_v2)),
         mute_alerts=_names(pick(o.mute_alerts, settings.mute_alerts), upper=True),
+        disaster_watch=bool(settings.disaster_watch),
         require_card=require_card,
         card_shim_port=int(pick(o.card_shim_port, settings.card_shim_port)),
         card_shim_host=str(pick(o.card_shim_host, settings.card_shim_host)),
@@ -436,6 +450,8 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         allocator_hrp_denoise=bool(settings.allocator_hrp_denoise),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
         intel_refresh_seconds=float(pick(o.intel_refresh, settings.intel_refresh_seconds)),
+        market_inputs=bool(settings.market_inputs),
+        market_inputs_ib_client_id=int(settings.market_inputs_ib_client_id),
         hedge_symbol="UUP" if o.hedge else (settings.hedge_symbol if o.hedge is None else ""),
         daily_budget=((settings.autonomous_daily_max_trades, settings.autonomous_daily_max_notional_usd)
                       if autonomous else None),
@@ -485,7 +501,8 @@ def venue_feed(settings: Any, venue: str, *, money: bool, transport: str = "auto
             plan = IBAccessPlan.from_mapping(settings.ib_access)
         except ValueError as e:
             raise SessionError(str(e)) from e
-        return ib_access_from_settings(settings, money=money, futures=futures, plan=plan)
+        access, tickle = ib_access_from_settings(settings, money=money, futures=futures, plan=plan)
+        return cast(Broker, access), tickle
     if transport == "web":
         from ..brokers.ib_keepalive import TickleThread
         from ..brokers.ib_web import CPGatewayAuth, IBWebBroker
@@ -820,6 +837,48 @@ class RefreshingBias:
             self._ledger.append("ALLOCATION_REFRESHED", {"weights": weights})
 
 
+def _market_inputs_ib(settings: Any, client_id: int) -> Any:
+    """The read-only IB socket a non-IB session opens for the shadow market inputs. Places no order."""
+    from ..brokers.ib import IBBroker
+    port = settings.ib_paper_port if settings.ib_use_paper else settings.ib_live_port
+    return IBBroker(host=settings.ib_host, port=port, client_id=client_id, enable_live_orders=False,
+                    readonly_market_data=True)
+
+
+def market_inputs_reader(settings: Any, plan: SessionPlan, *, feed: Broker, market: MarketData,
+                         symbols: Sequence[str], overlay_for: Any, state_dir: Path,
+                         emit: Emit = _quiet) -> MarketInputsReader | None:
+    """The between-polls reader of the shadow market inputs, or ``None`` when the plan turns them off.
+
+    An IB socket session reads the five IB symbols through its own feed, on the trading thread it already uses.
+    Any other session (Kraken, or IB over Client Portal or the connector, which have no index form) opens a
+    read-only IB connection of its own under ``market_inputs_ib_client_id``. With the overlay on, the readings
+    ride on its journal rows; with it off, they go to ``state/market_inputs.jsonl``.
+    """
+    if not plan.market_inputs:
+        emit("market inputs OFF (turned off).")
+        return None
+    from ..brokers.ib import IBBroker
+    own = not isinstance(feed, IBBroker)
+    ib = _market_inputs_ib(settings, plan.market_inputs_ib_client_id) if own else feed
+    offer = getattr(overlay_for, "offer_market_inputs", None)
+    journal = state_dir / JOURNAL_NAME
+
+    def _to_journal(payload: dict[str, Any]) -> None:
+        append_market_inputs(payload, journal)
+
+    reader = MarketInputsReader(
+        macro=MarketData(ib, cache=CandleCache(Path(settings.data_cache_dir) / "market_inputs")), watchlist=market,
+        symbols=symbols, refresh_seconds=plan.intel_refresh_seconds, sink=offer if callable(offer) else _to_journal,
+        macro_broker=ib, owns_macro_broker=own)
+    source = (f"a read-only IB connection (client id {plan.market_inputs_ib_client_id})" if own
+              else "the session's IB feed")
+    emit(f"market inputs ON (shadow; no gate reads them): VIX/VIX3M, HYG/IEF, LQD/IEF from {source}, lambda1/N over "
+         f"{len(symbols)} names; every {plan.intel_refresh_seconds:g}s into "
+         f"{'the overlay journal rows' if callable(offer) else journal}.")
+    return reader
+
+
 # ---------------------------------------------------------------- alerts
 
 def build_alerter(settings: Any) -> Alerter:
@@ -832,7 +891,7 @@ def build_alerter(settings: Any) -> Alerter:
 def alert_emitter(alerter: Alerter, book: StrategyBook, *, label: str = "", currency: str = "",
                   emit: Emit = _quiet) -> Callable[[MonitorEvent], None]:
     """The ``on_event`` for a monitor: echo each event, then format and send entries, exits and hedges."""
-    from ..intel.notification import format_entry, format_exit, format_hedge
+    from ..intel.notification import format_entry, format_exit, format_hedge, format_risk_alert
 
     def _on_event(ev: MonitorEvent) -> None:
         state = "NEW" if ev.is_transition else f"persisting ({ev.poll_count})"
@@ -845,6 +904,8 @@ def alert_emitter(alerter: Alerter, book: StrategyBook, *, label: str = "", curr
             message = ("KILL-SWITCH", f"{ev.detail.get('reason')}\n{next_step}")
         elif ev.kind == "hedge":
             message = format_hedge(symbol=ev.symbol, detail=ev.detail)
+        elif ev.kind == "risk_alert":
+            message = format_risk_alert(kind=str(ev.detail.get("kind", "")), detail=dict(ev.detail))
         elif ev.kind == "entry":
             # wf_record says whether this symbol cleared walk-forward; without it the alert says so.
             message = format_entry(strategy_name=book.name_for(ev.symbol), symbol=ev.symbol, price=ev.price,
@@ -858,7 +919,7 @@ def alert_emitter(alerter: Alerter, book: StrategyBook, *, label: str = "", curr
                                   detail=ev.detail if isinstance(ev.detail, dict) else None)
         if message is not None:
             # The label says which session this is: a phone alert must show whether real money moved.
-            prices = f"Prices in {currency}.\n" if currency and ev.kind != "halt" else ""
+            prices = f"Prices in {currency}.\n" if currency and ev.kind not in ("halt", "risk_alert") else ""
             alerter.send(f"{label} {message[0]}".strip(), prices + message[1])
     return _on_event
 
@@ -880,6 +941,7 @@ class Session:
     close_symbols: tuple[str, ...] = ()
     trim_to_slots: bool = False
     emit: Emit = _quiet
+    market_inputs: MarketInputsReader | None = None
 
     def _install_stop_handlers(self) -> None:
         """Ctrl-C and SIGTERM finish the poll and leave through the loop's ``finally``. A hard kill cannot
@@ -915,6 +977,8 @@ class Session:
                 self.keepalive.stop()
             if hasattr(self.feed, "close"):
                 self.feed.close()
+            if self.market_inputs is not None:
+                self.market_inputs.close()
         if survivors:
             raise SessionError(f"working orders still open at the broker, cancel them by hand: {survivors}")
 
@@ -1028,6 +1092,14 @@ def _forward_read_shadow(plan: SessionPlan, emit: Emit) -> Any:
     emit(f"forward-read table {shadow.table_version}: {len(shadow.trades)} trades, reference ratio "
          f"{shadow.reference if shadow.reference is None else round(shadow.reference, 4)}.")
     return shadow
+def policies_for_plan(plan: SessionPlan) -> dict[str, SignalPolicy]:
+    """The legs each strategy in this session runs, read from the plan's flags (see ``signals.policy``)."""
+    return resolve_policies(
+        [n for n in (plan.strategy, *plan.strategy_map.values()) if n],
+        profit_lock=plan.profit_lock, profit_lock_exempt=plan.profit_lock_exempt,
+        candle_exit=plan.candle_exit, candle_exit_exempt=plan.candle_exit_exempt,
+        overbought_exit=plan.overbought_exit, overbought_exit_exempt=plan.overbought_exit_exempt,
+        oversold_entry=plan.oversold_entry, oversold_entry_only=plan.oversold_entry_only)
 
 
 def _announce(plan: SessionPlan, session_id: str | None, state_dir: Path, emit: Emit) -> None:
@@ -1039,6 +1111,15 @@ def _announce(plan: SessionPlan, session_id: str | None, state_dir: Path, emit: 
     if plan.forward_read_shadow:
         emit(f"forward-read shadow ON: {plan.forward_read_shadow}. Logs the read and the size it would give "
              "(SIZING_READ); orders keep today's size.")
+    emit(f"heat gate: {plan.heat_aggregation}, Dimson lead-lag {plan.corr_lead_lag} "
+         f"({'same-day correlation' if plan.corr_lead_lag == 0 else 'cross-venue closes credited'}).")
+    if plan.holdings_rebalance:
+        emit(f"holdings rebalance ON (trim only): a held name more than {plan.holdings_band:.0%} past its per-name cap "
+             "is sold back to the cap. Never buys; an exit that fires wins.")
+    if plan.entry_diversification > 0:
+        emit(f"entry diversification {plan.entry_diversification:g}: when slots are scarce, conviction is discounted by "
+             "denoised correlation to the held and picked names"
+             + ("" if plan.parallel_sizing else " (inert: needs parallel sizing)") + ".")
     if plan.profit_lock:
         emit(f"profit lock ON: arms at +1 ATR, giveback 3 -> 1 ATR by +4 ATR. Exempt: {', '.join(plan.profit_lock_exempt) or 'none'}.")
     if plan.candle_exit:
@@ -1049,6 +1130,9 @@ def _announce(plan: SessionPlan, session_id: str | None, state_dir: Path, emit: 
     if plan.oversold_entry:
         emit(f"oversold entry ON: adds a tranche to a held trend position. Applies to: "
              f"{', '.join(plan.oversold_entry_only) or 'none'}. Not walk-forward calibrated.")
+    if plan.profit_lock or plan.candle_exit or plan.overbought_exit or plan.oversold_entry:
+        for pol in policies_for_plan(plan).values():
+            emit(f"signal policy: {pol.describe()}")
     if plan.mute_alerts:
         emit(f"alerts muted for: {', '.join(plan.mute_alerts)} (still traded and journaled).")
     if plan.limits.get("max_round_trip_cost_ratio"):
@@ -1116,6 +1200,8 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
                                                          emit=emit)
     if overlay_for is None:
         emit("intel overlay OFF " + ("(no WORLDMONITOR_API_KEY)." if plan.intel_overlay else "(turned off)."))
+    inputs_reader = market_inputs_reader(settings, plan, feed=feed, market=market, symbols=symbols,
+                                         overlay_for=overlay_for, state_dir=state_dir, emit=emit)
     method, denoise = plan.allocator_method, plan.allocator_hrp_denoise
     weight_bias = venue_weight_bias(plan.venue, market, symbols, overlay_for, emit=emit, method=method,
                                     hrp_denoise=denoise)
@@ -1235,9 +1321,12 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         parallel_sizing=plan.parallel_sizing, mute_symbols=set(plan.mute_alerts),
         forward_read_shadow=_forward_read_shadow(plan, emit),
         on_symbol_poll=spectral.poll if getattr(spectral, "feedback", None) is not None else None,
+        disaster_watch=DisasterWatch() if plan.disaster_watch else None, ledger=ledger,
         **{**monitor_policy(settings), "forced_exits": plan.forced_exits},
     )
     monitor_ref.append(monitor)
+    if inputs_reader is not None:
+        monitor.between_polls.append(inputs_reader.maybe_refresh)
     emit(f"{label} {plan.mode} on {plan.venue}: {len(symbols)} symbols, plan {plan.fingerprint()}.")
     _announce(plan, session_id, state_dir, emit)
     for sym in symbols:
@@ -1246,7 +1335,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         emit(f"audit ledger ON: {ledger.dir} stream {plan.stream}")
     session = Session(plan=plan, monitor=monitor, router=router, exec_broker=exec_broker, market=market,
                       ledger=ledger, feed=feed, keepalive=keepalive, close_symbols=tuple(close_symbols),
-                      trim_to_slots=trim_to_slots, emit=emit)
+                      trim_to_slots=trim_to_slots, emit=emit, market_inputs=inputs_reader)
     if getattr(router, "working", None) is not None:
         monitor.before_exit = session._cancel_working        # before the flatten, so nothing fills behind it
     return session

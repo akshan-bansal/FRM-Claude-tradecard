@@ -315,11 +315,14 @@ def _drive(monkeypatch: pytest.MonkeyPatch, answers: list[tuple[int, dict]],
     import types
 
     urls: list[str] = []
+    card_ids: list[str | None] = []
+    _drive.card_ids = card_ids          # type: ignore[attr-defined]
     sleeps: list[float] = []
     script = iter(answers)
 
-    def fake_get(url: str) -> tuple[int, dict]:
+    def fake_get(url: str, card_id: str | None = None) -> tuple[int, dict]:
         urls.append(url)
+        card_ids.append(card_id)
         try:
             return next(script)
         except StopIteration:
@@ -345,6 +348,13 @@ def test_card_sends_back_the_cursor_it_was_given(monkeypatch: pytest.MonkeyPatch
     urls, _ = _drive(monkeypatch, [(200, {"prompts": [], "cursor": "ab12.3", "more": False})] * 2)
     assert urls[0] == "http://shim/v1/intents/pending"            # first poll: the whole queue
     assert urls[1] == "http://shim/v1/intents/pending?since=ab12.3"
+
+
+def test_card_names_itself_on_every_poll(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The WebHUD records INTENT_DISPLAYED only for a fetch that names a registered card (X-Card-Id)."""
+    _drive(monkeypatch, [(200, {"prompts": [], "cursor": "ab12.3", "more": False})] * 2)
+    ids = _drive.card_ids               # type: ignore[attr-defined]
+    assert len(ids) >= 2 and all(isinstance(i, str) and i for i in ids)
 
 
 def test_card_polls_the_whole_queue_from_a_1_0_webhud(monkeypatch: pytest.MonkeyPatch) -> None:

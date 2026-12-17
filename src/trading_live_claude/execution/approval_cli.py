@@ -18,6 +18,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
 from .approval import CardRegistry, InMemoryApprovalStore
@@ -27,6 +28,9 @@ from .approval_server import run_webhud
 def _env(name: str, default: str | None = None) -> str | None:
     value = os.environ.get(name, "").strip()
     return value or default
+
+if TYPE_CHECKING:
+    from .approval_sqlite import SqliteApprovalStore, SqliteCardRegistry
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -111,6 +115,8 @@ def main(argv: list[str] | None = None) -> None:
     if bridge_token and bridge_token == metrics_token:
         ap.error("the bridge token must differ from the metrics token, or each opens the other's routes")
 
+    registry: CardRegistry | SqliteCardRegistry
+    store: InMemoryApprovalStore | SqliteApprovalStore
     if args.db is not None:
         # Local import so the module stays importable without SQLite deps
         # in contexts that only care about the in-memory path.

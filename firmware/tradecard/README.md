@@ -88,6 +88,9 @@ idf.py build flash monitor
   `limit` held some back, so poll again at once. No cursor, or one from a restarted or recreated
   store, gets the whole queue a page at a time. A 1.0 WebHUD ignores both parameters and sends no
   cursor, and the card then reads the whole queue every poll, as before.
+  The card names itself with `X-Card-Id: <card_id>`; the WebHUD records the first fetch of each prompt by a
+  registered card as `INTENT_DISPLAYED` (added 2026-12-09, not compiled: run `idf.py build`). The desk panel sends
+  no `X-Card-Id`, so its fetches record nothing.
 - Sign: exactly the `canonical` string field of the prompt, as bytes.
   Canonical order is `broker|action|symbol|shares|entry|notional|account|intent_id|nonce`;
   `shares` is `12` for whole quantities and e.g. `0.05` for fractional crypto.

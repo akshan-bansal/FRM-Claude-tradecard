@@ -16,10 +16,15 @@ import sys
 import threading
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
 from .approval import CardRegistry, InMemoryApprovalStore
-from .approval_asgi import BookRef, create_app, mint_auth_token  # noqa: F401 (re-export)
+from .approval_asgi import BookRef, create_app
+from .approval_asgi import mint_auth_token as mint_auth_token  # re-export
+
+if TYPE_CHECKING:
+    from .approval_sqlite import SqliteApprovalStore, SqliteCardRegistry
 
 
 def _open_app_store(url: str | None, state_dir: Path | None, registry) -> object | None:
@@ -46,8 +51,8 @@ def run_webhud(
     session_started_at: datetime | None = None,   # scopes the live strip's prompt counts
     account_currency: str = "USD",
     books: list[BookRef] | None = None,   # several books on one port
-    journal=None,                # Optional OrderJournal for metrics
-    router=None,                 # Optional Router for metrics
+    journal: Any = None,                # Optional OrderJournal for metrics
+    router: Any = None,                 # Optional Router for metrics
     metrics_token: str | None = None,   # read scope: /metrics, /v1/device, /v1/hud/page
     hud_page: Path | None = None,       # Port.os page served at /hud
     bridge_token: str | None = None,    # bridge scope: /v1/bridge/prompts (contracts/portos_bridge.v1.json)
@@ -86,8 +91,8 @@ def start_webhud_thread(
     session_started_at: datetime | None = None,   # scopes the live strip's prompt counts
     account_currency: str = "USD",
     books: list[BookRef] | None = None,
-    journal=None,                # Optional OrderJournal for metrics
-    router=None,                 # Optional Router for metrics
+    journal: Any = None,                # Optional OrderJournal for metrics
+    router: Any = None,                 # Optional Router for metrics
     metrics_token: str | None = None,   # read scope: /metrics, /v1/device, /v1/hud/page
     hud_page: Path | None = None,       # Port.os page served at /hud
     bridge_token: str | None = None,    # bridge scope: /v1/bridge/prompts (contracts/portos_bridge.v1.json)

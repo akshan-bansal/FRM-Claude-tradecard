@@ -43,6 +43,8 @@ _READ_TOOLS = frozenset({"search_contracts", "search_futures", "get_price_snapsh
                          "get_account_summary", "get_account_positions"})
 # Listing suffix to IBKR's exchange code, as search_contracts names it. No suffix means a US listing.
 _SUFFIX_EXCHANGE = {".TO": "TSE", ".L": "LSE", ".T": "TSEJ", ".AX": "ASX", ".HK": "SEHK"}
+# A London ETF lists on its own exchange code; ``.L`` accepts either, and a ticker found on both is still refused.
+_EXTRA_EXCHANGES = {"LSE": ("LSEETF",)}
 _INTERVALS: dict[str, tuple[str, int]] = {
     "OneMinute": ("ONE_MIN", 60), "FiveMinutes": ("FIVE_MINS", 300), "FifteenMinutes": ("FIFTEEN_MINS", 900),
     "ThirtyMinutes": ("THIRTY_MINS", 1800), "OneHour": ("ONE_HOUR", 3600), "OneDay": ("ONE_DAY", 86400),
@@ -223,7 +225,8 @@ class IBConnectorBroker(Broker):
         ticker = symbol[:-len(suffix)] if suffix else symbol
         rows = [r for r in self._client.call("search_contracts", query=ticker).get("results", [])
                 if r.get("symbol") == ticker and _has(r, "STK")
-                and (r.get("exchange") == _SUFFIX_EXCHANGE[suffix] if suffix else r.get("country_code") == "US")]
+                and (r.get("exchange") in (_SUFFIX_EXCHANGE[suffix], *_EXTRA_EXCHANGES.get(_SUFFIX_EXCHANGE[suffix], ()))
+                     if suffix else r.get("country_code") == "US")]
         if len(rows) != 1:
             # Never guess: the same ticker is a different company on another exchange.
             raise BrokerError(f"{symbol}: {len(rows)} matching listings, need exactly one.")

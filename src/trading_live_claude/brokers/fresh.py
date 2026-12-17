@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from ..logging_setup import get_logger
 from .base import Broker, StaleQuote
@@ -124,7 +124,7 @@ class FreshQuoteBroker:
 
     # ----- pass-through ---------------------------------------------------
 
-    def __getattr__(self, name: str) -> object:
+    def __getattr__(self, name: str) -> Any:
         # A broker's own extras (executions, lot_rules, verify_environment) pass straight through.
         return getattr(self.inner, name)
 

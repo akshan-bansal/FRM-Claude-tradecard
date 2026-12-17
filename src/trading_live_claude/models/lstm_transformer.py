@@ -47,7 +47,7 @@ class TrainConfig:
     seed: int = 0
 
 
-class LSTMTransformer(nn.Module):
+class LSTMTransformer(nn.Module):  # type: ignore[misc]
     def __init__(self, n_features: int, n_outputs: int, cfg: TrainConfig) -> None:
         super().__init__()
         self.lstm = nn.LSTM(n_features, cfg.hidden, batch_first=True)

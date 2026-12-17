@@ -87,9 +87,10 @@ class Settings(BaseSettings):
     portfolio_heat_cap: float = Field(default=0.05, ge=0.001, le=1.0)
     # Risk estimate the heat gate budgets on. risk_model: "cvar" (Expected Shortfall tail,
     # default) | "var" | "atr" (ATR-stop loss). heat_aggregation: "corr" (covariance-aware,
-    # credits diversification, default) | "sum" (correlation-blind total).
+    # credits diversification, default) | "corr_mp" (the same on a Marchenko-Pastur-denoised
+    # correlation, opt-in) | "sum" (correlation-blind total).
     risk_model: str = Field(default="cvar", pattern="^(atr|var|cvar)$")
-    heat_aggregation: str = Field(default="corr", pattern="^(sum|corr)$")
+    heat_aggregation: str = Field(default="corr", pattern="^(sum|corr|corr_mp)$")
     daily_loss_limit_pct: float = Field(default=0.03, ge=0.001, le=0.2)
     # Kill-switch tightened 2026-09-08 from 0.10 → 0.03. Empirical rationale:
     # 8% halted only after $8k paper loss on $100k; 3% catches runaway concentration
@@ -146,6 +147,10 @@ class Settings(BaseSettings):
     strategy_map: str = ""                   # SYM=strategy,SYM=strategy
     intel_overlay: bool = True               # on whenever WORLDMONITOR_API_KEY is set
     intel_refresh_seconds: float = Field(default=900.0, ge=30.0)
+    # Shadow market inputs (VIX/VIX3M, HYG/IEF and LQD/IEF z-scores, the watchlist's lambda1/N): computed between
+    # polls at the overlay cadence and journaled; no gate reads them. A Kraken session reads IB read-only for them.
+    market_inputs: bool = True
+    market_inputs_ib_client_id: int = Field(default=43, ge=0)
     require_card: bool = False
     card_shim_port: int = 8787
     card_shim_host: str = "127.0.0.1"        # loopback; a LAN address reaches the card or desk from a device
@@ -166,6 +171,14 @@ class Settings(BaseSettings):
     oversold_entry: bool = False
     oversold_entry_only: str = "ts_momentum"
     parallel_sizing: bool = True             # each poll's entries sized jointly
+    # 0 = off. 0..1: when a poll has more new entries than free position slots, discount each
+    # candidate's conviction by its Marchenko-Pastur-denoised correlation to the names already held
+    # or picked (conviction * (1 - this * rho)), so slots go to names that add a new direction.
+    entry_diversification: float = Field(default=0.0, ge=0.0, le=1.0)
+    # Off by default. Trim-only: a held name whose weight at market passes its per-name cap by more than
+    # holdings_band (a fraction of the cap) is sold back to the cap. Never buys, never fights an exit.
+    holdings_rebalance: bool = False
+    holdings_band: float = Field(default=0.20, ge=0.0, le=1.0)
     mute_alerts: str = ""                    # comma-separated symbols: still traded and journaled
     # Influential-buyer alerts (INFLUENTIAL_BUYER_ALERTS_SCOPE.md). Advisory only: they act on no order,
     # so they are knobs here and not part of SessionPlan (whose fingerprint they would reset).
@@ -177,6 +190,9 @@ class Settings(BaseSettings):
     disclosure_cooldown_hours: float = Field(default=24.0, ge=0.0)   # per symbol; 0 = off
     disclosure_daily_cap: int = Field(default=20, ge=0)              # alerts per UTC day; 0 = off
     disclosure_weights_max_age_days: int = Field(default=45, ge=1)   # older fund weights are flagged
+    # Shadow layer (intel/disaster_watch.py): alerts, and writes a RISK_ALERT row, when disaster activity is elevated and
+    # long positions are held in catastrophe-exposed names, so a human can review them for exit. It orders nothing.
+    disaster_watch: bool = True
     max_round_trip_cost_ratio: float = Field(default=0.0, ge=0.0)  # 0 = off
     # Phase 4 of POSITION_SIZING_SCOPE.md: path to a forward-read trade table. Logs the read and the size it
     # would have given beside every entry; the order keeps today's size. Empty = off.
@@ -361,6 +377,8 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "strategy_map",
     "intel_overlay",
     "intel_refresh_seconds",
+    "market_inputs",
+    "market_inputs_ib_client_id",
     "require_card",
     "card_shim_port",
     "card_shim_host",
@@ -378,6 +396,9 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "oversold_entry",
     "oversold_entry_only",
     "parallel_sizing",
+    "entry_diversification",
+    "holdings_rebalance",
+    "holdings_band",
     "mute_alerts",
     "disclosure_alerts",
     "disclosure_lookthrough_top_n",
@@ -387,6 +408,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "disclosure_cooldown_hours",
     "disclosure_daily_cap",
     "disclosure_weights_max_age_days",
+    "disaster_watch",
     "max_round_trip_cost_ratio",
     "forward_read_shadow",
     "params",

@@ -753,6 +753,63 @@ propagation, and `analysis/universe.py` for per-asset tiers.
 Constraints: data-first (accrue before wiring anything into gates), the model may only advise and never
 bypass `Router`, and no removals without your express permission.
 
+### Field models: diffusion, Laplacian waves, geometric tendencies (user direction 2026-12-17, none started)
+
+Four model steps to build as research steps (three families, plus a regime clusterer over them), each in its own module under `analysis/` and each
+**research only**: nothing here places, sizes or gates an order, the Router and runners never import
+it, and wiring any of it in needs a pre-registered test it has passed plus your go-ahead (same rule as
+the quantum engine and the analyst desk). Each step ships a synthetic-data round-trip test and a
+lookahead guard (`signals.generator.no_lookahead`), and writes a report to `reports/`, never to `state/`.
+The five-field and five-granularity surfaces drawn in session on 2026-12-17 are illustrative, not a result.
+
+**Step 1: Diffusion (heat kernel on the asset graph).**
+1. Build the graph Laplacian `L = D - W` from `analysis/graph_adapter.py` edges (correlation, or the
+   RMT-denoised one from `analysis/rmt.py`). Normalise it, and check that it is symmetric, PSD, with one
+   zero eigenvalue per connected component.
+2. Diffuse a shock vector: `u(t) = exp(-tL) u0`. Output per symbol: how much of a shock at A reaches B
+   at horizon t, and the half-life of the spread.
+3. Test: does the diffused shock predict next-bar cross-asset returns better than the raw lag-1
+   correlation? Pre-register t, the horizons and the metric before the first look. Under 2 years of data,
+   flag overfitting risk.
+
+**Step 2: Laplacian waves (spectral modes and propagation).**
+1. Eigendecompose `L` (reuse the `analysis/rmt.py` spectrum). Low modes are market-wide and sector
+   moves, high modes are idiosyncratic. Report mode energy through time.
+2. Wave form `u_tt = -c^2 L u` per mode, so each mode has a frequency `omega_k = c sqrt(lambda_k)`.
+   Fit `c` out of sample and see whether the lead-lag in `scripts/lead_lag_measure.py` sits on the
+   predicted frequencies. A mode with no stable frequency is reported as noise, not forced.
+3. Interference check: where two sources overlap (two sectors shocked together), compare the sum of the
+   modes to the realised joint move. No coupling that fails `||J||_2 < 1` (contractive) is accepted.
+
+**Step 3: Geometric algo tendencies (curvature and flow).**
+1. Edge curvature (Ollivier or Forman Ricci) on the same graph, from `analysis/curvature.py`'s
+   conventions where they apply. Negative curvature marks bridge edges where contagion crosses
+   clusters, positive marks tight clusters.
+2. Tendencies, derived and never stored: ridge and saddle detection on the return surface (symbol x
+   horizon), and drift of the curvature through time as a regime read.
+3. Test: does a curvature drop precede a rise in cross-cluster correlation? Compare against the 2-atom
+   regime forecaster B (`analysis/vol_regime.py`, only on `claude/great-thompson-bf1smr` so far), which it has to beat to count.
+
+**Step 4: Regime-switch k-means (clusters the Steps 2 and 3 readings).**
+1. Features per bar, all from Steps 2 and 3 and all lagged one bar (`no_lookahead`): low-mode energy
+   share, high-mode energy share, mean edge curvature, and the share of negative-curvature edges.
+   Standardise on the training window only.
+2. Fit k-means on a rolling or expanding window for k = 2 to 4, with a fixed seed and several restarts.
+   Choose k by silhouette on the training window, never on the test weeks. Label the clusters after
+   the fit by their feature centroids (calm, trending, stressed), never by their returns.
+3. Switching: a bar's regime is its nearest centroid, with a minimum dwell (pre-registered) so one-bar
+   flips don't count as switches. Report the transition matrix, the dwell times, and centroid drift
+   between refits, since an unstable centroid means the regimes are not real.
+4. Test: the regime has to explain next-period volatility or cross-asset correlation out of sample
+   better than the 2-atom forecaster B (`analysis/vol_regime.py`, on `claude/great-thompson-bf1smr`
+   only). If it does not beat B, it stays a diagnostic and nothing else.
+
+**Order and gates.** Step 1 first (smallest, and Steps 2 and 3 both need `L`). Step 4 last, since it
+reads their outputs. Each step needs its own
+frozen pre-registration (constants, windows, pass bar) committed before the run, and a failed test is
+recorded as failed, with the constants never re-tuned on the same weeks. Output stays in shadow for
+12+ weeks, then the §17 promotion gate, then your approval.
+
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
 - Interlisted TSX⇄NYSE arb: 0/25 clear at retail FX. If revisited: market hours, a stale-quote filter,

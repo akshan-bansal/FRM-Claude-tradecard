@@ -32,7 +32,7 @@ import threading
 import time
 from base64 import b64decode, b64encode
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -208,6 +208,8 @@ class _PendingEntry:
     signature: bytes | None = None
     signer_card_id: str | None = None
     seq: int = 0                       # publish order; what a poll cursor counts
+    displayed_at: datetime | None = None      # first fetch by a registered card (``mark_displayed``)
+    displayed_by: str | None = None
 
 
 @dataclass(frozen=True)
@@ -372,6 +374,8 @@ class ApprovalStore(Protocol):
     def pending(self) -> list[Prompt]: ...
     def pending_page(self, *, since: str | None = None,
                      limit: int | None = None) -> PendingPage: ...
+
+    def mark_displayed(self, intent_ids: Iterable[str], card_id: str) -> int: ...
     def respond(
         self,
         intent_id: str,
@@ -537,6 +541,18 @@ class InMemoryApprovalStore:
                 if e.verdict is None and e.seq > after]
         return page_of(rows, top=top, epoch=self._epoch, limit=limit)
 
+    def mark_displayed(self, intent_ids: Iterable[str], card_id: str) -> int:
+        """Record that a registered card has been served these still-pending prompts. Only the first
+        fetch of each is kept. Returns how many prompts were newly marked."""
+        now, n = datetime.now(UTC), 0
+        with self._lock:
+            for iid in intent_ids:
+                entry = self._entries.get(iid)
+                if entry is not None and entry.verdict is None and entry.displayed_at is None:
+                    entry.displayed_at, entry.displayed_by = now, card_id
+                    n += 1
+        return n
+
     def respond(
         self,
         intent_id: str,
@@ -595,6 +611,8 @@ class InMemoryApprovalStore:
                 "signature": b64encode(sig).decode("ascii") if sig else None,
                 "signature_alg": "ed25519" if sig else None,
                 "signer_card_id": entry.signer_card_id,
+                "first_displayed_at": entry.displayed_at.isoformat() if entry.displayed_at else None,
+                "displayed_by": entry.displayed_by,
                 "pubkey_pem": self._registry.pubkey_pem(entry.signer_card_id)
                 if entry.signer_card_id else None, "revoked_at": None}
 
@@ -776,6 +794,15 @@ class ApprovalRouter:
         audit = getattr(self.store, "audit_record", None)
         rec = audit(prompt.intent_id) if callable(audit) else None
         rec = rec or {}
+        if rec.get("first_displayed_at"):
+            # Written before the verdict row so the chain reads in the order it happened. The time is the
+            # shim's own record of the first fetch. It is evidence the prompt was SERVED to a registered card
+            # that named itself, not proof the card drew it on screen; the signature is the proof of that.
+            self.inner._ledger_event("INTENT_DISPLAYED", {
+                "prompt_id": prompt.intent_id, "fingerprint": prompt.fingerprint,
+                "card_id": rec.get("displayed_by"), "displayed_at": rec["first_displayed_at"],
+                "evidence": "served to a registered card that named itself (X-Card-Id)",
+            }, intent=intent)
         event = {"ACCEPT": "APPROVED", "DECLINE": "REJECTED"}.get(verdict, "EXPIRED")
         self.inner._ledger_event(event, {
             "verdict": verdict, "prompt_id": prompt.intent_id,

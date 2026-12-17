@@ -28,6 +28,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -101,7 +102,7 @@ def assert_no_price_inputs(lenses: Mapping[str, Sequence[str]]) -> None:
         raise ValueError(f"price/volatility inputs are not allowed in the fusion layer: {bad}")
 
 
-def build_panel(lens: str, store: Mapping[tuple[str, str], Mapping], labels: Mapping[tuple[str, str], Mapping],
+def build_panel(lens: str, store: Mapping[tuple[str, str], Mapping[str, Any]], labels: Mapping[tuple[str, str], Mapping[str, Any]],
                 features: Sequence[str] | None = None, *, min_events: int = 30) -> Panel | None:
     feats = tuple(features or LENSES[lens])
     assert_no_price_inputs({lens: feats})
@@ -139,7 +140,7 @@ def _predict(p: Panel, rule: str, sel: NDArray[np.bool_], y: FloatArray | None =
         allowed = _future_mask(g, t, HORIZON_DAYS)
         bias = -DEFAULT_RECENCY * np.where(allowed, _rank_gap(g, t), 0.0)
     a = _attention(z, allowed, DEFAULT_TAU, bias)
-    return a @ yy, allowed.any(axis=1)
+    return a @ yy, np.asarray(allowed.any(axis=1), dtype=bool)
 
 
 def _rotate(p: Panel, sel: NDArray[np.bool_], k: int) -> FloatArray:

@@ -23,18 +23,21 @@ from typing import Any, Literal, cast
 
 import pandas as pd
 
+from ..audit.ledger import Ledger
 from ..brokers.base import Broker, BrokerError, StaleQuote
 from ..brokers.models import OrderAction
 from ..data.market import MarketData
 from ..execution.router import OrderIntent, Router
+from ..intel.disaster_watch import DisasterWatch
 from ..intel.interpret import THEME_EXEMPLARS, Thesis
 from ..intel.overlay import OverlayDecision
 from ..logging_setup import get_logger
 from ..models.risk_mitigation import combine
 from ..models.strategy_risk import scalar_from_signals
+from ..risk.entry_allocation import EntryCandidate, allocate_entries, crowding_matrix
 from ..risk.equity_watch import EquityWatch
-from ..risk.entry_allocation import EntryCandidate, allocate_entries
 from ..risk.hedge import HedgePolicy, hedge_shares, hedge_weight, rebalance_delta
+from ..risk.holdings import HoldingDecision, plan_trims
 from ..risk.quantity import WHOLE_UNITS, QuantityRule
 from ..risk.risk_model import HeatAggregation, RiskModel, per_trade_risk, portfolio_risk
 from ..risk.sizing import PositionSizer, SizingResult
@@ -86,7 +89,11 @@ def monitor_policy(settings: Any) -> dict[str, Any]:
             "entry_triggers": settings.entry_triggers,
             "forced_exits": settings.forced_exits,
             "risk_model": settings.risk_model,
-            "heat_aggregation": settings.heat_aggregation}
+            "heat_aggregation": settings.heat_aggregation,
+            "corr_lead_lag": settings.corr_lead_lag,
+            "entry_diversification": settings.entry_diversification,
+            "holdings_rebalance": settings.holdings_rebalance,
+            "holdings_band": settings.holdings_band}
 
 
 @dataclass
@@ -147,7 +154,12 @@ class LiveMonitor:
         oversold_entry: OversoldEntry | None = None,
         oversold_entry_only: frozenset[str] | set[str] | None = None,
         parallel_sizing: bool = False,
+        entry_diversification: float = 0.0,
+        holdings_rebalance: bool = False,
+        holdings_band: float = 0.20,
         mute_symbols: frozenset[str] | set[str] | None = None,
+        disaster_watch: DisasterWatch | None = None,
+        ledger: Ledger | None = None,
         weight_bias_range: tuple[float, float] = (0.1, 3.0),
         forward_read_shadow: Any = None,
         on_symbol_poll: Callable[[str], None] | None = None,
@@ -177,7 +189,7 @@ class LiveMonitor:
         self.flatten_on_exit = flatten_on_exit
         # Called first when the loop leaves, before the flatten: the working-order manager cancels what rests
         # so a resting buy cannot fill after the book was flattened. Its failure never masks the exit.
-        self.before_exit: Callable[[], None] | None = None
+        self.before_exit: Callable[[], object] | None = None
         self._stop_requested = False
         # Profit lock (2026-09-18, opt-in): once a long is up ``arm_atr`` ATRs, exit when price
         # retraces from its best polled price by more than a giveback that shrinks as the gain grows
@@ -207,9 +219,18 @@ class LiveMonitor:
         # and leverage headroom jointly (risk.entry_allocation) before routing any of them, instead
         # of routing in watchlist order where the first names starve the rest.
         self.parallel_sizing = parallel_sizing
+        # Opt-in (risk.entry_allocation): discount the conviction of a new entry that is correlated with
+        # the book when slots are scarce. 0 = plain conviction ranking.
+        self.entry_diversification = float(entry_diversification)
+        # Opt-in, trim-only (risk.holdings): a held name past its per-name cap by more than the band is
+        # sold back to the cap. Never buys. Off = the book's weights are only ever checked on a BUY.
+        self.holdings_rebalance = bool(holdings_rebalance)
+        self.holdings_band = float(holdings_band)
         # Symbols whose alerts are muted. Signals, sizing, routing and journals are unchanged;
         # only the ``on_event`` notification is skipped (logged as monitor.alert_muted).
         self.mute_symbols = frozenset(s.upper() for s in (mute_symbols or ()))
+        # Shadow layer: asks a human to review held catastrophe-exposed names for exit. Never orders.
+        self.disaster_watch = disaster_watch
         self._pl_peak: dict[str, float] = {}
         self._pl_entry_atr: dict[str, float] = {}
         # Symbols sold by the lock whose entry signal has not yet switched off. A level-style entry
@@ -238,8 +259,8 @@ class LiveMonitor:
         # parameter set versions differently from the default. Installed only when the router has
         # no resolver yet: a caller's explicit one wins.
         self._install_strategy_version_resolver(router)
-        # The router's ledger, so one stream carries the chain from signal to fill.
-        self.ledger = getattr(getattr(router, "inner", router), "ledger", None)
+        # One stream carries the chain from signal to fill: the ledger the caller hands in, else the router's own.
+        self.ledger = ledger if ledger is not None else getattr(getattr(router, "inner", router), "ledger", None)
         self.account_number = account_number
         self.symbols = symbols
         # How the heat gate estimates risk: per-trade model (atr/var/cvar) and aggregation
@@ -287,6 +308,9 @@ class LiveMonitor:
         # runaway allocator can't leverage past a sane cap.
         self.weight_bias_for = weight_bias_for
         self._weight_bias_last: dict[str, float] = {}
+        # Zero-arg calls run between polls on this thread, after the allocator refresh (the shadow market inputs).
+        # Each is guarded on its own, so one that fails neither stops the loop nor skips the others.
+        self.between_polls: list[Callable[[], None]] = []
         # Cross-path tier 3: graph-persistence entry gate. Same shape as ``overlay_for`` (returns
         # a halt decision + reason), but grounded in the intel graph's ``edge_persistence`` query
         # rather than the current-poll overlay scalar. Enforces "the same 6x reading across five
@@ -506,6 +530,7 @@ class LiveMonitor:
         pos_rets: dict[str, pd.Series | None] = {}
         # What the book holds at market: the gross-leverage gate adds each new intent to this.
         open_notional = 0.0
+        held_px: dict[str, float] = {}               # the marks this loop already took, reused by the rebalancer
         for sym, qty in open_positions.items():
             # A zero price would drop a position out of the heat gate; when the venue is closed
             # or the quote is stale, count it at its last mark instead.
@@ -518,8 +543,9 @@ class LiveMonitor:
                 except StaleQuote:
                     px = self._last_mark(sym)
             open_notional += abs(qty) * px
+            held_px[sym] = px
             rets: pd.Series | None = None
-            if self.risk_model != "atr" or self.heat_aggregation == "corr":
+            if self.risk_model != "atr" or self.heat_aggregation in ("corr", "corr_mp"):
                 try:
                     rets = self._daily_returns(sym)
                 except Exception:
@@ -656,10 +682,11 @@ class LiveMonitor:
                     ask = getattr(quote, "askPrice", None)
                     hs_bps = ((ask - bid) / 2.0 / ((ask + bid) / 2.0) * 10_000.0
                               if bid and ask and ask >= bid else None)
+                    commission: Any = (getattr(self.broker, "commission_per_trade", None)
+                                       or getattr(self.broker, "_commission", 4.95))
                     rt_cost = round_trip_cost_frac(
                         price=entry_px, qty=abs(open_positions.get(symbol, 0.0)),
-                        commission_per_fill=float(getattr(self.broker, "commission_per_trade", None)
-                                                  or getattr(self.broker, "_commission", 4.95)),
+                        commission_per_fill=float(commission),
                         half_spread_bps=hs_bps)
                     if pl_on and self.profit_lock is not None:
                         peak = max(self._pl_peak.get(symbol, entry_px), price)
@@ -959,6 +986,10 @@ class LiveMonitor:
                 continue
             self.on_event(ev)
 
+        if self.holdings_rebalance:
+            self._rebalance_holdings(equity=equity, held=open_positions, prices=held_px, book=book,
+                                     exiting={e.symbol for e in events if e.kind == "exit"})
+
         # Dynamic dollar-hedge overlay: size the hedge sleeve from the book's drawdown and
         # heat, and surface a rebalance when the target position drifts past the no-trade
         # band. A rebalance is an action (not a persistent state), so it bypasses the
@@ -995,6 +1026,79 @@ class LiveMonitor:
                         {"weight": round(target_w, 3), "target": target, "delta": delta,
                          "drawdown": round(drawdown, 3)}))
         return events
+
+    def _rebalance_holdings(self, *, equity: float, held: Mapping[str, float], prices: Mapping[str, float],
+                            book: dict[str, float], exiting: set[str]) -> list[HoldingDecision]:
+        """Trim-only: sell a held name back to its cap once it is past the cap by more than the band.
+
+        Runs after the poll's exits and entries, on the marks this poll already took (no extra quote).
+        A name that exited this poll is left to that exit. Each trim is an ordinary SELL through the
+        Router. A name past the band is journaled whatever came of it; one inside the band is not.
+        """
+        inner = getattr(self.router, "inner", self.router)     # the card wrapper holds the real router
+        cap_for = getattr(inner, "_position_cap_pct", None)
+        if not callable(cap_for) or equity <= 0:
+            return []
+        cost_model = getattr(inner, "cost_model", None)
+        max_cost = float(getattr(inner, "max_round_trip_cost_ratio", 0.0) or 0.0)
+        rule_for = getattr(inner, "quantity_rule_for", None)
+        def leg_cost(_s: str, shares: float, px: float) -> float:
+            return float(cost_model.round_trip_cost_ratio(shares=shares, price=px)) if cost_model is not None else 0.0
+        priced = {s: (float(q), float(prices.get(s, 0.0))) for s, q in held.items() if q > 0}
+        decisions = plan_trims(
+            priced, equity=equity, cap_for=cap_for, band=self.holdings_band, exiting=exiting,
+            leg_cost_ratio=leg_cost, max_cost_ratio=max_cost,
+            rule_for=rule_for if callable(rule_for) else None,
+            skip={self.hedge_symbol} if self.hedge_symbol else (),
+        )
+        for d in decisions:
+            if not d.over_band:
+                continue
+            accepted: bool | None = None
+            intent_id: str | None = None
+            reason = d.reason
+            if d.action == "trim" and not self._is_open(d.symbol):
+                reason = "venue closed"
+            elif d.action == "trim":
+                intent = OrderIntent(
+                    symbol=d.symbol, action=OrderAction.SELL, shares=d.sell_shares, entry=d.price,
+                    stop=d.price * 1.10, target=None, strategy="holding_trim", risk_dollars=0.0,
+                    account_number=self.account_number,
+                )
+                intent_id = intent.intent_id
+                try:
+                    order = self.router.submit(intent, equity=equity, existing_risk=book["existing_risk"],
+                                               open_positions=int(book["open_count"]),
+                                               current_open_notional=book["open_notional"])
+                except Exception as e:                  # one name's failure must not stop the others
+                    log.warning("monitor.holdings.route_failed", symbol=d.symbol, error=str(e))
+                    order, reason = None, f"router raised: {e}"
+                accepted = order is not None
+                if order is not None:
+                    book["open_notional"] -= d.sell_shares * d.price
+                    self.on_event(MonitorEvent(
+                        datetime.now(UTC), d.symbol, "exit", d.price,
+                        {"shares": d.sell_shares, "reason": "holding_trim", "weight": round(d.held_weight, 4),
+                         "cap": round(d.cap_weight, 4), "band": d.band}))
+                elif not reason:
+                    reason = "the Router refused the sell"
+            log.info("monitor.holdings", symbol=d.symbol, action=d.action, weight=round(d.held_weight, 4),
+                     cap=round(d.cap_weight, 4), sell=d.sell_shares, accepted=accepted, reason=reason)
+            self._ledger_holding(d, accepted=accepted, reason=reason, intent_id=intent_id)
+        return decisions
+
+    def _ledger_holding(self, d: HoldingDecision, *, accepted: bool | None, reason: str,
+                        intent_id: str | None) -> None:
+        if self.ledger is None:
+            return
+        try:
+            self.ledger.append("HOLDING_REBALANCE", {
+                "symbol": d.symbol, "decision": d.action, "held_shares": d.held_shares, "price": d.price,
+                "held_weight": round(d.held_weight, 6), "cap_weight": round(d.cap_weight, 6), "band": d.band,
+                "sell_shares": d.sell_shares, "accepted": accepted, "reason": reason or None,
+            }, intent_id=intent_id)
+        except Exception as e:                    # never let the audit path break a poll
+            log.warning("monitor.ledger_holding_failed", symbol=d.symbol, error=str(e))
 
     def _mark_v4_signal(self, symbol: str) -> None:
         """Start the V4 cooldown from this poll's signal bar, whether or not the add was filled."""
@@ -1122,16 +1226,23 @@ class LiveMonitor:
                 new_position=not bool(pe["v4"]), qty_rule=cast(QuantityRule, pe["qty_rule"]),
             ))
         slots = (int(max_pos) - len(open_positions)) if isinstance(max_pos, int) else None
-        allocs = allocate_entries(cands, slots=slots, budget=budget)
+        corr: dict[tuple[str, str], float] = {}
+        if self.entry_diversification > 0 and slots is not None and sum(c.new_position for c in cands) > max(slots, 0):
+            corr = self._crowding_for(list(open_positions), [c.symbol for c in cands])
+        allocs = allocate_entries(cands, slots=slots, budget=budget, corr=corr, held=list(open_positions),
+                                  diversification=self.entry_diversification)
         log.info("monitor.allocation", candidates=len(cands), slots=slots, budget=round(budget, 2),
-                 routed=[a.symbol for a in allocs if a.routed])
+                 routed=[a.symbol for a in allocs if a.routed], diversified=bool(corr))
         by_sym = {str(pe["symbol"]): pe for pe in pending}
         for a in allocs:                           # rank order
             pe = by_sym[a.symbol]
             detail = cast(dict[str, object], pe["detail"])
             detail["sized"] = a.shares
             detail["allocation"] = {"proposed": a.proposed_shares, "scale": round(a.scale, 4),
-                                    **({"dropped": a.dropped} if a.dropped else {})}
+                                    **({"dropped": a.dropped} if a.dropped else {}),
+                                    **({"rank_conviction": round(a.rank_conviction, 4)}
+                                       if a.rank_conviction is not None else {})}
+            self._ledger_sized(a, pe, slots=slots, budget=budget)
             if a.routed:
                 _mit = cast("dict[str, object] | None", detail.get("mitigation"))
                 self._route_entry(
@@ -1227,6 +1338,41 @@ class LiveMonitor:
         self._shadow_reads[symbol] = read
         return read
 
+    def _crowding_for(self, held: list[str], candidates: list[str]) -> dict[tuple[str, str], float]:
+        """Denoised pairwise correlation over daily returns for the held names and this poll's candidates.
+        Empty when it cannot be built, which leaves the ranking on conviction alone."""
+        rets: dict[str, pd.Series | None] = {}
+        for sym in dict.fromkeys([*held, *candidates]):
+            try:
+                rets[sym] = self._daily_returns(sym)
+            except Exception as e:                # a name without history gets no discount
+                log.warning("monitor.crowding.returns_unavailable", symbol=sym, error=str(e))
+        try:
+            return crowding_matrix(rets)
+        except Exception as e:
+            log.warning("monitor.crowding.failed", error=str(e))
+            return {}
+
+    def _ledger_sized(self, a: Any, pe: Mapping[str, object], *, slots: int | None, budget: float) -> None:
+        """SIZED: what the parallel allocator did to one entry's size. The sizer's proposal and the allocated
+        shares differ when the poll's entries compete for slots, budget or a per-name cap; without this row the
+        ledger shows only the final size and nothing says it was cut."""
+        if self.ledger is None:
+            return
+        sig = cast("Mapping[str, Any] | None", pe.get("signal"))
+        strat = sig["strat"] if sig is not None else None
+        try:
+            self.ledger.append("SIZED", {
+                "symbol": a.symbol, "proposed_shares": float(a.proposed_shares), "allocated_shares": float(a.shares),
+                "scale": round(float(a.scale), 4), "routed": bool(a.routed), "dropped": a.dropped or None,
+                "slots": slots, "budget": round(budget, 2) if math.isfinite(budget) else None,
+                "conviction": round(float(cast(float, pe["conviction"])), 4), "v4_entry": bool(pe["v4"]),
+                "rank_conviction": round(float(a.rank_conviction), 4) if a.rank_conviction is not None else None},
+                strategy_id=str(getattr(strat, "name", "") or pe.get("strategy", "")),
+                strategy_version=self._strategy_version_of(strat) if strat is not None else None)
+        except Exception as e:                    # never let the audit path break a poll
+            log.warning("monitor.ledger_sized_failed", symbol=a.symbol, error=str(e))
+
     def _strategy_version_of(self, strat: object) -> str | None:
         from ..audit.versioning import strategy_version
         cache: dict[int, str] = self.__dict__.setdefault("_strategy_version_cache", {})
@@ -1237,7 +1383,7 @@ class LiveMonitor:
 
     def _install_strategy_version_resolver(self, router: object) -> None:
         """Wire ``Router.strategy_version_for`` from this monitor's strategy instances."""
-        inner = getattr(router, "inner", router)          # unwrap an ApprovalRouter
+        inner: Any = getattr(router, "inner", router)          # unwrap an ApprovalRouter
         if getattr(inner, "strategy_version_for", "missing") is not None:
             return
         from ..audit.versioning import strategy_version
@@ -1258,10 +1404,35 @@ class LiveMonitor:
 
         inner.strategy_version_for = resolve
 
+    def _note_disaster(self) -> None:
+        """Run the disaster watch once per poll: a ``RISK_ALERT`` ledger row, a log line and a notification.
+
+        Reads the overlay's last snapshot and the held longs, and does nothing else. No intent is built and the
+        Router is never called, so this cannot buy or sell; a failure here is logged and never stops a poll."""
+        watch = self.disaster_watch
+        if watch is None:
+            return
+        try:
+            snap = getattr(self.overlay_for, "last_snapshot", None)
+            if not watch.armed(snap):
+                watch.check(snap, {})              # resets a finished episode; no broker call
+                return
+            held = {p.symbol: float(p.openQuantity) for p in self.broker.positions(self.account_number)}
+            alert = watch.check(snap, held)
+            if alert is None:
+                return
+            payload = alert.to_payload()
+            log.warning("monitor.risk_alert", **{k: v for k, v in payload.items() if k != "kind"}, alert_kind="disaster")
+            if self.ledger is not None:
+                self.ledger.append("RISK_ALERT", payload)
+            self.on_event(MonitorEvent(datetime.now(UTC), "*", "risk_alert", 0.0, payload))
+        except Exception as e:                              # a watch must never take a poll down
+            log.warning("monitor.disaster_watch_failed", error=str(e))
+
     def _note_halt(self) -> None:
         """Alert once when this session's kill-switch trips, and again if it clears and trips again."""
-        ks = getattr(getattr(self.router, "inner", self.router), "kill_switch", None)
-        state = ks.state() if ks is not None else None
+        ks: Any = getattr(getattr(self.router, "inner", self.router), "kill_switch", None)
+        state: Any = ks.state() if ks is not None else None
         halted = bool(state is not None and state.halted)
         if halted and not self._halt_noted:
             paper_only = bool(getattr(ks, "paper", False)) and ks.paper_only_halt()
@@ -1571,7 +1742,7 @@ class LiveMonitor:
         for sym, qty in open_positions.items():
             px = self._last_mark(sym) if not self._is_open(sym) else self._exit_price(sym)
             rets: pd.Series | None = None
-            if self.risk_model != "atr" or self.heat_aggregation == "corr":
+            if self.risk_model != "atr" or self.heat_aggregation in ("corr", "corr_mp"):
                 try:
                     rets = self._daily_returns(sym)
                 except Exception:
@@ -1603,11 +1774,17 @@ class LiveMonitor:
             while not self._stop_requested:
                 try:
                     self._note_halt()
+                    self._note_disaster()
                     self.step()
                     # Between polls and on this thread: a refresh reads candles through the same broker.
                     refresh = getattr(self.weight_bias_for, "maybe_refresh", None)
                     if callable(refresh):
                         refresh()
+                    for hook in self.between_polls:
+                        try:
+                            hook()
+                        except Exception as e:
+                            log.warning("monitor.between_polls.failed", error=str(e))
                 except Exception as e:  # pragma: no cover
                     log.exception("monitor.step.error", error=str(e))
                 i += 1

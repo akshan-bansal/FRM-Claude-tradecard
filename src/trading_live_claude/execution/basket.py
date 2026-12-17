@@ -261,5 +261,6 @@ def attach_basket_gate(router: Any, venue: str, state_dir: Path, *, enabled: boo
     if not enabled:
         return None
     book = BasketBook(Path(state_dir) / "baskets.jsonl", registry_verifier(Path(state_dir) / "approval.db"))
-    router.basket_gate = BasketGate(venue, book)
-    return router.basket_gate
+    gate = BasketGate(venue, book)
+    router.basket_gate = gate
+    return gate

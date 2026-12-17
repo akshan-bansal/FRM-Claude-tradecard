@@ -24,6 +24,8 @@ risk_model: cvar                    # how the heat gate estimates per-trade risk
                                     #   atr  = ATR-stop loss
 heat_aggregation: corr              # how open positions combine for the heat gate:
                                     #   corr = covariance-aware, credits diversification (default)
+                                    #   corr_mp = corr, with the correlation Marchenko-Pastur
+                                    #             denoised first (opt-in; needs more bars than names)
                                     #   sum  = naive total, correlation-blind
 daily_loss_limit_pct: 0.03          # -3% halts new entries today
 max_drawdown_kill_switch: 0.03      # -3% trips kill-switch automatically (tightened 2026-09-08)
@@ -63,6 +65,8 @@ poll_interval_seconds: 300
 strategy_map: ""                  # SYM=strategy,SYM=strategy
 intel_overlay: true               # on whenever WORLDMONITOR_API_KEY is set
 intel_refresh_seconds: 900
+market_inputs: true               # shadow only: VIX term, credit z, watchlist lambda1/N journaled; no gate reads them
+market_inputs_ib_client_id: 43    # the read-only IB connection a Kraken session opens for them; not ib_client_id
 require_card: false
 card_shim_port: 8787
 card_shim_host: 127.0.0.1         # a LAN address reaches the card or desk from a device
@@ -82,6 +86,10 @@ overbought_exit_exempt: ""
 oversold_entry: false
 oversold_entry_only: ts_momentum
 parallel_sizing: true             # each poll's entries sized jointly
+holdings_rebalance: false         # trim-only: sell a held name back to its per-name cap once it is past the band
+holdings_band: 0.20               # a fraction of the cap; inside it nothing trades. Never buys.
+entry_diversification: 0.0        # 0 = off. 0..1: with more new entries than free slots, discount a name's
+                                  # conviction by its denoised correlation to the held/picked names
 mute_alerts: ""                   # comma-separated symbols: still traded and journaled
 max_round_trip_cost_ratio: 0      # 0 = off. Kraken's fee alone is ~52 bps round trip
 forward_read_shadow: ""          # forward-read table: logs the size a read would give, trades today's. "" = off
@@ -185,3 +193,8 @@ order_style: {}
 # passive_rest_polls: 3                  # status checks before crossing
 # working_order_check_seconds: 5.0       # the manager's own timer
 
+
+# Disaster exit alert (shadow). When active natural disasters reach 5 and long positions are held in catastrophe-exposed
+# insurers, send a RISK_ALERT (ledger row, log, notification) asking a human to review them for exit. It places no order and
+# never suggests a purchase. Silent on a degraded intel feed. Same on paper and money.
+disaster_watch: true

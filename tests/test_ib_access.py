@@ -64,6 +64,7 @@ def _order(symbol: str) -> Order:
 @pytest.mark.parametrize(("symbol", "region"), [
     ("AAPL", "north_america"), ("XIC.TO", "north_america"), ("ABC.V", "north_america"), ("VOD.L", "europe"),
     ("BHP.AX", "asia_pacific"), ("7203.T", "asia_pacific"), ("0700.HK", "asia_pacific"), ("/ES", "futures"),
+    ("ISF.L", "europe"),
 ])
 def test_every_listing_has_a_region(symbol: str, region: str) -> None:
     assert region_of(symbol) == region

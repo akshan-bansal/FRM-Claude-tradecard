@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from trading_live_claude.data.futures_calendar import ROOT_CALENDARS
 from trading_live_claude.intel.graph import (
@@ -157,6 +158,9 @@ class OverlayProvider:
         self._last_snapshot: IntelSnapshot | None = None
         self._ts = 0.0
         self._own_loop = False       # start_background: refreshes come from its thread, never a poll
+        # Shadow market inputs, computed on the trading thread and offered here; the next journal row takes them.
+        self._inputs_lock = threading.Lock()
+        self._pending_inputs: dict[str, Any] | None = None
 
     def start_background(self) -> threading.Thread:
         """Read once now, then refresh on a daemon thread, so a slow vendor cannot hold up a poll.
@@ -176,6 +180,22 @@ class OverlayProvider:
         thread = threading.Thread(target=_loop, daemon=True, name="overlay-refresh")
         thread.start()
         return thread
+
+    def offer_market_inputs(self, payload: Mapping[str, Any]) -> None:
+        """Hand over the latest shadow market inputs; the next journal row carries them, under their own key.
+
+        Called on the trading thread, which made the broker reads; this thread makes none. The latest offer
+        wins: one not yet journaled when the next arrives is replaced, and that is logged.
+        """
+        with self._inputs_lock:
+            if self._pending_inputs is not None:
+                log.warning("overlay.market_inputs_superseded", as_of=self._pending_inputs.get("as_of"))
+            self._pending_inputs = dict(payload)
+
+    def _take_market_inputs(self) -> dict[str, Any] | None:
+        with self._inputs_lock:
+            taken, self._pending_inputs = self._pending_inputs, None
+            return taken
 
     @property
     def last_snapshot(self) -> IntelSnapshot | None:
@@ -218,7 +238,7 @@ class OverlayProvider:
             # Every live read goes into the journal — the monitor is the highest-frequency consumer
             # of the feed, so it is where the point-in-time history actually accrues.
             if self._journal:
-                append_snapshot(snap, self._decisions)
+                append_snapshot(snap, self._decisions, market_inputs=self._take_market_inputs())
             log.info("overlay.refreshed", degraded=snap.degraded,
                      scalars={c: d.scalar for c, d in self._decisions.items()})
         except Exception as e:  # keep last good decisions; never break the monitor

@@ -15,7 +15,6 @@ class RsiMeanRevert(Strategy):
 
     name = "rsi_meanrevert"
     # Emits ``entry_level`` for per-symbol opt-in; the monitor acts on ``entry`` alone by default.
-    supports_level_trigger: bool = True
     description = "Long when RSI exits oversold; flat when RSI reverts to mean"
     # Emits both entry columns (2026-09-10). ``entry`` fires on the fresh cross where
     # RSI crosses UP through ``oversold``. ``entry_level`` fires whenever the current

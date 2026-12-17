@@ -14,7 +14,7 @@ Route surface (same as before this port):
     POST   /v1/card/register
     DELETE /v1/card/{card_id}
     POST   /v1/intents
-    GET    /v1/intents/pending
+    GET    /v1/intents/pending  (card: send X-Card-Id; the first fetch by a registered card is INTENT_DISPLAYED)
     GET    /v1/intents/{intent_id}
     POST   /v1/intents/{intent_id}/response
     GET    /v1/intel/{ref}
@@ -57,12 +57,11 @@ import hashlib
 import hmac
 import json
 import secrets
-import socket
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse, Response
@@ -70,8 +69,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..brokers.models import OrderAction
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
+from ..logging_setup import get_logger
 from .portos_bridge import PromptViews, prompt_views
 from .router import OrderIntent
+
+log = get_logger(__name__)
 
 # 1.1.0 (2026-12-04): GET /v1/intents/pending takes optional `since` and `limit` and answers with
 # `cursor` and `more` beside `prompts`. Additive: a 1.0 client sends neither and is served as before.
@@ -213,12 +215,6 @@ class PromptOut(BaseModel):
         ),
     )
     fingerprint: str = Field(
-        default="",
-        description="`7F3A...91C2`: head and tail of the SHA-256 of `canonical`, for comparing "
-                    "the desk panel against the card screen by eye. Never used to verify.")
-
-
-    fingerprint: str = Field(
         description=("Truncated SHA-256 of `canonical`, as `7F3A...91C2`. A HUMAN comparison value: show it beside the intent so a viewer can check the dashboard, the device screen and the audit ledger all refer to the same bytes. Verification always uses the full signature over the full `canonical` string — never this abbreviation. Derive it from THIS record; recomputing it from the other fields defeats the purpose."),
     )
 
@@ -349,9 +345,25 @@ class BasketAsk(BaseModel):
 # app factory                                                                 #
 # --------------------------------------------------------------------------- #
 
+def _card_ledger(state_dir: Path | None, event: str, payload: dict[str, str]) -> None:
+    """A card pairing or revocation, on the shared ``control`` stream (the shim has no session of its own).
+
+    Skipped, with a log line, when the shim was started without a ``state_dir``: the pairing still happens,
+    so a missing row means "no ledger configured", not "nothing happened". Never fails the request."""
+    if state_dir is None:
+        log.info("approval.card_event_not_ledgered", ledger_event=event, card_id=payload.get("card_id"))
+        return
+    try:
+        from ..audit.ledger import Ledger
+        from ..audit.paths import ledger_dir_for
+        Ledger(ledger_dir_for(Path(state_dir)), stream="control", shared=True).append(event, payload)
+    except Exception as e:                       # the audit path must not undo a pairing
+        log.warning("approval.card_ledger_failed", ledger_event=event, error=str(e))
+
+
 def create_app(
-    store,                       # InMemoryApprovalStore | SqliteApprovalStore
-    registry,                    # CardRegistry | SqliteCardRegistry
+    store: Any,                  # InMemoryApprovalStore | SqliteApprovalStore
+    registry: Any,               # CardRegistry | SqliteCardRegistry
     *,
     writeup_dir: Path = DEFAULT_WRITEUP_DIR,
     auth_token: str | None = None,
@@ -361,8 +373,8 @@ def create_app(
     session_started_at: datetime | None = None,   # scopes the live strip's prompt counts
     account_currency: str = "USD",
     books: list[BookRef] | None = None,   # every book this WebHUD reports on (one port, N brokers)
-    journal=None,                # Optional OrderJournal for metrics
-    router=None,                 # Optional Router for metrics
+    journal: Any = None,                # Optional OrderJournal for metrics
+    router: Any = None,                 # Optional Router for metrics
     metrics_token: str | None = None,   # read scope only: /metrics, /v1/device, /v1/hud/page
     hud_page: Path | None = None,       # Port.os page; None -> DEFAULT_HUD_PAGE
     bridge_token: str | None = None,    # bridge scope only: /v1/bridge/prompts
@@ -449,12 +461,30 @@ def create_app(
 
     BridgeAuth = Depends(require_bridge)
 
+    def _note_displayed(prompts: list[Any], card_id: str | None) -> None:
+        """Record the first fetch of each prompt by a registered card that named itself.
+
+        The desk panel and the card share this route and one token, so a bare fetch proves nothing
+        about the card. A card says who it is with ``X-Card-Id``; only a registered, unrevoked id
+        counts. The header is a claim by whoever holds the token, so this is evidence the prompt was
+        served to a card, not that the card drew it: the Ed25519 signature remains the proof.
+        """
+        if not card_id or not prompts or card_id not in registry.card_ids():
+            return
+        try:
+            n = store.mark_displayed([p.intent_id for p in prompts], card_id)
+        except Exception as e:                    # recording a fetch must never fail the fetch
+            log.warning("approval.mark_displayed_failed", card_id=card_id, error=str(e))
+            return
+        if n:
+            log.info("approval.displayed", card_id=card_id, prompts=n)
+
     # ------------------------------------------------------------------ #
     # legacy-path rewrite (deprecation window)                           #
     # ------------------------------------------------------------------ #
 
     @app.middleware("http")
-    async def normalize_legacy_paths(request: Request, call_next):
+    async def normalize_legacy_paths(request: Request, call_next: Any) -> Any:
         path = request.url.path
         if path in _PUBLIC_PATHS or path in _UNVERSIONED_PATHS or path in _APP_PATHS \
                 or path.startswith(_APP_ASSETS):
@@ -476,30 +506,30 @@ def create_app(
     # ------------------------------------------------------------------ #
 
     @app.get("/healthz", response_model=HealthzBody, tags=["health"])
-    def healthz():
+    def healthz() -> Any:
         return {"ok": True, "pending": len(store.pending())}
 
     # ETag-cached spec. Auto-generated by FastAPI from the pydantic models.
     _spec_cache: dict[str, object] = {}
 
     @app.get("/openapi.json", include_in_schema=False)
-    def openapi_spec(request: Request):
+    def openapi_spec(request: Request) -> Any:
         if not _spec_cache:
             spec = app.openapi()
             body = json.dumps(spec, separators=(",", ":")).encode("utf-8")
             etag = '"' + hashlib.sha256(body).hexdigest()[:16] + '"'
             _spec_cache["body"] = body
             _spec_cache["etag"] = etag
-        etag = _spec_cache["etag"]
+        etag = str(_spec_cache["etag"])
         if request.headers.get("if-none-match") == etag:
-            return Response(status_code=304, headers={"ETag": etag})   # type: ignore[arg-type]
+            return Response(status_code=304, headers={"ETag": etag})
         accept = request.headers.get("accept", "")
         media = ("application/vnd.oai.openapi+json;version=3.1"
                  if "vnd.oai.openapi" in accept else "application/json")
         return Response(
-            content=_spec_cache["body"],     # type: ignore[arg-type]
+            content=_spec_cache["body"],
             media_type=media,
-            headers={"ETag": etag,           # type: ignore[dict-item]
+            headers={"ETag": etag,
                      "Cache-Control": "public, max-age=300"},
         )
 
@@ -511,21 +541,26 @@ def create_app(
               response_model=CardRegisterResult,
               responses={400: {"model": ErrorBody}, 401: {"model": ErrorBody}},
               dependencies=[Auth], tags=["cards"])
-    def register_card(body: CardRegisterBody):
+    def register_card(body: CardRegisterBody) -> Any:
         try:
             registry.register(body.card_id, body.pubkey_pem.encode("utf-8"))
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+        _card_ledger(state_dir, "CARD_REGISTERED", {
+            "card_id": body.card_id,
+            "pubkey_sha256": hashlib.sha256(body.pubkey_pem.encode("utf-8")).hexdigest()})
         return CardRegisterResult(card_id=body.card_id)
 
     @app.delete("/v1/card/{card_id}", response_model=CardRevokeResult,
                 responses={404: {"model": CardRevokeResult},
                            401: {"model": ErrorBody}},
                 dependencies=[Auth], tags=["cards"])
-    def revoke_card(card_id: str):
+    def revoke_card(card_id: str) -> Any:
         if not card_id:
             raise HTTPException(400, "missing card_id")
         revoked = registry.revoke(card_id)
+        if revoked:
+            _card_ledger(state_dir, "CARD_REVOKED", {"card_id": card_id})
         return JSONResponse(
             status_code=200 if revoked else 404,
             content={"card_id": card_id, "revoked": revoked},
@@ -538,7 +573,7 @@ def create_app(
     @app.post("/v1/intents", status_code=201, response_model=PromptOut,
               responses={400: {"model": ErrorBody}, 401: {"model": ErrorBody}},
               dependencies=[Auth], tags=["intents"])
-    def publish_intent(body: OrderIntentBody):
+    def publish_intent(body: OrderIntentBody) -> Any:
         try:
             intent = OrderIntent(
                 symbol=body.symbol,
@@ -569,11 +604,18 @@ def create_app(
             "The `cursor` from the previous poll: only prompts published since come back.")),
         limit: int | None = Query(default=None, ge=1, le=500, description=(
             "At most this many prompts, oldest first; `more` says whether others wait.")),
+        x_card_id: Annotated[str | None, Header(
+            description="A card names itself here when it polls. A fetch that names a registered card is "
+                        "recorded as INTENT_DISPLAYED; the desk panel sends none, so it records nothing.",
+        )] = None,
     ):
         paged = getattr(store, "pending_page", None)
         if paged is None:                 # a store without cursors: the whole queue, as in 1.0
-            return {"prompts": [p.to_dict() for p in store.pending()]}
+            prompts = store.pending()
+            _note_displayed(prompts, x_card_id)
+            return {"prompts": [p.to_dict() for p in prompts]}
         page = paged(since=since, limit=limit)
+        _note_displayed(page.prompts, x_card_id)
         return {"prompts": [p.to_dict() for p in page.prompts], "cursor": page.cursor,
                 "more": page.more}
 
@@ -599,9 +641,10 @@ def create_app(
     @app.get("/v1/intents/{intent_id}", response_model=PromptOut,
              responses={404: {"model": ErrorBody}, 401: {"model": ErrorBody}},
              dependencies=[Auth], tags=["intents"])
-    def get_intent(intent_id: str):
+    def get_intent(intent_id: str, x_card_id: Annotated[str | None, Header()] = None) -> Any:
         for p in store.pending():
             if p.intent_id == intent_id:
+                _note_displayed([p], x_card_id)
                 return p.to_dict()
         raise HTTPException(404, "unknown or resolved intent")
 
@@ -610,7 +653,7 @@ def create_app(
               responses={400: {"model": ErrorBody},
                          401: {"model": RespondResult}},
               dependencies=[Auth], tags=["intents"])
-    def respond_intent(intent_id: str, body: ResponseBody):
+    def respond_intent(intent_id: str, body: ResponseBody) -> Any:
         try:
             signature = base64.b64decode(body.signature)
         except (ValueError, base64.binascii.Error) as e:   # type: ignore[attr-defined]
@@ -629,7 +672,7 @@ def create_app(
     @app.get("/v1/intel/{ref}", dependencies=[Auth], tags=["intel"],
              responses={400: {"model": ErrorBody}, 404: {"model": ErrorBody},
                         401: {"model": ErrorBody}})
-    def get_intel(ref: str):
+    def get_intel(ref: str) -> Any:
         if not ref or "/" in ref or "\\" in ref or ".." in ref:
             raise HTTPException(400, "bad intel_ref")
         path = writeup_dir / f"{ref}.json"
@@ -652,7 +695,7 @@ def create_app(
     @app.get("/v1/stats", response_model=StatsBody,
              responses={401: {"model": ErrorBody}},
              dependencies=[Auth], tags=["intelligence"])
-    def get_stats():
+    def get_stats() -> Any:
         """Live operational metrics for the BI dashboard.
 
         Returns equity, approval rate, gate rejections, overlay risk scalar,
@@ -673,7 +716,7 @@ def create_app(
     @app.get("/v1/conviction-matrix", response_model=ConvictionMatrixBody,
              responses={401: {"model": ErrorBody}},
              dependencies=[Auth], tags=["intelligence"])
-    def get_conviction_matrix():
+    def get_conviction_matrix() -> Any:
         """Conviction heatmap: symbols × strategies.
 
         Returns the 2D conviction matrix for rendering as a heatmap on the
@@ -704,7 +747,7 @@ def create_app(
     @app.get("/v1/passbook", response_model=PassbookPage,
              responses={400: {"model": ErrorBody}, 401: {"model": ErrorBody}},
              dependencies=[Auth], tags=["passbook"])
-    def get_passbook(limit: int = 50, offset: int = 0):
+    def get_passbook(limit: int = 50, offset: int = 0) -> Any:
         entries = [e.to_dict() for e in store.passbook(limit=limit, offset=offset)]
         return {"entries": entries,
                 "limit": min(max(limit, 0), 500),
@@ -720,7 +763,7 @@ def create_app(
         return Path(state_dir) / "baskets.jsonl", Path(state_dir) / "basket_proposals.jsonl"
 
     @app.get("/v1/basket", dependencies=[Auth], tags=["desk"])
-    def get_baskets():
+    def get_baskets() -> Any:
         from .basket import BasketBook, pending_proposals, registry_verifier
         bpath, ppath = _basket_files()
         book = BasketBook(bpath, registry_verifier(Path(state_dir) / "approval.db"))  # type: ignore[arg-type]
@@ -735,13 +778,13 @@ def create_app(
                                                   "analysis_hash")} for p in pending_proposals(ppath)]}
 
     @app.post("/v1/basket/analyze", dependencies=[Auth], tags=["desk"])
-    def post_basket_analyze(ask: BasketAsk):
+    def post_basket_analyze(ask: BasketAsk) -> Any:
         from .desk_feed import analyse_basket
         _basket_files()
         return analyse_basket(ask.venue, ask.symbols, Path(state_dir))  # type: ignore[arg-type]
 
     @app.post("/v1/basket/propose", dependencies=[Auth], tags=["desk"])
-    def post_basket_propose(ask: BasketAsk):
+    def post_basket_propose(ask: BasketAsk) -> Any:
         """Analyse, then queue the basket for the card. Nothing is approved by this call: the card
         must sign the fingerprint returned here (scripts/basket.py on the simulated card)."""
         from .basket import append_proposal, make_proposal
@@ -756,12 +799,12 @@ def create_app(
         return {k: prop[k] for k in ("id", "venue", "symbols", "issued_at", "fingerprint", "analysis_hash")}
 
     @app.get("/v1/ib/access", dependencies=[Auth], tags=["desk"])
-    def get_ib_access():
+    def get_ib_access() -> Any:
         from .desk_feed import ib_access
         return ib_access()
 
     @app.get("/v1/meters/snapshot", include_in_schema=False, dependencies=[Auth])
-    def meters_snapshot():
+    def meters_snapshot() -> Any:
         """Atlas readings from the journals, in the same schema an uploaded snapshot uses."""
         if state_dir is None:
             return JSONResponse({"schema_version": 1, "mode": "NO STATE DIR", "readings": {},
@@ -1044,9 +1087,9 @@ def create_app(
                 "notes": ["This WebHUD was started without books or a state directory, so it cannot "
                           "say which books a reading would describe."]})
         from ..audit.meters import snapshot as _snapshot
-        out: list[dict] = []
+        out: list[dict[str, Any]] = []
         for ref in refs:
-            row: dict = {"venue": ref.venue, "asset_class": ref.resolved_asset_class,
+            row: dict[str, Any] = {"venue": ref.venue, "asset_class": ref.resolved_asset_class,
                          "session_id": ref.session_id, "currency": ref.currency}
             try:
                 row["meters"] = _snapshot(Path(state_dir), ref.session_id, ref.currency)
@@ -1075,7 +1118,7 @@ def create_app(
                         headers={"Cache-Control": "no-store"})
 
 
-    def _customize_openapi():
+    def _customize_openapi() -> Any:
         if app.openapi_schema:
             return app.openapi_schema
         from fastapi.openapi.utils import get_openapi

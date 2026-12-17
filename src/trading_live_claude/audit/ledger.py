@@ -70,12 +70,15 @@ LedgerEvent = Literal[
     "VAR_FORECAST",            # the spectral VaR gate's forecast for a symbol's completed bar: stream `var-feedback`
     "VAR_MATURED",             # that forecast against the realised loss, and the symbol's feedback factor after it
     "THESIS_FILED", "THESIS_UPDATED",   # an analyst's research thesis and its dated updates: stream `thesis`, acts on nothing
+    "THESIS_ADVICE",           # what the thesis overlay WOULD have said about one entry or holding: stream `thesis`, acts on nothing
     "FORCED_EXIT",             # the monitor closing a position on Router.check_forced_exits
+    "HOLDING_REBALANCE",       # a held name past its cap band: cut back to the cap, or left with the reason why
     "RISK_CHECK", "RISK_TRIMMED", "RISK_REJECTED",
     # paper market making (microstructure.live_market_maker): the VPIN toxicity gate pulled or
     # restored both quotes. Payload: symbol, reason, the gate's observed reading and thresholds.
     "QUOTES_WITHDRAWN", "QUOTES_RESTORED",
     "KILL_SWITCH_TRIPPED", "KILL_SWITCH_CLEARED",
+    "RISK_ALERT",              # a watch layer asked a human to review something; it places and proposes no order
     # card approval
     "INTENT_CREATED", "INTENT_QUEUED", "INTENT_RELEASED", "INTENT_SENT", "INTENT_DISPLAYED",
     "APPROVED", "REJECTED", "EXPIRED", "SIGNED",

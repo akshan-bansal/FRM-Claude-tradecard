@@ -86,6 +86,9 @@ VENUES: dict[str, Venue] = {
     "TSX":    Venue("TSX", "TSE", "CAD", "America/Toronto", _sessions("09:30-16:00")),
     "TSXV":   Venue("TSXV", "VENTURE", "CAD", "America/Toronto", _sessions("09:30-16:00")),
     "LSE":    Venue("LSE", "LSE", "GBP", "Europe/London", _sessions("08:00-16:30")),
+    # IB lists London ETFs on their own exchange code, so a ".L" ETF does not resolve under "LSE".
+    # Same session and currency; only the IB exchange differs. See ``_LSE_ETFS``.
+    "LSEETF": Venue("LSEETF", "LSEETF", "GBP", "Europe/London", _sessions("08:00-16:30")),
     "ASX":    Venue("ASX", "ASX", "AUD", "Australia/Sydney", _sessions("10:00-16:00")),
     # Tokyo extended its afternoon session to 15:30 on 2024-11-05; domestic stocks trade in 100s.
     "TSEJ":   Venue("TSEJ", "TSEJ", "JPY", "Asia/Tokyo", _sessions("09:00-11:30", "12:30-15:30"),
@@ -100,6 +103,29 @@ VENUES: dict[str, Venue] = {
 _SUFFIXES: tuple[tuple[str, str], ...] = (
     (".TO", "TSX"), (".V", "TSXV"), (".L", "LSE"), (".AX", "ASX"), (".T", "TSEJ"), (".HK", "SEHK"),
 )
+
+
+# London tickers IB lists on LSEETF, not LSE. A short list of the common ones, not IB's whole ETF universe:
+# add a ticker with ``register_lse_etf``. Not yet resolved against a live IB session.
+_LSE_ETFS: set[str] = {"ISF", "VUSA", "VWRL", "VWRP", "CSPX", "IUSA", "SWDA", "EQQQ", "VUKE", "VMID", "IGLT", "SGLN"}
+
+
+def register_lse_etf(ticker: str) -> None:
+    """Route ``TICKER.L`` to IB's ``LSEETF`` exchange instead of ``LSE``."""
+    _LSE_ETFS.add(ticker.upper())
+
+
+class UnsupportedVenueError(ValueError):
+    """A symbol suffix names an exchange this desk does not route. Raised rather than guessing a US listing."""
+
+
+# Listing suffixes of exchanges not in ``_SUFFIXES``. Without this a "SAP.DE" fell through to the US venue and
+# asked IB for a US stock called "SAP.DE". Named exchanges only: a class suffix such as ".B" or ".UN" is not here.
+_UNSUPPORTED_SUFFIXES: frozenset[str] = frozenset({
+    ".DE", ".F", ".PA", ".AS", ".MI", ".MC", ".BR", ".LS", ".VI", ".ST", ".CO", ".HE", ".OL", ".SW", ".IR", ".WA",
+    ".SI", ".KS", ".KQ", ".SS", ".SZ", ".TW", ".TWO", ".NS", ".BO", ".JK", ".BK", ".KL", ".NZ", ".JO", ".TA",
+    ".SA", ".MX", ".BA", ".SN", ".CN", ".NE",
+})
 
 
 @dataclass(frozen=True)
@@ -125,7 +151,7 @@ def register_futures_venue(symbol: str, venue: Venue) -> None:
 
 def venue_for(symbol: str) -> tuple[Venue, str]:
     """``(venue, ib_symbol)``. ``/ROOT`` = registered future; ``BASE/QUOTE`` = 24/7 crypto;
-    unsuffixed tickers = US stocks."""
+    unsuffixed tickers = US stocks. A suffix naming an exchange we do not route raises ``UnsupportedVenueError``."""
     if symbol.startswith("/"):
         return _FUTURES.get(symbol.upper(), _UNREGISTERED_FUTURE), symbol[1:]
     if "/" in symbol:
@@ -136,7 +162,14 @@ def venue_for(symbol: str) -> tuple[Venue, str]:
             bare = symbol[: -len(suffix)]
             if code == "SEHK":
                 bare = bare.lstrip("0") or "0"    # IB lists 0700.HK as "700"
+            if code == "LSE" and bare.upper() in _LSE_ETFS:
+                code = "LSEETF"
             return VENUES[code], bare
+    for suffix in _UNSUPPORTED_SUFFIXES:
+        if up.endswith(suffix):
+            raise UnsupportedVenueError(
+                f"{symbol}: the {suffix} exchange is not routed here. Supported suffixes: "
+                f"{', '.join(s for s, _ in _SUFFIXES)}; no suffix means a US listing.")
     return VENUES["US"], symbol
 
 

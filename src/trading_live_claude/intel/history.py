@@ -63,11 +63,28 @@ SCALAR_FIELDS: tuple[str, ...] = (
 MIN_HISTORY = 8
 
 
-def load_journal(path: str | Path | None = None, *, complete_only: bool = True) -> pd.DataFrame:
+def is_real_read(row: Mapping[str, Any]) -> bool:
+    """Is this overlay-journal row a genuine observation? The one test every replay should use.
+
+    A row is real when it is not flagged degraded AND it carries something to measure: a strategic-risk reading or
+    a VIX. Before 2026-09-24 the feed could publish ``degraded: false`` on a read with neither (89 of the first 336
+    rows), so the flag alone is not enough for old rows. Applied at READ time: ``state/`` is ground truth and the
+    journal is never rewritten. ``row`` is one journal record (``{"snapshot": {...}, "degraded": ...}``).
+    """
+    snap = row.get("snapshot") or {}
+    if snap.get("degraded") or row.get("degraded"):
+        return False
+    return bool(snap.get("strategic_risk")) or (snap.get("market") or {}).get("equity_vol") is not None
+
+
+def load_journal(path: str | Path | None = None, *, complete_only: bool = True,
+                 real_only: bool = False) -> pd.DataFrame:
     """Load the overlay journal into a time-indexed frame, one row per recorded read.
 
     Degraded records (partial fetches) are dropped by default: their missing inputs would read as
-    genuine drops in risk and corrupt every delta computed across them.
+    genuine drops in risk and corrupt every delta computed across them. ``real_only`` also drops the empty rows
+    that were never flagged (see :func:`is_real_read`); it is off by default so the live feed features, and the
+    reliability audit that counts an empty read as an unavailable one, are unchanged.
     """
     p = Path(path) if path is not None else default_overlay_journal()
     if not p.exists():
@@ -79,6 +96,8 @@ def load_journal(path: str | Path | None = None, *, complete_only: bool = True) 
         rec = json.loads(line)
         snap = rec.get("snapshot", {})
         if complete_only and snap.get("degraded"):
+            continue
+        if real_only and not is_real_read(rec):
             continue
         row: dict[str, object] = {"as_of": pd.to_datetime(rec.get("as_of"), utc=True)}
         for f in SCALAR_FIELDS:
@@ -194,7 +213,8 @@ class IntelHistory:
 
 def append_snapshot(snapshot: IntelSnapshot,
                     decisions: Mapping[Any, OverlayDecision] | None = None,
-                    path: str | Path | None = None) -> None:
+                    path: str | Path | None = None, *,
+                    market_inputs: Mapping[str, Any] | None = None) -> None:
     """Append one observed snapshot to the journal. Call this from EVERY path that obtains one.
 
     The journal is the only point-in-time record this project will ever have of the OSINT feed — the
@@ -206,6 +226,10 @@ def append_snapshot(snapshot: IntelSnapshot,
     Degraded snapshots ARE written (with their flag) so gaps in the feed are themselves on the
     record; :func:`load_journal` filters them out when deriving features. Failures here never
     propagate — losing one journal line must not break a trading loop.
+
+    ``market_inputs`` (the shadow VIX term, credit and correlation readings, computed on the trading
+    thread) rides under its own key with its own ``as_of``. It never enters ``snapshot``, so the
+    interpret, overlay and :func:`is_real_read` readers see the row exactly as before.
     """
     try:
         snap = asdict(snapshot)
@@ -218,6 +242,8 @@ def append_snapshot(snapshot: IntelSnapshot,
                 c: {"scalar": d.scalar, "halt": d.halt_new_entries, "reasons": list(d.reasons)}
                 for c, d in decisions.items()
             }
+        if market_inputs:
+            rec["market_inputs"] = dict(market_inputs)
         p = Path(path) if path is not None else default_overlay_journal()
         p.parent.mkdir(parents=True, exist_ok=True)
         with p.open("a", encoding="utf-8") as fh:

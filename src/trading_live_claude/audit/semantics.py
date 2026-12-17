@@ -132,7 +132,7 @@ class BankOfCanadaFX:
         for o in obs:
             v = (o.get(series) or {}).get("v")
             if v not in (None, ""):
-                have[str(o["d"])] = float(v)
+                have[str(o["d"])] = float(v)  # type: ignore[arg-type]
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._path(series).write_text(json.dumps(dict(sorted(have.items())), indent=0),
                                       encoding="utf-8")

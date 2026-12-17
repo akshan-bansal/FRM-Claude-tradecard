@@ -148,8 +148,9 @@ def _post(url: str, body: dict) -> tuple[int, dict]:
                     {"Content-Type": "application/json"})
 
 
-def _get(url: str) -> tuple[int, dict]:
-    return _request("GET", url)
+def _get(url: str, card_id: str | None = None) -> tuple[int, dict]:
+    # A card names itself on its poll; the WebHUD records the first fetch of each prompt as INTENT_DISPLAYED.
+    return _request("GET", url, headers={"X-Card-Id": card_id} if card_id else None)
 
 
 # --------------------------------------------------------------------------- #
@@ -366,7 +367,7 @@ def run(
     cursor: str | None = None
     while True:
         try:
-            status, resp = _get(_pending_url(webhud_url, cursor))
+            status, resp = _get(_pending_url(webhud_url, cursor), card_id)
         except (httpx.TransportError, OSError) as e:
             print(f"WebHUD unreachable: {e}", file=sys.stderr)
             time.sleep(poll_interval)

@@ -30,9 +30,10 @@ import sqlite3
 import threading
 import time
 from base64 import b64encode
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, Self, cast
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -103,7 +104,11 @@ CREATE TABLE IF NOT EXISTS intents (
     -- Publish order, for poll cursors (2026-12-04). Set inside the INSERT as MAX(seq) + 1, so two
     -- processes publishing into one file get distinct, increasing numbers. NULL for every row written
     -- before this column existed: those are served on a whole-queue poll, never by a cursor.
-    seq             INTEGER
+    seq             INTEGER,
+    -- When a registered card FIRST fetched this prompt (2026-12-07), and which one said it was
+    -- fetching. NULL = never fetched by a card that named itself, and for every earlier row.
+    displayed_at    TEXT,
+    displayed_by    TEXT
 );
 
 -- One row per database: the epoch half of every poll cursor, minted when the file is first opened.
@@ -148,7 +153,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     """
     have = {r[1] for r in conn.execute("PRAGMA table_info(intents)")}
     for column, ddl in (("signature", "signature TEXT"), ("signature_alg", "signature_alg TEXT"),
-                        ("seq", "seq INTEGER")):
+                        ("seq", "seq INTEGER"),
+                        ("displayed_at", "displayed_at TEXT"), ("displayed_by", "displayed_by TEXT")):
         if column not in have:
             conn.execute(f"ALTER TABLE intents ADD COLUMN {ddl}")
             log.info("approval.db.migrated", added=column)
@@ -186,12 +192,13 @@ class SqliteCardRegistry:
 
     def close(self) -> None:
         """Close the underlying connection. Safe to call twice."""
-        conn, self._conn = getattr(self, "_conn", None), None
+        conn = getattr(self, "_conn", None)
+        self._conn = None  # type: ignore[assignment]
         if conn is not None:
             with contextlib.suppress(Exception):       # best-effort teardown
                 conn.close()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -289,7 +296,7 @@ _INTENT_COLS = (
 )
 
 
-def _row_to_prompt(row: tuple) -> Prompt:
+def _row_to_prompt(row: tuple[Any, ...]) -> Prompt:
     return Prompt(
         intent_id=row[0],
         issued_at=datetime.fromisoformat(row[1]),
@@ -344,12 +351,13 @@ class SqliteApprovalStore:
 
     def close(self) -> None:
         """Close the underlying connection. Safe to call twice."""
-        conn, self._conn = getattr(self, "_conn", None), None
+        conn = getattr(self, "_conn", None)
+        self._conn = None  # type: ignore[assignment]
         if conn is not None:
             with contextlib.suppress(Exception):       # best-effort teardown
                 conn.close()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -482,7 +490,7 @@ class SqliteApprovalStore:
                 raise KeyError(intent_id)
             verdict, expires_at_iso = row
             if verdict is not None:
-                return verdict  # type: ignore[return-value]
+                return cast(Verdict, verdict)
             ev = self._events.get(intent_id)
             if ev is None:
                 ev = threading.Event()
@@ -520,7 +528,7 @@ class SqliteApprovalStore:
                 )
                 self._events.pop(intent_id, None)
                 return "EXPIRED"
-            return row[0]  # type: ignore[return-value]
+            return cast(Verdict, row[0])
 
     def pending(self) -> list[Prompt]:
         with self._lock:
@@ -553,6 +561,18 @@ class SqliteApprovalStore:
                     (after, top, fetch)).fetchall()
         return page_of([(_row_to_prompt(r[:-1]), r[-1]) for r in rows],
                        top=top, epoch=self._epoch, limit=limit)
+
+    def mark_displayed(self, intent_ids: Iterable[str], card_id: str) -> int:
+        """Record that a registered card has been served these still-pending prompts. Only the first
+        fetch of each is kept. Returns how many prompts were newly marked."""
+        now, n = datetime.now(UTC).isoformat(), 0
+        with self._lock:
+            for iid in intent_ids:
+                cur = self._conn.execute(
+                    "UPDATE intents SET displayed_at = ?, displayed_by = ? "
+                    "WHERE intent_id = ? AND verdict IS NULL AND displayed_at IS NULL", (now, card_id, iid))
+                n += cur.rowcount
+        return n
 
     def respond(
         self,
@@ -620,13 +640,15 @@ class SqliteApprovalStore:
         with self._lock:
             row = self._conn.execute(
                 "SELECT i.intent_id, i.verdict, i.issued_at, i.resolved_at, i.canonical,"
-                "       i.signature, i.signature_alg, i.signer_card_id, c.pubkey_pem, c.revoked_at "
+                "       i.signature, i.signature_alg, i.signer_card_id, c.pubkey_pem, c.revoked_at,"
+                "       i.displayed_at, i.displayed_by "
                 "FROM intents i LEFT JOIN cards c ON c.card_id = i.signer_card_id "
                 "WHERE i.intent_id = ?", (intent_id,)).fetchone()
         if row is None:
             return None
         keys = ("intent_id", "verdict", "issued_at", "resolved_at", "canonical", "signature",
-                "signature_alg", "signer_card_id", "pubkey_pem", "revoked_at")
+                "signature_alg", "signer_card_id", "pubkey_pem", "revoked_at",
+                "first_displayed_at", "displayed_by")
         rec = dict(zip(keys, row, strict=True))
         rec["card_revoked_at"] = rec["revoked_at"]  # the name the other approval records use
         return rec
