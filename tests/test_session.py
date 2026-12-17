@@ -78,6 +78,7 @@ def test_a_money_plan_differs_from_paper_only_where_it_must(venue: str) -> None:
     {"poll_interval_seconds": 60}, {"intel_overlay": False}, {"intel_refresh_seconds": 120.0},
     {"require_card": True}, {"card_ttl_seconds": 30.0}, {"require_basket": True}, {"spectral_var_cap": 0.005},
     {"spectral_var_level": 0.95}, {"spectral_var_horizon": 5}, {"spectral_var_tail_k": {"ib": 6.0}},
+    {"spectral_var_feedback": True},
     {"hedge_symbol": "UUP"},
     {"profit_lock": True}, {"profit_lock_exempt": ""}, {"candle_exit": True}, {"candle_exit_exempt": "bollinger"},
     {"overbought_exit": True}, {"overbought_exit_exempt": "bollinger"}, {"oversold_entry": True},

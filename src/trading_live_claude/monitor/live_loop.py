@@ -150,12 +150,16 @@ class LiveMonitor:
         mute_symbols: frozenset[str] | set[str] | None = None,
         weight_bias_range: tuple[float, float] = (0.1, 3.0),
         forward_read_shadow: Any = None,
+        on_symbol_poll: Callable[[str], None] | None = None,
     ) -> None:
         self.weight_bias_range = weight_bias_range
         # Phase 4 of POSITION_SIZING_SCOPE.md (opt-in): beside each entry, the forward read and the share count it
         # would have asked for, journaled and ledgered as SIZING_READ. It never changes ``sized``.
         self.forward_read_shadow = forward_read_shadow
         self._shadow_reads: dict[str, dict[str, object]] = {}
+        # Per-symbol hook run once per poll for each open symbol, before its signal: the spectral VaR
+        # gate's breach-feedback record (risk/var_feedback.py). It must never break the poll.
+        self.on_symbol_poll = on_symbol_poll
         self._halt_noted = False
         # Warm-up cadence: poll faster for the first ``warmup_minutes`` after launch, then fall back
         # to ``interval_seconds`` without a restart (a restart would flatten the book). Used to
@@ -552,6 +556,11 @@ class LiveMonitor:
             open_now = self._is_open(symbol)
             if not open_now and not queues_closed:
                 continue
+            if self.on_symbol_poll is not None and open_now:
+                try:
+                    self.on_symbol_poll(symbol)
+                except Exception as e:                     # pragma: no cover — the hook already catches
+                    log.warning("monitor.symbol_poll_hook.failed", symbol=symbol, error=str(e))
             strat = self._strategy_for(symbol)
             bars_needed = strat.required_history_bars()
             df = self.market.recent(symbol, bars=bars_needed + 5, interval="1d")

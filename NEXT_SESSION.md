@@ -156,6 +156,16 @@ Read these first:
 The accrual clock restarted at zero: the journals did not survive the repo reconstruction (as of
 2026-11-01, `state/intel_graph.jsonl` held 27 `traded` edges, mostly test leftovers, no `elevated_in`).
 
+- **Spectral VaR accuracy and error by 5-year window, 2000–2026** (asked 2026-12-14; downloads deferred).
+  Built and tested (`BSM_Spectral/var_windows.py`, `tests/test_var_windows.py`), not yet run on market
+  data: none is on disk, and FRED, stooq, Yahoo and Cboe are not allowed in the cloud session. Needs a
+  daily close CSV per underlying in one folder, starting by early 1998 (the first 504 days only train);
+  FRED `SP500` covers ten years only, so SPX from 2000 comes from `^GSPC` or `SPX.csv`. Then run
+  `python BSM_Spectral/var_windows.py --data DIR --underlying SPX` and again with `--tail-k 10`; it
+  writes `reports/var_windows_<date>/`. Reports, per window, 1- and 5-day horizon and 95/97.5/99% level:
+  breach rate, Kupiec and Christoffersen p, mean pinball loss and mean excess past VaR on breach days.
+  The synthetic dry run already breaches about 1.6× nominal with the Hill tail, as the tail-index item
+  in section 4 predicts.
 - **Risk-guard analysis** (`scripts/risk_guard_analysis.py`). Rerun after a week of paper on two venues;
   under that it recommends nothing, and neither should you. Count `RISK_TRIMMED` ledger rows too.
 - **Cross-path tiers 4 and 5.** Realized P&L → thesis calibration (~30 days of fills matched to theses);
@@ -481,6 +491,66 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
 - Sequencing: firmware → secure element once firmware signs via I²C → strategy `MarketContext` adoption →
   UX and connectivity once the card is physical.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
+
+### Spectral VaR breach feedback: built 2026-12-14, off until turned on
+`risk/var_feedback.py`, wired through `SpectralVarGate`, `spectral_var_feedback` / `--spectral-var-feedback`
+(needs `spectral_var_cap`), `LiveMonitor(on_symbol_poll=...)`, ledger events `VAR_FORECAST` and `VAR_MATURED`
+on the shared `var-feedback` stream. Your choices: factors both ways 0.5x-2x, a daily forecast for every
+monitored symbol, one factor per symbol, a CUSUM alarm jumps to 2x, "fast" gains (kp 0.2, ki 0.5), one record
+per venue shared by paper and money, a model change starts fresh. Tested (`tests/test_var_feedback.py`), not
+yet run on a session. Open: (1) with the Hill tail the factors will mostly sit high, correcting that bias;
+ship the tail-index fix above first, which also restarts every factor (new model fingerprint); (2) the gains
+were chosen, not fitted: check them on `BSM_Spectral/var_windows.py` once 2000-2026 data is on disk; (3) the
+poll fetches ~1100 daily candles per symbol at most hourly, so watch IB Web's rate limit on a wide book.
+
+### Gaps found against the Quant Research Decoded posts (2026-12-14)
+From a check of the Instagram account's posts against this repo (research only; nothing here touches
+the order path).
+- **No SPDE (stochastic partial differential equation) model.** The nearest is the Itô generator and
+  Dynkin horizon moments in `BSM_Spectral/bsm_spacetime.py`, and the Kramers-Moyal coefficients in
+  `BSM_Spectral/bsm_microstructure.py`. All of these are finite-dimensional; nothing evolves a whole
+  surface or density with noise.
+- **STARK_5.3 ("where is probability mass flowing?"): compute the Kramers-Moyal D1–D4.**
+  `bsm_microstructure.kramers_moyal` already gives D1..D4 on quantile bins of one tick-level series.
+  Still to do: compute them across the state on daily and intraday bars (not just ticks), take D1 as
+  the drift and D2 as the diffusion of a Fokker-Planck equation, and from them get the probability
+  current, i.e. where mass is flowing. Use D4 (Pawula) to say where a diffusion description fails
+  because of jumps.
+  - **Built 2026-12-16:** `BSM_Spectral/bsm_kramers_moyal.py`, tests in `tests/test_kramers_moyal.py`.
+    State: deviation of log price from its trailing moving average, in units of the window's vol
+    (past bars only). D1..D6 with standard errors at several bar sizes; Fokker-Planck flow and fixed
+    points from smooth fits of D1 and D2; Pawula ratio K = mu4 / (3 mu2^2) with Bonferroni bootstrap
+    bounds as the jump flag, and jump size and rate from the cumulants (kappa4, kappa6).
+  - The trend state reverts toward 0 even for a random walk (the average catches up), so D1 is read
+    net of a surrogate null: the symbol's own returns shuffled in time. The flow uses that excess.
+  - First reading, daily (local panels, window 63): MSFT, GLD and BTC show no 1-bar excess drift
+    beyond a random walk's in any bin. The jump flag fires above trend for MSFT, far above trend for
+    GLD (K about 5.8), and in two BTC bins. Synthetic 1-minute bars give the known answers: a pure
+    diffusion flags nothing and has no excess drift; jumps flag every bin and fade by 15-minute bars.
+  - Still open: real intraday bars (no data locally; the `vendor_drop` source in
+    `bsm_microstructure.py` is the way in), and a cross-section over the whole panel. Small:
+    `bsm_microstructure.simulate` draws a bar's jumps as count x one normal rather than a sum of
+    normals; harmless at its rate (1/600 a second), wrong if the rate is raised.
+- **Note (2026-12-16): "GJR-GARCH process is the only model within the stochastic processes
+  dictionary."** The dictionary is not in this repo. To check against it: besides GJR-GARCH
+  (`bsm_event.fit_gjr`, the spectral VaR gate's filter), the repo fits state dynamics for implied vol
+  in `bsm_spacetime.py` (`fit_log_ou`, `fit_three_halves`, `fit_random_walk`), simulates jump
+  diffusion in `bsm_microstructure.simulate`, and uses OU and compound-Poisson jumps as test processes
+  in `tests/test_kramers_moyal.py`. None of those is a fitted model of returns on the order path.
+
+### Engine: the series-trust gate checks the wrong draws (found 2026-12-16, bansal_spectre)
+- `bsm_event.risk_vector`'s repriced gate trusts Taylor-4 when it is within 5% of exact repricing on
+  the Gaussian 99% circle, but `spectral_var` then evaluates the VaR over whatever draws it is given.
+  With the gate's GPD tail draws, Taylor-4 understates the exact 99% VaR inside the trusted region:
+  up to 16.9% for the 3-month digital (spot 111, 21-day horizon: 0.327 vs 0.393), against at most
+  about 6% under Gaussian draws. At the gate's own setting (spot 100, 1 day) the two agree.
+- Not on the order path: the live gate (`risk/spectral_var.py`) prices a position in the underlying,
+  which needs no Taylor series. Research numbers that use option positions with tail draws are affected.
+- Fix to decide: make the gate compare Taylor-4 with exact repricing on the VaR's own draws (or at
+  their 99% quantile ray), not on a Gaussian circle. It changes `bsm_event.py`, so the engine hash and
+  the Router's `risk_check_version` move: a deliberate change, not a quiet one.
+- Seen in `reports/bansal_spectre_2026-12-16/bansal_spectre.png` as the step under the white seam;
+  `BSM_Spectral/bansal_spectre.py` saves the grid, exact VaR included, beside it.
 
 ### Fix first: the intel feed is down
 

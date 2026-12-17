@@ -107,9 +107,11 @@ class _Spectral:
         if "max_shares" not in o:
             return SpectralCheck(short_reason(int(o.get("n_returns", 0)), symbol,
                                               int(t["min_returns"])), None, "", o)
+        fb = o.get("feedback")
         summary = summary_text(float(t["level"]), int(t["horizon_days"]), float(o["var_usd"]),
                                float(o["loss_fraction"]), float(o["cap_usd"]),
-                               float(t["cap_pct"]))
+                               float(t["cap_pct"]),
+                               factor=float(fb["factor"]) if isinstance(fb, Mapping) else None)
         return SpectralCheck(None, float(o["max_shares"]), summary, o)
 
 
