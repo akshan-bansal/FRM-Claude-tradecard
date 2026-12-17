@@ -3,10 +3,9 @@
 Only open-market purchases (transaction code ``P``) and sales (``S``) are kept. Grants, option
 exercises, tax withholding and gifts are not purchases by an informed buyer and would swamp the layer.
 
-UNVERIFIED: the element names below follow the ownershipDocument schema as documented by the SEC, but
-no live filing was fetched when this was written (the build session could not reach sec.gov), and the
-test fixtures are hand-built to that schema rather than recorded. Check this parser against a few real
-filings before trusting an alert it produces.
+Checked 2026-12-16 against 22 live filings (12 AAPL sales, 10 purchases from other issuers); the recorded
+purchase filings are in ``tests/fixtures/form4_recorded.json``. A joint filing yields one row per owner for
+the same line; :func:`same_purchase` and the policy's buyer count treat those rows as one purchase.
 
 The XML comes from outside. A document that declares a DTD or an entity is refused before it is parsed,
 which closes entity-expansion attacks without a new dependency.
@@ -23,6 +22,7 @@ log = get_logger(__name__)
 
 PURCHASE_CODE = "P"
 SALE_CODE = "S"
+NO_SYMBOL = frozenset({"", "N/A", "NA", "NONE"})     # what an unlisted issuer writes in the symbol field
 
 
 class Form4Error(ValueError):
@@ -94,7 +94,7 @@ def parse_form4(
     issuer = root.find("issuer")
     symbol = _text(issuer, "issuerTradingSymbol").upper()
     issuer_name = _text(issuer, "issuerName")
-    if not symbol:
+    if symbol in NO_SYMBOL:
         log.info("disclosures.form4.no_symbol", filing_id=filing_id, issuer=issuer_name)
         return []
 

@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 Side = Literal["buy", "sell", "holding_change"]
 FilerType = Literal["official", "insider", "industry_player", "corporation"]
-Regime = Literal["us_form4"]
+Regime = Literal["us_form4", "us_house_ptr"]
 
 
 class Disclosure(BaseModel):

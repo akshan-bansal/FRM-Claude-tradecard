@@ -33,6 +33,24 @@ class DisclosureSource(Protocol):
     def fetch(self, symbol: str, *, since: Any) -> list[Disclosure]: ...
 
 
+class CombinedSource:
+    """Several regimes as one. One failing is recorded in ``errors`` and the others are still read."""
+
+    def __init__(self, sources: Iterable[DisclosureSource]) -> None:
+        self.sources = list(sources)
+        self.errors: list[str] = []
+
+    def fetch(self, symbol: str, *, since: Any) -> list[Disclosure]:
+        out: list[Disclosure] = []
+        for source in self.sources:
+            try:
+                out.extend(source.fetch(symbol, since=since))
+            except SourceError as e:
+                if str(e) not in self.errors:
+                    self.errors.append(str(e))
+        return out
+
+
 @dataclass
 class ScanResult:
     observed: int = 0
@@ -88,12 +106,26 @@ def _row(d: Disclosure) -> dict[str, Any]:
         "filer_name": d.filer_name, "filer_role": d.filer_role, "quantity": d.quantity, "price": d.price,
         "value": d.value, "currency": d.currency, "transaction_date": d.transaction_date,
         "filed_at": d.filed_at, "lag_days": d.lag_days, "filing_url": d.filing_url, "amended": d.amended,
+        "official": d.filer_type == "official", "value_low": d.value_low, "value_high": d.value_high,
     }
+
+
+def same_purchase(purchases: Iterable[Disclosure]) -> list[dict[str, Any]]:
+    """One alert line per trade. A joint filing reports one trade once per owner; the line names them all."""
+    rows: dict[tuple[str, int], dict[str, Any]] = {}
+    for d in purchases:
+        row = rows.get((d.filing_id, d.line_no))
+        if row is None:
+            rows[(d.filing_id, d.line_no)] = _row(d)
+        else:
+            row["filer_name"] += f" and {d.filer_name}"
+            row["filer_role"] = "joint filing"
+    return list(rows.values())
 
 
 def render(a: AlertDecision) -> tuple[str, str]:
     return format_disclosure(
-        symbol=a.symbol, purchases=[_row(d) for d in a.purchases], held=a.held, via_fund=a.via_fund,
+        symbol=a.symbol, purchases=same_purchase(a.purchases), held=a.held, via_fund=a.via_fund,
         weight=a.weight, weights_as_of=a.weights_as_of, weights_stale=a.weights_stale,
         cluster_people=a.cluster_people, sales_in_window=a.sales_in_window,
     )

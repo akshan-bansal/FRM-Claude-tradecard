@@ -290,6 +290,32 @@ The accrual clock restarted at zero: the journals did not survive the repo recon
 
 ## 4. Queued work (not started)
 
+### Influential-buyer alerts: remaining phases
+Spec and build status: `INFLUENTIAL_BUYER_ALERTS_SCOPE.md` (§9 phases, §11 and §12 status). Alerts only,
+never orders. Built: US Form 4 (P0) and US House trade reports (part of P1, `--house`).
+
+Close out what is built:
+- **Fund weights:** save the VOO and IWM holdings CSVs from the sponsors and run
+  `trading disclosures-weights --fund … --file … --as-of …`. No real sponsor file has been through it, and
+  Vanguard may not offer a CSV. Until then no fund alerts.
+- **House live run:** `trading disclosures-scan --house --no-push`, then hand-check some rows against the
+  PDFs. Parser has seen five real reports only. Scanned paper reports are skipped, so those members are not
+  covered. Decide whether your use is allowed under 5 U.S.C. 13107(c).
+- **Purchase alert end to end:** no live purchase has reached an alert yet.
+
+Still to build:
+- **P1 rest:** UK PDMR (RNS / FCA storage mechanism), Australia Appendix 3Y (PDF, check the ASX terms on
+  automated access). US Senate reports sit behind a terms agreement: accepting it is your call.
+- **P2, corporate holders:** US 13D/G and 13F, UK TR-1, Australia 603, with filer-class labelling read from
+  the filing only.
+- **P3:** Canada (SEDI, no documented API), Japan (EDINET), Hong Kong (HKEX), holdings-register events, and
+  `XIC.TO` look-through.
+- **P4:** event study of forward returns from the **filing** date, per regime and tier.
+- **Not in any phase yet:** `config/influencers.yaml` (Tier A officials, Tier B named industry players), a
+  scheduler, quiet hours.
+
+Each new source: confirm the format at the regulator first, with recorded fixtures and a lookahead guard.
+
 ### Spectral VaR gate: fix the tail index  🔴 do first
 `estimate_tail` builds `SemiParamGPD(z, tail_frac=0.10)` with no `k`, so the tail index is a Hill
 estimate (xi_lo 0.36–0.45, at the cap on BTC and ETH). 1-day breach rates at 95 / 97.5 / 99%:

@@ -646,17 +646,19 @@ def disclosures_scan(
     held: str = typer.Option("", "--held", help="Comma-separated symbols to treat as held, if the broker cannot be read."),
     since_days: int = typer.Option(14, "--since-days", min=1, help="Read filings made in the last N days."),
     push: bool = typer.Option(True, "--push/--no-push", help="Send to Telegram/email too; --no-push prints only."),
+    house: bool = typer.Option(False, "--house", help="Also read US House trade reports (use is restricted by 5 USC 13107)"),
 ) -> None:
     """Scan public insider filings for symbols the desk holds, watches, or reaches through a fund. Alerts only."""
     from .intel.disclosures.edgar import EdgarForm4Source, SourceError
-    from .intel.disclosures.runner import scan_once
+    from .intel.disclosures.house import HousePtrSource
+    from .intel.disclosures.runner import CombinedSource, scan_once
 
     settings = get_settings()
     if not settings.disclosure_alerts:
         console.print("[yellow]disclosure_alerts is off in trading.yaml; set it true to run the scan.[/yellow]")
         raise typer.Exit(code=2)
     try:
-        source = EdgarForm4Source()
+        source = EdgarForm4Source(cache_dir=Path(settings.state_dir) / "disclosures" / "raw")
     except SourceError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=2) from e
@@ -670,11 +672,33 @@ def disclosures_scan(
             console.print(f"[yellow]Holdings not read ({e}); scanning the universe only. Pass --held to name them.[/yellow]")
 
     alerter = build_alerter(settings) if push else Alerter(AlertConfig())
-    result = scan_once(settings, source, alerter, holdings, since_days=since_days)
+    raw = Path(settings.state_dir) / "disclosures" / "raw"
+    combined = CombinedSource([source, HousePtrSource(cache_dir=raw / "house")] if house else [source])
+    result = scan_once(settings, combined, alerter, holdings, since_days=since_days)
+    result.errors.extend(combined.errors)
     console.print(f"scanned {len(result.scanned)} symbols; observed {result.observed} new filings; "
                   f"alerted {result.alerted}; skipped {result.skipped or 'none'}")
     for err in result.errors:
         console.print(f"[yellow]{err}[/yellow]")
+
+
+@app.command("disclosures-weights")
+def disclosures_weights(
+    fund: str = typer.Option(..., help="Fund symbol, e.g. VOO"),
+    file: Path = typer.Option(..., exists=True, help="Holdings CSV saved from the sponsor's site"),
+    as_of: str = typer.Option(..., help="The date the holdings are as of, YYYY-MM-DD"),
+) -> None:
+    """Import a fund's holdings so disclosures in its constituents can alert for the fund."""
+    from datetime import date
+
+    from .intel.disclosures.lookthrough import import_holdings
+
+    try:
+        got = import_holdings(get_settings().state_dir, fund, file, date.fromisoformat(as_of))
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(code=2) from e
+    console.print(f"{got.fund}: {len(got.weights)} holdings as of {got.as_of}")
 
 
 @app.command("risk-report")

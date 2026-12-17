@@ -367,10 +367,13 @@ def format_disclosure(
     title carries the fixed ``DISCLOSURE`` tag that tells it apart from a trade alert on a phone.
     """
     n = len(purchases)
+    officials = sum(1 for p in purchases if p.get("official"))
+    kind = "insider" if not officials else "official" if officials == n else "insider and official"
+    buyers = "buyers" if officials else "insiders"
     if cluster_people:
-        title = f"DISCLOSURE  {symbol}  {cluster_people} insiders have filed purchases"
+        title = f"DISCLOSURE  {symbol}  {cluster_people} {buyers} have filed purchases"
     else:
-        title = f"DISCLOSURE  {symbol}  {n} insider purchase{'s' if n != 1 else ''} filed"
+        title = f"DISCLOSURE  {symbol}  {n} {kind} purchase{'s' if n != 1 else ''} filed"
 
     lines: list[str] = ["What was filed:"]
     for p in purchases[:max_listed]:
@@ -382,6 +385,10 @@ def format_disclosure(
                 size += f" at {p['price']:,.2f} {p['currency']}"
             if p.get("value") is not None:
                 size += f", about {p['value']:,.0f} {p['currency']}"
+        if p.get("value_low") is not None:
+            high = p.get("value_high")
+            size = (f" worth {p['value_low']:,.0f} to {high:,.0f} {p['currency']} (a range)" if high is not None
+                    else f" worth over {p['value_low']:,.0f} {p['currency']}")
         lines.append(
             f"  · {who} reported a purchase{size}. Traded {p['transaction_date']}, filed "
             f"{p['filed_at']:%Y-%m-%d}, {p['lag_days']} days later."
@@ -403,7 +410,7 @@ def format_disclosure(
     else:
         lines.append(f"{symbol} is watched by the desk and not held.")
     if cluster_people:
-        lines.append(f"{cluster_people} different insiders have filed purchases in {symbol} within the cluster window.")
+        lines.append(f"{cluster_people} different {buyers} have filed purchases in {symbol} within the cluster window.")
     if sales_in_window:
         lines.append(f"In the same window {sales_in_window} sale filing{'s were' if sales_in_window != 1 else ' was'} "
                      f"also reported, which changes how the purchases read.")

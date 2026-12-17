@@ -1,0 +1,162 @@
+[
+ {
+  "symbol": "LOGC",
+  "url": "https://www.sec.gov/Archives/edgar/data/2064307/000119312526499802/ownership.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>ContextLogic Holdings Inc.</issuerName><issuerTradingSymbol>LOGC</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0001110176</rptOwnerCik><rptOwnerName>LEVY PAUL S</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>true</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>0</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-14</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>24935</value></transactionShares><transactionPricePerShare><value>14.5118</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction><nonDerivativeTransaction><transactionDate><value>2026-12-15</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>34322</value></transactionShares><transactionPricePerShare><value>14.9266</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction><nonDerivativeTransaction><transactionDate><value>2026-12-16</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>6186</value></transactionShares><transactionPricePerShare><value>15.1385</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-12-14",
+    24935.0,
+    14.5118
+   ],
+   [
+    "2026-12-15",
+    34322.0,
+    14.9266
+   ],
+   [
+    "2026-12-16",
+    6186.0,
+    15.1385
+   ]
+  ]
+ },
+ {
+  "symbol": "GYRO",
+  "url": "https://www.sec.gov/Archives/edgar/data/1589061/000116657326000010/primary_doc.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>Gyrodyne, LLC</issuerName><issuerTradingSymbol>GYRO</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0001166573</rptOwnerCik><rptOwnerName>TOWERVIEW LLC</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>0</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>1</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-16</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>1000</value></transactionShares><transactionPricePerShare><value>4.35</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-12-16",
+    1000.0,
+    4.35
+   ]
+  ]
+ },
+ {
+  "symbol": "LEE",
+  "url": "https://www.sec.gov/Archives/edgar/data/2111899/000118301026000085/form4.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>LEE ENTERPRISES, Inc</issuerName><issuerTradingSymbol>LEE</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0002111899</rptOwnerCik><rptOwnerName>Hoffmann David Henry</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>true</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>true</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-14</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>5689</value></transactionShares><transactionPricePerShare><value>7.28</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-12-14",
+    5689.0,
+    7.28
+   ]
+  ]
+ },
+ {
+  "symbol": "INFU",
+  "url": "https://www.sec.gov/Archives/edgar/data/1337013/000162828026079857/wk-form4_1797463881.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>InfuSystem Holdings, Inc</issuerName><issuerTradingSymbol>INFU</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0001222352</rptOwnerCik><rptOwnerName>HUSS BEVERLY A</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>0</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-14</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>14700</value></transactionShares><transactionPricePerShare><value>14.3185</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-12-14",
+    14700.0,
+    14.3185
+   ]
+  ]
+ },
+ {
+  "symbol": "SSB",
+  "url": "https://www.sec.gov/Archives/edgar/data/1056313/000105631326000003/primarydocument.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>SouthState Bank Corp</issuerName><issuerTradingSymbol>SSB</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0001056313</rptOwnerCik><rptOwnerName>SMITH G STACY</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>true</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>0</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-15</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>2500.00</value></transactionShares><transactionPricePerShare><value>85.86</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction><nonDerivativeTransaction><transactionDate><value>2026-12-16</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>1000.00</value></transactionShares><transactionPricePerShare><value>85.67</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-12-15",
+    2500.0,
+    85.86
+   ],
+   [
+    "2026-12-16",
+    1000.0,
+    85.67
+   ]
+  ]
+ },
+ {
+  "symbol": "NKLR",
+  "url": "https://www.sec.gov/Archives/edgar/data/2093188/000121390026130212/ownership.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>Terra Innovatum Global N.V.</issuerName><issuerTradingSymbol>NKLR</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0002093188</rptOwnerCik><rptOwnerName>NINENG S.R.L.</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>1</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><reportingOwner><reportingOwnerId><rptOwnerCik>0002089059</rptOwnerCik><rptOwnerName>Petruzzi Alessandro</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>1</isOfficer><isTenPercentOwner>1</isTenPercentOwner><isOther>0</isOther><officerTitle>Chief Executive Officer</officerTitle></reportingOwnerRelationship></reportingOwner><reportingOwner><reportingOwnerId><rptOwnerCik>0002089064</rptOwnerCik><rptOwnerName>Cherubini Marco</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>0</isDirector><isOfficer>1</isOfficer><isTenPercentOwner>1</isTenPercentOwner><isOther>0</isOther><officerTitle>CTO and Product Director</officerTitle></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-14</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>13631</value></transactionShares><transactionPricePerShare><value>1.34</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 3,
+  "lines": [
+   [
+    "2026-12-14",
+    13631.0,
+    1.34
+   ]
+  ]
+ },
+ {
+  "symbol": "NKLR",
+  "url": "https://www.sec.gov/Archives/edgar/data/2093188/000121390026130211/ownership.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>Terra Innovatum Global N.V.</issuerName><issuerTradingSymbol>NKLR</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0002093188</rptOwnerCik><rptOwnerName>NINENG S.R.L.</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>1</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-09</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>133216</value></transactionShares><transactionPricePerShare><value>1.1406</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction><nonDerivativeTransaction><transactionDate><value>2026-12-10</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>474784</value></transactionShares><transactionPricePerShare><value>1.2398</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-12-09",
+    133216.0,
+    1.1406
+   ],
+   [
+    "2026-12-10",
+    474784.0,
+    1.2398
+   ]
+  ]
+ },
+ {
+  "symbol": "NBBK",
+  "url": "https://www.sec.gov/Archives/edgar/data/1979330/000110465926137955/tm2632129-1_4seq1.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>NB Bancorp, Inc.</issuerName><issuerTradingSymbol>NBBK</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0002052927</rptOwnerCik><rptOwnerName>Roberts Christine</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>0</isDirector><isOfficer>1</isOfficer><isTenPercentOwner>0</isTenPercentOwner><isOther>0</isOther><officerTitle>SEVP and COO</officerTitle></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-16</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>765</value></transactionShares><transactionPricePerShare><value>19.5999</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-12-16",
+    765.0,
+    19.5999
+   ]
+  ]
+ },
+ {
+  "symbol": "N/A",
+  "url": "https://www.sec.gov/Archives/edgar/data/2066993/000158064226008420/ownership.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>Origin Real Estate Credit Fund</issuerName><issuerTradingSymbol>N/A</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0001181439</rptOwnerCik><rptOwnerName>STOLLER LAWRENCE B</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>0</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-04-01</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>1507.538</value></transactionShares><transactionPricePerShare><value>9.95</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction><nonDerivativeTransaction><transactionDate><value>2026-06-23</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>1004.016</value></transactionShares><transactionPricePerShare><value>9.96</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction><nonDerivativeTransaction><transactionDate><value>2026-12-14</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>1012.146</value></transactionShares><transactionPricePerShare><value>9.88</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-04-01",
+    1507.538,
+    9.95
+   ],
+   [
+    "2026-06-23",
+    1004.016,
+    9.96
+   ],
+   [
+    "2026-12-14",
+    1012.146,
+    9.88
+   ]
+  ]
+ },
+ {
+  "symbol": "TCPC",
+  "url": "https://www.sec.gov/Archives/edgar/data/1510281/000151028126000548/primary_doc.xml",
+  "xml": "<ownershipDocument><documentType>4</documentType><issuer><issuerName>BlackRock TCP Capital Corp.</issuerName><issuerTradingSymbol>TCPC</issuerTradingSymbol></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>0001510281</rptOwnerCik><rptOwnerName>Saba Capital Management, L.P.</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>0</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>1</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-15</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>15110</value></transactionShares><transactionPricePerShare><value>3.95</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>",
+  "owners": 1,
+  "lines": [
+   [
+    "2026-12-15",
+    15110.0,
+    3.95
+   ]
+  ]
+ }
+]

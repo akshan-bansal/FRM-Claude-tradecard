@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import ast
 import inspect
+import io
 import json
 import re
+import zipfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -24,15 +26,27 @@ from trading_live_claude.config import get_settings
 from trading_live_claude.intel.disclosures import policy as policy_mod
 from trading_live_claude.intel.disclosures.edgar import EdgarForm4Source, SourceError
 from trading_live_claude.intel.disclosures.form4 import Form4Error, parse_form4
+from trading_live_claude.intel.disclosures.house import Filing, HousePtrSource, parse_ptr_text
 from trading_live_claude.intel.disclosures.lookthrough import (
     FundWeights,
+    import_holdings,
     load_weights,
     qualifies,
     weights_dir,
 )
 from trading_live_claude.intel.disclosures.models import Disclosure
-from trading_live_claude.intel.disclosures.policy import PolicyConfig, Scope, evaluate
-from trading_live_claude.intel.disclosures.runner import candidates, scan_once
+from trading_live_claude.intel.disclosures.policy import (
+    PolicyConfig,
+    Scope,
+    evaluate,
+    independent_buyers,
+)
+from trading_live_claude.intel.disclosures.runner import (
+    CombinedSource,
+    candidates,
+    same_purchase,
+    scan_once,
+)
 from trading_live_claude.intel.disclosures.store import DisclosureStore
 from trading_live_claude.intel.notification import format_disclosure
 from trading_live_claude.monitor.alerter import AlertConfig, Alerter
@@ -150,6 +164,31 @@ def test_joint_filers_are_separate_rows_with_distinct_keys() -> None:
     xml = form4_xml(owners=(("0001111", "Jane Doe"), ("0002222", "John Roe")))
     rows = parse_form4(xml, filing_id="f", filing_url="u", filed_at=NOW)
     assert len(rows) == 2 and len({r.key for r in rows}) == 2
+
+
+RECORDED = json.loads((Path(__file__).parent / "fixtures" / "form4_recorded.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("filing", RECORDED, ids=lambda f: f["url"].split("/")[-2])
+def test_recorded_edgar_filings_parse_as_they_were_read_by_hand(filing: dict[str, Any]) -> None:
+    rows = parse_form4(filing["xml"], filing_id="f", filing_url=filing["url"], filed_at=NOW)
+    if filing["symbol"] == "N/A":
+        assert rows == [], "an unlisted issuer has no symbol to alert on"
+        return
+    assert {(r.symbol, r.side) for r in rows} == {(filing["symbol"], "buy")}
+    assert len(rows) == filing["owners"] * len(filing["lines"])
+    seen = sorted({(r.transaction_date.isoformat(), r.quantity, r.price) for r in rows})
+    assert seen == sorted(tuple(line) for line in filing["lines"])
+
+
+def test_a_joint_filing_is_one_purchase_and_one_buyer() -> None:
+    joint = next(f for f in RECORDED if f["owners"] == 3)
+    rows = parse_form4(joint["xml"], filing_id="f", filing_url="u", filed_at=NOW)
+    assert independent_buyers(rows) == 1
+    (line,) = same_purchase(rows)
+    assert "Petruzzi Alessandro" in line["filer_name"] and "Cherubini Marco" in line["filer_name"]
+    solo = [disc(filer=cik, symbol="NKLR").model_copy(update={"filing_id": cik}) for cik in ("0002093188", "9")]
+    assert independent_buyers([*rows, *solo]) == 2, "one of the joint owners filing alone is not another buyer"
 
 
 @pytest.mark.parametrize("payload", [
@@ -521,6 +560,35 @@ def test_an_unknown_ticker_is_empty_and_a_failing_filing_is_skipped_not_fatal() 
     assert {d.filing_id for d in got} == {"0001-26-000010"}
 
 
+def test_the_raw_filing_is_kept_as_fetched_even_when_it_cannot_be_parsed(tmp_path: Path) -> None:
+    def cached(log: list[httpx.Request], filing: bytes) -> EdgarForm4Source:
+        inner = transport(log)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("amend.xml"):
+                return httpx.Response(200, content=filing)
+            return inner.handle_request(request)
+        return EdgarForm4Source(httpx.Client(transport=httpx.MockTransport(handler)), user_agent="x y",
+                                pause_seconds=0.0, cache_dir=tmp_path / "raw")
+
+    got = cached([], b"not a form 4").fetch("AAPL", since=date(2026, 12, 1))
+    assert {d.filing_id for d in got} == {"0001-26-000010"}
+    assert (tmp_path / "raw" / "0001-26-000010.xml").read_bytes() == form4_xml().encode()
+    assert (tmp_path / "raw" / "0001-26-000012.xml").read_bytes() == b"not a form 4"
+
+    cached([], b"changed").fetch("AAPL", since=date(2026, 12, 1))
+    assert (tmp_path / "raw" / "0001-26-000012.xml").read_bytes() == b"not a form 4", "a kept file is not rewritten"
+    assert not list((tmp_path / "raw").glob("*.part"))
+
+
+def test_a_cache_that_cannot_be_written_does_not_stop_the_scan(tmp_path: Path) -> None:
+    blocked = tmp_path / "raw"
+    blocked.write_text("a file where the directory should be")
+    src = EdgarForm4Source(httpx.Client(transport=transport([])), user_agent="x y", pause_seconds=0.0,
+                           cache_dir=blocked)
+    assert len(src.fetch("AAPL", since=date(2026, 12, 1))) > 0
+
+
 def test_a_failing_index_is_a_source_error() -> None:
     def boom(_r: httpx.Request) -> httpx.Response:
         return httpx.Response(503)
@@ -562,3 +630,101 @@ def test_the_scan_command_refuses_while_off_and_without_a_user_agent(monkeypatch
 
 def test_the_alerts_are_off_by_default() -> None:
     assert get_settings().disclosure_alerts is False
+
+
+def test_a_sponsor_csv_becomes_the_fund_weights_file(tmp_path: Path) -> None:
+    sheet = tmp_path / "IWM_holdings.csv"
+    sheet.write_text('Fund Holdings as of,"Dec 15, 2026"\n\nTicker,Name,Asset Class,Weight (%)\n'
+                     'AAA,A Co,Equity,1.50\nBBB,B Co,Equity,0.25\nUSD,CASH,Cash,0.10\n-,Unlisted,Equity,0.01\n',
+                     encoding="utf-8-sig")
+    import_holdings(tmp_path, "iwm", sheet, date(2026, 12, 15))
+    got = load_weights(tmp_path, "IWM")
+    assert got is not None and got.as_of == date(2026, 12, 15)
+    assert got.weights == {"AAA": pytest.approx(0.015), "BBB": pytest.approx(0.0025)}
+    sheet.write_text("nothing,here\n")
+    with pytest.raises(ValueError, match="header"):
+        import_holdings(tmp_path, "iwm", sheet, date(2026, 12, 15))
+
+
+# Extracted text in the shape read from real House reports on 2026-12-16 (NUL padding already removed).
+PTR_TEXT = """ID Owner Asset Transaction
+Type
+Date Notification
+Date
+Amount Cap.
+Gains >
+$200?
+JT Microsoft Corporation - Common
+Stock (MSFT) [ST]
+P 11/11/2026 12/04/2026 $50,001 -
+$100,000
+F S: New
+S O: A brokerage account
+JT Microsoft Corporation - Common
+Stock (MSFT) [OP]
+S 11/11/2026 12/04/2026 $250,001 -
+$500,000
+F S: New
+D: Call options
+SP 1635 Chestnut Street [OT] P 11/16/2026 11/16/2026 $1,000,001 -
+$5,000,000
+F S: New
+Edison International Common Stock P 11/20/2026 12/11/2026 $1,001 - $15,000
+Filing ID #1
+ID Owner Asset Transaction
+Type
+Date Notification
+Date
+Amount Cap.
+Gains >
+$200?
+(EIX) [ST]
+F S: Amended
+"""
+PTR = Filing("1", date(2026, 12, 15), 2026, "Jo Member", "NJ05")
+
+
+def test_house_report_keeps_shares_as_ranges_known_at_the_end_of_the_filing_date() -> None:
+    rows = parse_ptr_text(PTR_TEXT, PTR, url="u", ingested_at=NOW)
+    assert [(r.symbol, r.side, r.value_low, r.value_high, r.amended) for r in rows] == [
+        ("MSFT", "buy", 50001.0, 100000.0, False), ("EIX", "buy", 1001.0, 15000.0, True)]
+    assert rows[0].filer_type == "official" and rows[0].filer_role == "US Representative, NJ05; owner: joint"
+    assert rows[0].issuer.startswith("Microsoft") and rows[0].value is None and rows[0].comparable_value() == 50001.0
+    assert rows[0].filed_at == datetime(2026, 12, 15, 23, 59, 59, tzinfo=UTC)
+    title, body = format_disclosure(symbol="MSFT", purchases=[{
+        "filer_name": "Jo Member", "filer_role": "", "quantity": None, "price": None, "value": None,
+        "currency": "USD", "transaction_date": date(2026, 11, 11), "filed_at": rows[0].filed_at, "lag_days": 34,
+        "filing_url": "u", "amended": False, "official": True, "value_low": 50001.0, "value_high": 100000.0,
+    }], held=True)
+    assert "1 official purchase filed" in title and "50,001 to 100,000 USD (a range)" in body
+
+
+def test_house_source_reads_each_report_once_and_skips_a_scanned_one(tmp_path: Path) -> None:
+    index = ("<FinancialDisclosure>" + "".join(
+        f"<Member><Last>L{i}</Last><First>F</First><FilingType>{kind}</FilingType><StateDst>NJ05</StateDst>"
+        f"<Year>2026</Year><FilingDate>{when}</FilingDate><DocID>{i}</DocID></Member>"
+        for i, kind, when in (("1", "P", "12/15/2026"), ("2", "P", "12/15/2026"), ("3", "P", "1/2/2026"),
+                              ("4", "C", "12/15/2026"))) + "</FinancialDisclosure>")
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as z:
+        z.writestr("2026FD.xml", index)
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path.rsplit("/", 1)[-1])
+        body = packed.getvalue() if asked[-1].endswith(".zip") else asked[-1].encode()
+        return httpx.Response(200, content=body)
+
+    src = HousePtrSource(httpx.Client(transport=httpx.MockTransport(handler)), cache_dir=tmp_path,
+                         pause_seconds=0.0, now=lambda: NOW,
+                         extract=lambda raw: PTR_TEXT if raw == b"1.pdf" else "")
+    since = date(2026, 12, 1)
+    assert [d.filing_id for d in src.fetch("MSFT", since=since)] == ["1"]
+    assert src.fetch("AAPL", since=since) == []
+    assert asked == ["2026FD.zip", "1.pdf", "2.pdf"]
+    assert (tmp_path / "1.pdf").read_bytes() == b"1.pdf"
+
+
+def test_one_failing_source_does_not_lose_the_others() -> None:
+    both = CombinedSource([FakeSource({}, fail=("AAPL",)), FakeSource({"AAPL": [disc()]})])
+    assert len(both.fetch("AAPL", since=date(2026, 12, 1))) == 1 and len(both.errors) == 1

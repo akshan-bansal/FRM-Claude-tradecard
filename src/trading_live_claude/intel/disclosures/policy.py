@@ -60,6 +60,22 @@ class Skipped:
     reason: str     # out_of_scope | muted | amendment_of_known_trade | cooldown | capped
 
 
+def independent_buyers(rows: Sequence[Disclosure]) -> int:
+    """How many separate buyers are behind ``rows``. Owners who file one trade jointly are one buyer, and so
+    are any two groups that share an owner."""
+    group: dict[str, str] = {}
+
+    def root(filer: str) -> str:
+        while group.setdefault(filer, filer) != filer:
+            filer = group[filer]
+        return filer
+
+    first: dict[str, str] = {}
+    for d in rows:
+        group[root(d.filer_id)] = root(first.setdefault(d.filing_id, d.filer_id))
+    return len({root(d.filer_id) for d in rows})
+
+
 def _scope_reason(d: Disclosure, scope: Scope, cfg: PolicyConfig) -> tuple[list[str], str | None, FundWeights | None]:
     """The triggers that put ``d`` inside the gate, and the fund it came through (if it came through one)."""
     triggers: list[str] = []
@@ -111,8 +127,8 @@ def evaluate(
         triggers = list(dict.fromkeys(t for _d, ts, _v, _w in rows for t in ts))
         until = max(d.filed_at for d, *_ in rows)
         # Windowed on filed_at, the moment each filing became knowable, never on the trade's own date.
-        people = {d.filer_id for d in store.window(symbol, "buy", until=until, days=cfg.cluster_days)}
-        cluster = len(people) >= cfg.cluster_min_people
+        people = independent_buyers(store.window(symbol, "buy", until=until, days=cfg.cluster_days))
+        cluster = people >= cfg.cluster_min_people
         if cluster:
             triggers.append("cluster")
         decisions.append(AlertDecision(
@@ -121,7 +137,7 @@ def evaluate(
             weight=via_weights.weights.get(symbol) if via_weights else None,
             weights_as_of=via_weights.as_of if via_weights else None,
             weights_stale=bool(via_weights and via_weights.is_stale(cfg.weights_max_age_days, now.date())),
-            cluster_people=len(people) if cluster else None,
+            cluster_people=people if cluster else None,
             sales_in_window=len(store.window(symbol, "sell", until=until, days=cfg.cluster_days)),
         ))
 

@@ -317,11 +317,23 @@ test, and a test that the Alerter outage path does not raise.
 6. **EDGAR contact.** SEC fair-access needs a contact in the `User-Agent`. Set `EDGAR_USER_AGENT` in the
    environment on the local machine; do not commit one.
 
+## 12. Phase 1 build status (2026-12-16)
+
+**US House trade reports: built** (`intel/disclosures/house.py`), off unless `disclosures-scan --house`.
+5 U.S.C. 13107(c) restricts use of these reports, including commercial use; that is the operator's call.
+Shares only (`[ST]` with a ticker); options and other assets are not read. Scanned paper reports have no
+text and are skipped with a `disclosures.house.no_text` warning, so those members are not covered.
+The filing date has no time, so `filed_at` is the end of that day. No live scan has been run through it.
+
+**Not built:** Senate reports (the site requires accepting terms), UK PDMR, Australia 3Y.
+
 ## 11. Phase 0 build status (2026-12-16)
 
 Code is in `src/trading_live_claude/intel/disclosures/`, the formatter is `format_disclosure` in
 `intel/notification.py`, the command is `trading disclosures-scan`, and the tests are
-`tests/test_disclosures.py` (53 tests; the full suite is 3,033 and passes).
+`tests/test_disclosures.py` (67 tests). Full suite on Windows, 2026-12-16: 3,041 passed, 2 `test_shadow_var.py` tests that pass when run alone, 3 POSIX-only
+skipped, 1 failed (`test_sqlite_migration_adds_seq_and_epoch_to_an_older_file`, in the test's own
+`DROP COLUMN` setup; not this layer).
 
 **Built:** Form 4 parser (purchases and sales only; DTD and entity refused); EDGAR source; store with
 dedupe, amendment handling, alert counters and a retry queue; the symbol gate; held, watched, cluster and
@@ -333,14 +345,23 @@ compared on its lower bound); cooldown and daily cap; the `DISCLOSURE` alert thr
 and a source); Tier C corporate-holder filings; every economy other than the US; quiet hours; a
 scheduler (the scan runs when the command is run); any source for fund weights.
 
-**Not verified, and the first thing to do:**
-- The EDGAR endpoints and field names were written from the SEC's published conventions. The build session
-  could not reach `sec.gov`, so none was fetched. Run `trading disclosures-scan` once against the live site
-  and read the result before trusting an alert.
-- The Form 4 test documents are hand-built to the schema, not recorded from EDGAR. Run the parser over a few
-  real filings.
+**First live scan (2026-12-16, `--held AAPL --since-days 60`, run by the operator):** the EDGAR endpoints
+answered and the parser stored 22 AAPL Form 4 lines from five filers, filed 2026-10-19 to 2026-12-10. All
+are sales, so no alert fired. No row had an empty quantity, price, value or role, or a transaction date
+after its filing date. `IWM` and `VOO` logged `unmapped`: no fund weights were on file.
+
+**Raw filings (§7):** the scan now keeps each Form 4 as fetched in `state/disclosures/raw/<accession>.xml`,
+including one the parser rejects. The first live scan ran before this, so re-run it to fill the cache.
+
+**Not verified:**
+- No live purchase has reached an alert, so the alert path is proven only on fixtures.
+
+**Hand-check (2026-12-16):** 22 live filings read by a second parser: the 12 stored AAPL filings match
+the store line for line, and 10 purchase filings are recorded in `tests/fixtures/form4_recorded.json`. It
+found that a joint filing counted each owner as a separate buyer (now one) and that `N/A` passed as a symbol.
 - Fund weights come from `state/disclosures/fund_weights/<FUND>.json` (`{"fund", "as_of", "weights": {SYM:
-  fraction}}`). Nothing writes that file yet. Until it exists, `VOO`, `IWM` and `XIC.TO` produce no alerts.
+  fraction}}`). Import a sponsor's holdings CSV with `trading disclosures-weights --fund VOO --file <csv>
+  --as-of <date>`; no real sponsor file has been run through it yet. Until then the funds produce no alerts.
 - Holdings are read from the IB broker's `positions()` when the command runs, or named with `--held`. The
   scope says "from the journal"; reading the broker is the nearer source, but it is not the journal.
 - To run it: `EDGAR_USER_AGENT` set in the environment, `disclosure_alerts: true` in `trading.yaml`.
