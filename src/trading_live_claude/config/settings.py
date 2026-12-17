@@ -15,6 +15,7 @@ Precedence:
 """
 from __future__ import annotations
 
+import math
 import os
 import threading
 from pathlib import Path
@@ -127,8 +128,11 @@ class Settings(BaseSettings):
     # drawdowns. Set to 0.0 to disable; typical range 2-4 (higher = more room for noise).
     force_exit_atr_mult: float = Field(default=3.0, ge=0.0, le=10.0)
     # Whether the monitor acts on that trigger. Off by default: it sends SELL orders with no strategy
-    # signal behind them, so turning it on is the operator's decision.
+    # signal behind them, so turning it on is the operator's decision. The user's call, 2026-12-06: on for paper,
+    # off for money. ``forced_exits`` is paper's; money (live and the autonomous daemon) reads
+    # ``forced_exits_money``, which stays off until the user turns it on from the risk-guard report's evidence.
     forced_exits: bool = False
+    forced_exits_money: bool = False
 
     # Skip a symbol while its venue is outside regular hours (analysis/venue_calendar.py).
     respect_market_hours: bool = True
@@ -195,6 +199,19 @@ class Settings(BaseSettings):
     # Gap risk (risk/gap_risk.py): size entries for the close-to-open jump a polled stop cannot catch.
     gap_risk_level: float | None = Field(default=0.99, gt=0.5, lt=1.0)   # None = gate off
     gap_risk_min_gaps: int = Field(default=250, ge=20)
+    # GPD tail index per venue (risk/spectral_var.py); a venue left out, or null, uses the Hill estimate.
+    # User decision 2026-12-06 from the held-out walk-forward in NEXT_SESSION.md section 12.1: 10 on IB,
+    # where Hill under-covered; Hill on Kraken, where the crypto tuning split preferred it.
+    # Order style per venue: "market" (the default) or "marketable_limit" (an entry is an IOC limit at the decision
+    # price moved half of max_round_trip_cost_ratio the wrong way; exits stay market). The user's call, 2026-12-06:
+    # IB marketable_limit, Kraken market, but nothing is on until set here, after a week of paper fill-quality.
+    order_style: dict[str, str] = Field(default_factory=dict)
+    # passive_limit rests an entry at the decision price, then after ``passive_rest_polls`` status checks crosses with
+    # an IOC inside the card-signed worst price. A faster timer thread (execution/working_orders.py) does the
+    # checking every ``working_order_check_seconds``. Rest time is therefore polls x seconds.
+    passive_rest_polls: int = Field(default=3, ge=1, le=100)
+    working_order_check_seconds: float = Field(default=5.0, gt=0.0, le=600.0)
+    spectral_var_tail_k: dict[str, float | None] = Field(default_factory=lambda: {"ib": 10.0, "kraken": None})
     hedge_symbol: str = ""                   # UUP to run the dollar-hedge overlay
     # Set this to the money you plan to trade. Whole-unit rounding, the minimum ticket and fees all scale
     # with it, so a rehearsal at another size does not translate.
@@ -263,8 +280,29 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
     state_dir: Path = Path("state")
+    # Where the audit ledger is written. Empty means state_dir/ledger. The user chose to move it out of state/
+    # (2026-12-06), onto the same external drive or NAS as the retention archive; set it once that path exists.
+    # A strict (live) session cannot write if the drive is not mounted, and stops rather than trade unrecorded.
+    ledger_dir: str = ""
     log_dir: Path = Path("logs")
     data_cache_dir: Path = Path("data/cache")
+
+    @field_validator("order_style")
+    @classmethod
+    def _order_style_known(cls, v: dict[str, str]) -> dict[str, str]:
+        for venue, style in v.items():
+            if style not in ("market", "marketable_limit", "passive_limit"):
+                raise ValueError(
+                    f"order_style[{venue}] must be 'market', 'marketable_limit' or 'passive_limit', got {style!r}")
+        return v
+
+    @field_validator("spectral_var_tail_k")
+    @classmethod
+    def _tail_k_positive(cls, v: dict[str, float | None]) -> dict[str, float | None]:
+        for venue, k in v.items():
+            if k is not None and not (math.isfinite(k) and k > 0):
+                raise ValueError(f"spectral_var_tail_k[{venue}] must be a positive tail index or null (Hill), got {k}")
+        return v
 
     @field_validator("default_symbols", "autonomous_symbols")
     @classmethod
@@ -302,6 +340,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "position_cap_ceiling_pct",
     "force_exit_atr_mult",
     "forced_exits",
+    "forced_exits_money",
     "respect_market_hours",
     "entry_triggers",
     "poll_interval_seconds",
@@ -351,6 +390,10 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "spectral_var_horizon",
     "gap_risk_level",
     "gap_risk_min_gaps",
+    "spectral_var_tail_k",
+    "order_style",
+    "passive_rest_polls",
+    "working_order_check_seconds",
     "hedge_symbol",
     "paper_starting_equity",
     "paper_costs",
@@ -385,6 +428,7 @@ _TRADING_KNOB_FIELDS: tuple[str, ...] = (
     "autonomous_auto_start_on_session",
     "log_level",
     "state_dir",
+    "ledger_dir",
     "log_dir",
     "data_cache_dir",
 )

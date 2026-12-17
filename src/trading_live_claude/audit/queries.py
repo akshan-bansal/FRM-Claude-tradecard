@@ -137,7 +137,18 @@ def fill_quality(rows: Iterable[Mapping[str, Any]], fx: Any = None) -> list[dict
     """
     rows = list(rows)
     reference = {r.get("intent_id"): (r.get("payload") or {}) for r in rows if r.get("event") == "RISK_CHECK"}
-    groups: dict[tuple[str, str], dict[str, float]] = {}
+    groups: dict[tuple[str, str, str], dict[str, float]] = {}
+
+    def style_of(iid: Any) -> str:
+        return str(((reference.get(iid) or {}).get("observed") or {}).get("order_style") or "market")
+
+    # A miss costs nothing to fill-quality's averages, which is why it is counted here beside them: a cost saved by
+    # not trading is not a saving (NEXT_SESSION.md section 14).
+    misses: dict[tuple[str, str, str], int] = {}
+    for r in rows:
+        if r.get("event") == "ORDER_UNFILLED":
+            k = (str(r.get("stream")), str(r.get("mode")), style_of(r.get("intent_id")))
+            misses[k] = misses.get(k, 0) + 1
     for r in rows:
         if r.get("event") != "EXECUTION_REPORTED":
             continue
@@ -147,7 +158,7 @@ def fill_quality(rows: Iterable[Mapping[str, Any]], fx: Any = None) -> list[dict
         qty, price = float(p.get("quantity") or 0.0), float(p.get("price") or 0.0)
         if entry <= 0 or qty <= 0 or price <= 0:
             continue
-        g = groups.setdefault((str(r.get("stream")), str(r.get("mode"))),
+        g = groups.setdefault((str(r.get("stream")), str(r.get("mode")), style_of(r.get("intent_id"))),
                               {"fills": 0, "notional": 0.0, "slip": 0.0, "fees": 0.0, "unconverted": 0})
         factor = _fx_factor(p.get("currency"), ref.get("price_currency"), r.get("ts"), fx)
         if factor is None:
@@ -159,13 +170,16 @@ def fill_quality(rows: Iterable[Mapping[str, Any]], fx: Any = None) -> list[dict
         g["notional"] += qty * price
         g["slip"] += against / entry * 10_000.0 * qty * price
         g["fees"] += float(p.get("fee") or 0.0) * factor
-    return [{"stream": s, "mode": m, "fills": int(g["fills"]), "notional": round(g["notional"], 2),
+    for k in misses:
+        groups.setdefault(k, {"fills": 0, "notional": 0.0, "slip": 0.0, "fees": 0.0, "unconverted": 0})
+    return [{"stream": s, "mode": m, "style": st, "fills": int(g["fills"]), "unfilled": misses.get((s, m, st), 0),
+             "notional": round(g["notional"], 2),
              "slippage_bps": round(g["slip"] / g["notional"], 2) if g["notional"] else 0.0,
              "fee_bps": round(g["fees"] / g["notional"] * 10_000.0, 2) if g["notional"] else 0.0,
              "all_in_bps": (round(g["slip"] / g["notional"] + g["fees"] / g["notional"] * 10_000.0, 2)
                             if g["notional"] else 0.0),
              "unconverted": int(g["unconverted"])}
-            for (s, m), g in sorted(groups.items())]
+            for (s, m, st), g in sorted(groups.items())]
 
 
 def session_plans(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:

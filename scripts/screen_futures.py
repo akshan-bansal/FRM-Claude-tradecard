@@ -1,7 +1,7 @@
 """Cross-sectional futures screen with intel-graph cross-reference.
 
 Pulls ~2y daily front-month bars for a fixed universe of commodity, energy, metals,
-and grain futures via IB socket (``ib_insync`` / TWS on 7496 by default), computes a
+and grain futures via IB socket (``ib_async`` / TWS on 7496 by default), computes a
 small stack of tech signals (12-month momentum, 20-day mean-reversion z-score,
 50/200 trend regime, annualized realized vol), then blends the rank with two
 intel-graph reads:
@@ -60,7 +60,7 @@ UNIVERSE: dict[str, _UniverseRow] = {
     "PL":  ("NYMEX", "USD", "precious_metals", "commerce", "materials"),
     "PA":  ("NYMEX", "USD", "precious_metals", "commerce", "materials"),
     "HG":  ("COMEX", "USD", "commodity",       "commerce", "materials"),
-    # Grains — CBOT open-outcry successor; ib_insync ContFuture resolves front-month.
+    # Grains — CBOT open-outcry successor; ib_async ContFuture resolves front-month.
     "ZC":  ("CBOT",  "USD", "commodity",       "commerce", "materials"),
     "ZS":  ("CBOT",  "USD", "commodity",       "commerce", "materials"),
     "ZW":  ("CBOT",  "USD", "commodity",       "commerce", "materials"),
@@ -103,7 +103,7 @@ def _fetch_root(ib, root: str, exchange: str, currency: str, *, years: float) ->
     Handles IB error 200 (no security definition) and empty-bar returns as informational
     'note' rows rather than aborting the whole screen.
     """
-    from ib_insync import ContFuture
+    from ib_async import ContFuture
     import pandas as pd
 
     c = ContFuture(root, exchange, currency=currency)
@@ -130,7 +130,7 @@ def _fetch_root(ib, root: str, exchange: str, currency: str, *, years: float) ->
         return None, "no bars"
     rows = [
         {"date": b.date, "open": float(b.open), "high": float(b.high),
-         "low": float(b.low), "close": float(b.close), "volume": int(b.volume)}
+         "low": float(b.low), "close": float(b.close), "volume": int(b.volume or 0)}
         for b in bars
     ]
     df = pd.DataFrame(rows).set_index("date").sort_index()
@@ -326,9 +326,9 @@ def main() -> None:
     args = ap.parse_args()
 
     try:
-        from ib_insync import IB
+        from ib_async import IB
     except ImportError:                                              # pragma: no cover
-        raise SystemExit("ib_insync not installed — pip install ib_insync")
+        raise SystemExit("ib_async not installed — pip install ib_async")
 
     universe = dict(UNIVERSE)
     if args.only:

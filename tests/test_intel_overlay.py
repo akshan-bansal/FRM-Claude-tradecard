@@ -56,15 +56,14 @@ def test_severe_world_bottoms_out_at_the_floor() -> None:
     assert dec["crypto"].scalar == cfg.floor
 
 
-def test_halt_threshold_below_the_floor_disables_halting() -> None:
-    """Documents a live configuration consequence, so it can never surprise anyone.
+def test_the_halt_is_reachable_at_the_default_floor() -> None:
+    """The halt is live: the user set floor 0.05 under halt_below 0.20 on 2026-12-06.
 
-    A class scalar is clamped to ``>= floor``. With ``halt_below`` (0.20) at or under ``floor``
-    (0.25), ``scalar <= halt_below`` is unreachable, so the overlay trims but never stands a class
-    down. Halting is currently OFF by configuration; drop the floor below halt_below to re-enable it.
+    A class scalar is clamped to ``>= floor``, so a halt_below at or under the floor can never fire.
+    That was the configuration until then (floor 0.25), and "halt gate" in the docs overstated it.
     """
     cfg = OverlayConfig()
-    assert cfg.halt_below <= cfg.floor, "halt is only reachable when halt_below > floor"
+    assert cfg.floor < cfg.halt_below, "halt is only reachable when halt_below > floor"
 
     worst = IntelSnapshot(global_alert_count=30, conflict_events_active=20, strategic_risk=100.0,
                           energy_stress=1.0, fear_greed=0.0, natural_disasters_active=20,
@@ -72,26 +71,23 @@ def test_halt_threshold_below_the_floor_disables_halting() -> None:
                           market={"equity_vol": 80.0, "crypto_chg": 30.0},
                           event_acceleration={"energy": 10.0, "conflict": 10.0})
     dec = RiskOverlay().evaluate(worst)
-    # Risk-off classes (equity, future, commodity, fx, crypto) trim all the way to the floor on a
-    # worst-case snapshot. Safe-haven classes (fixed_income, precious_metals) deliberately use
-    # dilution weights on the same risk gates because a global squeeze is a WEAKER de-risking
-    # signal for duration and gold than it is for stocks — the whole point of splitting them out.
-    _RISK_OFF = ("equity", "future", "commodity", "fx", "crypto")
-    _SAFE_HAVEN = ("fixed_income", "precious_metals")
-    for c in _RISK_OFF:
+    # Risk-off classes trim all the way to the floor on a worst-case snapshot, and stand down.
+    # Safe-haven classes (fixed_income, precious_metals) use dilution weights on the same gates
+    # because a global squeeze is a weaker de-risking signal for duration and gold than for stocks.
+    for c in ("equity", "future", "commodity", "fx", "crypto"):
         assert dec[c].scalar == cfg.floor, f"{c} must floor on worst-case, got {dec[c].scalar}"
-    for c in _SAFE_HAVEN:
-        # Safe-haven classes stay above the hard floor but still receive real trimming.
-        assert cfg.floor < dec[c].scalar < 1.0, (
-            f"{c} should trim but not to the hard floor, got {dec[c].scalar}")
-    for d in dec.values():
-        assert not d.halt_new_entries          # nothing halts at this configuration
+        assert dec[c].halt_new_entries, f"{c} must stand down on worst-case"
+    for c in ("fixed_income", "precious_metals"):
+        assert cfg.floor < dec[c].scalar < 1.0, f"{c} should trim but not to the hard floor"
 
-    # ...and halting comes back the moment the floor is lowered under the threshold. The safe-
-    # haven classes may or may not fall past halt_below (their dilution keeps them higher), so
-    # only assert that at least ONE class trips halt — which the risk-off cohort guarantees.
-    reachable = OverlayConfig(floor=0.10, halt_below=0.20)
-    assert any(d.halt_new_entries for d in RiskOverlay(reachable).evaluate(worst).values())
+    # A calm world halts nothing, and a moderate one trims without standing anything down.
+    assert not any(d.halt_new_entries for d in RiskOverlay().evaluate(IntelSnapshot()).values())
+    assert not any(d.halt_new_entries for d in
+                   RiskOverlay().evaluate(IntelSnapshot(global_alert_count=6)).values())
+
+    # A floor at or above halt_below makes the halt dead code again; this pins why.
+    dead = OverlayConfig(floor=0.25, halt_below=0.20)
+    assert not any(d.halt_new_entries for d in RiskOverlay(dead).evaluate(worst).values())
 
 
 def test_commodity_reads_energy_stress() -> None:
@@ -446,3 +442,42 @@ def test_staleness_threshold_is_the_boundary() -> None:
     import asyncio
     assert asyncio.run(_stub_client({"energy": MAX_SOURCE_AGE_H - 1.0}).snapshot()).degraded is False
     assert asyncio.run(_stub_client({"energy": MAX_SOURCE_AGE_H + 1.0}).snapshot()).degraded is True
+
+
+def test_an_outage_only_tightens_the_overlay() -> None:
+    """User decision 2026-12-06: while the feed is degraded, take the tighter of the prior read and the cap."""
+    stressed = IntelSnapshot(global_alert_count=12, conflict_events_active=8,
+                             category_alert_counts={"economy": 6}, market={"equity_vol": 40.0})
+    snaps = iter([stressed, IntelSnapshot(degraded=True), IntelSnapshot()])
+    prov = OverlayProvider(lambda: next(snaps), refresh_seconds=1000.0, journal=False)
+
+    prov.refresh(force=True)
+    before = prov("AAPL")
+    assert before is not None and before.scalar < 0.3 and before.halt_new_entries
+
+    prov.refresh(force=True)                       # every vendor call failed: no readings, capped at 0.6
+    held = prov("AAPL")
+    assert held is not None
+    assert held.scalar == before.scalar            # not loosened to the cap
+    assert held.halt_new_entries                   # still stood down
+    assert any("degraded" in r for r in held.reasons)
+
+    prov.refresh(force=True)                       # a clean calm read replaces it
+    clean = prov("AAPL")
+    assert clean is not None and clean.scalar == 1.0 and not clean.halt_new_entries
+
+
+def test_an_outage_caps_a_calm_overlay_at_the_degraded_cap() -> None:
+    snaps = iter([IntelSnapshot(), IntelSnapshot(degraded=True)])
+    prov = OverlayProvider(lambda: next(snaps), refresh_seconds=1000.0, journal=False)
+    prov.refresh(force=True)
+    prov.refresh(force=True)
+    d = prov("AAPL")
+    assert d is not None and d.scalar == OverlayConfig().degraded_cap == 0.6
+
+
+def test_the_first_read_being_degraded_has_no_prior_to_hold() -> None:
+    prov = OverlayProvider(lambda: IntelSnapshot(degraded=True), refresh_seconds=1000.0, journal=False)
+    prov.refresh(force=True)
+    d = prov("AAPL")
+    assert d is not None and d.scalar == 0.6

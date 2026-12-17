@@ -21,6 +21,8 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from .paths import ledger_dir_for
+
 JOURNALS = ("orders.jsonl", "fills.jsonl", "rejected.jsonl", "cancels.jsonl",
             "paper_orders.jsonl", "paper_fills.jsonl", "paper_equity.csv", "baskets.jsonl",
             "ledger_anchors.jsonl")
@@ -44,7 +46,7 @@ def archive(state_dir: Path, dest_root: Path, *, now: datetime | None = None) ->
     today = now.date().isoformat()
     copied: list[tuple[Path, Path]] = []
 
-    for src in sorted((state_dir / "ledger").glob("*.jsonl")):
+    for src in sorted(ledger_dir_for(state_dir).glob("*.jsonl")):
         if src.name.startswith(today):
             continue
         dst = snap / "ledger" / src.name

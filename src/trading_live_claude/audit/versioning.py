@@ -107,7 +107,7 @@ def gate_thresholds(router: object) -> dict[str, Any]:
         "max_open_positions": getattr(router, "max_open_positions", None),
         "min_ticket_usd": getattr(router, "min_ticket_usd", None),
         "max_round_trip_cost_ratio": getattr(router, "max_round_trip_cost_ratio", None),
-        "cost_model": asdict(cost_model) if is_dataclass(cost_model) else None,
+        "cost_model": asdict(cost_model) if is_dataclass(cost_model) and not isinstance(cost_model, type) else None,
         "max_gross_leverage": getattr(router, "max_gross_leverage", None),
         "max_position_notional_pct": getattr(router, "max_position_notional_pct", None),
         "force_exit_atr_mult": getattr(router, "force_exit_atr_mult", None),

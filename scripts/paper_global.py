@@ -273,7 +273,8 @@ def main() -> None:
     # separate processes writing into one state/ directory, and a shared chain would interleave.
     ledger = None
     if args.audit_ledger:
-        ledger = Ledger(Path(settings.state_dir) / "ledger", stream="global",
+        from trading_live_claude.audit.paths import ledger_dir_for
+        ledger = Ledger(ledger_dir_for(settings.state_dir), stream="global",
                         mode="paper", session_id=getattr(exec_broker, "session_id", None))
         print(f"[global-paper] audit ledger ON -> {ledger.path_for(datetime.now(UTC)).name} "
               f"(verify: python scripts/verify_ledger.py --stream global)", flush=True)

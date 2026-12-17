@@ -6,13 +6,21 @@ For a long position in the underlying, the BSM spectral paper's own underlying-r
 2. a GJR-GARCH(1,1) fit (``bsm_event.fit_gjr``) for the conditional variance, with its
    standardised residuals;
 3. a semi-parametric law for those residuals: empirical body, generalised Pareto tails
-   (``bsm_event.SemiParamGPD``), restandardised to mean 0 and variance 1;
+   (``bsm_event.SemiParamGPD``), restandardised to mean 0 and variance 1. The tail shape is
+   ``xi = 1/tail_k`` when ``tail_k`` is given, else a Hill estimate (the default, see below);
 4. the h-day log-return quantile. For one day it is ``mu + q*sd`` with ``q`` the law's lower
    quantile. For h > 1 the fitted GJR recursion is run h days through draws from that law
    (``bsm_event.horizon_quantiles``): the h-day return mixes over the variance path, and the path
    rises with the path's own losses, so rescaling the 1-day law by ``sqrt(horizon_variance)``
    would understate the tail the model itself implies. The loss fraction at ``level`` is
    ``1 - exp(quantile)``.
+
+**Tail index.** ``tail_k=None`` is the Hill estimate the gate always used. Hill overstates xi, so
+restandardising by the inflated sd squeezes the body and the 99% loss comes out smaller than with
+a lighter fixed tail: Hill's 1-day VaR breached about twice nominal on FRED history and on 37 TSX
+names. The session picks ``k`` per venue from ``spectral_var_tail_k`` (user decision 2026-12-06:
+10 on IB, Hill on Kraken; evidence in ``BSM_Spectral/RECONSTRUCTION.md``), and :meth:`thresholds`
+records it, so a change moves the Router's ``risk_check_version``.
 
 The gate then compares ``shares * entry * loss_fraction`` with ``cap_pct * equity``. When the
 intended size exceeds the cap it returns the largest whole quantity that fits, and the Router trims
@@ -98,9 +106,15 @@ class TailEstimate:
 
 
 def estimate_tail(closes: Sequence[float], *, level: float, horizon_days: int,
-                  tail_frac: float = 0.10, engine: ModuleType | None = None) -> TailEstimate:
-    """The h-day loss fraction at ``level`` for a long unit position, from daily closes."""
+                  tail_frac: float = 0.10, tail_k: float | None = None,
+                  engine: ModuleType | None = None) -> TailEstimate:
+    """The h-day loss fraction at ``level`` for a long unit position, from daily closes.
+
+    ``tail_k`` fixes the GPD tail index (shape ``1/tail_k``) on both tails; None is the Hill
+    estimate."""
     import numpy as np
+
+    _check_tail_k(tail_k)
 
     be = engine or load_engine()
     px = np.asarray([float(c) for c in closes], dtype=float)
@@ -111,7 +125,7 @@ def estimate_tail(closes: Sequence[float], *, level: float, horizon_days: int,
     hvar = float(be.horizon_variance(float(s2[-1]), params, horizon_days))
     if not math.isfinite(hvar) or hvar <= 0:
         raise ValueError(f"GJR horizon variance is not finite and positive ({hvar})")
-    law = be.SemiParamGPD(z, tail_frac=tail_frac)
+    law = be.SemiParamGPD(z, tail_frac=tail_frac, k=tail_k)
     if horizon_days == 1:
         q = float(np.asarray(law.ppf(np.array([1.0 - level])))[0])
         log_q = params.mu + q * math.sqrt(hvar)
@@ -127,22 +141,30 @@ def estimate_tail(closes: Sequence[float], *, level: float, horizon_days: int,
                         xi_lower=float(law.xi_lo), q_level=q, last_close=float(px[-1]))
 
 
+def _check_tail_k(tail_k: float | None) -> None:
+    if tail_k is not None and not (math.isfinite(tail_k) and tail_k > 0):
+        raise ValueError(f"tail_k must be a positive tail index, or None for Hill (got {tail_k})")
+
+
 class SpectralVarGate:
     """Opt-in Router gate. ``closes_for(symbol)`` returns daily closes, oldest first."""
 
     def __init__(self, closes_for: Callable[[str], Sequence[float]], *, cap_pct: float,
                  level: float = 0.99, horizon_days: int = 1, min_returns: int = 500,
-                 tail_frac: float = 0.10, engine_dir: Path = ENGINE_DIR) -> None:
+                 tail_frac: float = 0.10, tail_k: float | None = None,
+                 engine_dir: Path = ENGINE_DIR) -> None:
         if not 0.0 < cap_pct < 1.0:
             raise ValueError("cap_pct is a fraction of equity in (0, 1)")
         if not 0.5 < level < 1.0:
             raise ValueError("level must be in (0.5, 1)")
+        _check_tail_k(tail_k)
         self.closes_for = closes_for
         self.cap_pct = cap_pct
         self.level = level
         self.horizon_days = int(horizon_days)
         self.min_returns = int(min_returns)
         self.tail_frac = tail_frac
+        self.tail_k = None if tail_k is None else float(tail_k)
         self.engine_dir = engine_dir
         self._engine = load_engine(engine_dir)
         self._engine_version = engine_version(engine_dir)
@@ -153,6 +175,7 @@ class SpectralVarGate:
     def thresholds(self) -> dict[str, Any]:
         return {"cap_pct": self.cap_pct, "level": self.level, "horizon_days": self.horizon_days,
                 "min_returns": self.min_returns, "tail_frac": self.tail_frac,
+                "tail_k": self.tail_k,   # None = Hill
                 "engine": f"BSM_Spectral/bsm_event.py@{self._engine_version}"}
 
     def estimate(self, symbol: str) -> TailEstimate:
@@ -164,7 +187,8 @@ class SpectralVarGate:
             self._cache = {k: v for k, v in self._cache.items() if k[0] != symbol}
             self._cache[key] = estimate_tail(closes, level=self.level,
                                              horizon_days=self.horizon_days,
-                                             tail_frac=self.tail_frac, engine=self._engine)
+                                             tail_frac=self.tail_frac, tail_k=self.tail_k,
+                                             engine=self._engine)
         return self._cache[key]
 
     def check(self, symbol: str, *, shares: float, entry: float, equity: float) -> SpectralCheck:
@@ -225,11 +249,12 @@ def closes_from_broker(broker: Any, *, days: int = 1100) -> Callable[[str], list
 
 def attach_spectral_gate(router: Any, broker: Any, *, cap_pct: float | None,
                          level: float = 0.99, horizon_days: int = 1,
-                         min_returns: int = 500) -> SpectralVarGate | None:
+                         min_returns: int = 500,
+                         tail_k: float | None = None) -> SpectralVarGate | None:
     """Turn the gate on for ``router`` when ``cap_pct`` is given; None (the default) leaves it off."""
     if cap_pct is None:
         return None
     gate = SpectralVarGate(closes_from_broker(broker), cap_pct=cap_pct, level=level,
-                           horizon_days=horizon_days, min_returns=min_returns)
+                           horizon_days=horizon_days, min_returns=min_returns, tail_k=tail_k)
     router.spectral_gate = gate
     return gate

@@ -97,7 +97,8 @@ def _session_ledger(settings: object, stream: str, *, mode: str, session_id: str
     import atexit
 
     from .audit.versioning import session_provenance
-    led = Ledger(Path(settings.state_dir) / "ledger", stream=stream, mode=mode,  # type: ignore[attr-defined]
+    from .audit.paths import ledger_dir_for
+    led = Ledger(ledger_dir_for(settings.state_dir), stream=stream, mode=mode,  # type: ignore[attr-defined]
                  session_id=session_id, strict=strict, shared=shared)
     led.append("SESSION_STARTED", session_provenance(argv=sys.argv))
     atexit.register(lambda: led.append("SESSION_STOPPED", {"argv0": sys.argv[0]}))
@@ -141,6 +142,8 @@ _O_BASKET = typer.Option(
 _O_SPECTRAL_CAP = typer.Option(None, help="Spectral VaR gate: cap an entry's tail loss at this fraction of equity.")
 _O_SPECTRAL_LEVEL = typer.Option(None, help="Spectral VaR confidence level.")
 _O_SPECTRAL_HORIZON = typer.Option(None, help="Spectral VaR horizon in days.")
+_O_SPECTRAL_TAIL_K = typer.Option(None, help="Spectral VaR GPD tail index (shape 1/k), or 'hill'. "
+                                                 "Default: spectral_var_tail_k for the venue.")
 _O_FUTURES = typer.Option("", help="IB only: futures roots to resolve as FUT front-month, e.g. 'ES,NQ,GC'.")
 _O_TRANSPORT = typer.Option(
     "auto", help="IB only: auto (each region on the transport ib_access in trading.yaml names), "
@@ -225,7 +228,11 @@ def _run_session(settings, *, iterations: int = 0, **kwargs) -> None:
     except SessionError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=2) from e
-    session.run(iterations)
+    try:
+        session.run(iterations)
+    except SessionError as e:                       # working orders that could not be cancelled at stop
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(code=3) from e
 
 
 def _roots(text: str) -> list[str]:
@@ -395,6 +402,7 @@ def signal(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    spectral_var_tail_k: str = _O_SPECTRAL_TAIL_K,
     card_shim_host: str = _O_CARD_HOST,
     card_attach: bool = _O_CARD_ATTACH,
     warmup_interval: int = _O_WARMUP_INTERVAL,
@@ -478,6 +486,7 @@ def paper(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    spectral_var_tail_k: str = _O_SPECTRAL_TAIL_K,
     futures: str = _O_FUTURES,
     transport: str = _O_TRANSPORT,
     card_shim_host: str = _O_CARD_HOST,
@@ -533,6 +542,7 @@ def live(
     spectral_var_cap: float = _O_SPECTRAL_CAP,
     spectral_var_level: float = _O_SPECTRAL_LEVEL,
     spectral_var_horizon: int = _O_SPECTRAL_HORIZON,
+    spectral_var_tail_k: str = _O_SPECTRAL_TAIL_K,
     futures: str = _O_FUTURES,
     transport: str = _O_TRANSPORT,
     card_shim_host: str = _O_CARD_HOST,

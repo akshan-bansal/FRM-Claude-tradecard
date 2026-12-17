@@ -20,6 +20,7 @@ import atexit
 import contextlib
 import hashlib
 import json
+import math
 import signal
 import sys
 import time
@@ -27,7 +28,7 @@ import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, SupportsFloat, cast
 
 import pandas as pd
 
@@ -37,6 +38,7 @@ from ..analysis.universe import CRYPTO_SLEEVE, validated_for
 from ..analysis.venue_calendar import venue_of
 from ..AQO import PaperRecord, paper_record
 from ..audit.ledger import Ledger
+from ..audit.paths import ledger_dir_for
 from ..audit.versioning import session_provenance
 from ..brokers.base import Broker, BrokerError
 from ..brokers.fresh import guard_feed
@@ -61,6 +63,7 @@ from ..execution.router import (
     RouterMode,
 )
 from ..execution.venue_costs import VenueCostModel
+from ..execution.working_orders import WorkingOrders
 from ..intel.apply import OverlaidBias
 from ..intel.routing import OverlayProvider, PersistenceGate, futures_overrides
 from ..intel.vs_engine import MarketContext, VSInvestmentEngine
@@ -91,7 +94,10 @@ Emit = Callable[[str], object]
 # account's balance and costs, which a real account has for itself; closing the book on stop, because a
 # money session must never liquidate itself; and resuming, because a real book lives at the broker.
 NECESSARY_DIFFERENCES = frozenset({"mode", "money", "stream", "strict_ledger", "paper_equity", "paper_costs",
-                                   "flatten_on_exit", "resume_session"})
+                                   "flatten_on_exit", "resume_session",
+                                   # The user's call, 2026-12-06: forced exits run on paper to gather evidence and
+                                   # stay off for money until that evidence supports it (forced_exits_money).
+                                   "forced_exits"})
 
 # Paper's costs per venue: each venue's own fee shape, execution/venue_costs.py. The slippage on top of
 # crossing the spread is still an assumption, to be replaced by what `trading audit query fill-quality`
@@ -159,6 +165,7 @@ class SessionOptions:
     spectral_var_level: float | None = None
     spectral_var_horizon: int | None = None
     gap_risk_level: float | None = None
+    spectral_var_tail_k: float | str | None = None   # a number, or "hill"; None takes the venue's setting
     paper_equity: float | None = None
     audit_ledger: bool = True
     allow_screened: bool = False
@@ -239,6 +246,10 @@ class SessionPlan:
     spectral_var_horizon: int
     gap_risk_level: float | None
     gap_risk_min_gaps: int
+    spectral_var_tail_k: float | None               # resolved for this venue; None = Hill
+    order_style: str                                # "market", "marketable_limit" or "passive_limit", for this venue
+    passive_rest_polls: int
+    working_order_check_seconds: float
     intel_overlay: bool
     intel_refresh_seconds: float
     hedge_symbol: str
@@ -381,7 +392,8 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         stale_quote={"frozen_s": settings.stale_quote_frozen_s, "max_trade_age_s": settings.stale_quote_max_trade_age_s,
                      "on_stale": settings.on_stale_quote},
         risk_model=policy["risk_model"], heat_aggregation=policy["heat_aggregation"],
-        respect_market_hours=settings.respect_market_hours, forced_exits=policy["forced_exits"],
+        respect_market_hours=settings.respect_market_hours,
+        forced_exits=bool(settings.forced_exits_money if money else settings.forced_exits),
         entry_triggers=dict(policy["entry_triggers"]),
         profit_lock=bool(pick(o.profit_lock, settings.profit_lock)),
         profit_lock_exempt=_names(pick(o.profit_lock_exempt, settings.profit_lock_exempt)),
@@ -406,6 +418,10 @@ def plan_session(settings: Any, *, venue: str, mode: RouterMode, symbols: Sequen
         spectral_var_horizon=int(pick(o.spectral_var_horizon, settings.spectral_var_horizon)),
         gap_risk_level=pick(o.gap_risk_level, settings.gap_risk_level),
         gap_risk_min_gaps=int(settings.gap_risk_min_gaps),
+        spectral_var_tail_k=resolve_tail_k(o.spectral_var_tail_k, settings.spectral_var_tail_k, venue),
+        order_style=str(settings.order_style.get(venue, "market")),
+        passive_rest_polls=int(settings.passive_rest_polls),
+        working_order_check_seconds=float(settings.working_order_check_seconds),
         intel_overlay=bool(pick(o.intel_overlay, settings.intel_overlay)),
         intel_refresh_seconds=float(pick(o.intel_refresh, settings.intel_refresh_seconds)),
         hedge_symbol="UUP" if o.hedge else (settings.hedge_symbol if o.hedge is None else ""),
@@ -534,13 +550,13 @@ def intel_overlay_hooks(settings: Any, refresh_seconds: float = 900.0,
                         background: bool = True, emit: Emit = _quiet) -> tuple[Any, Any]:
     """``(overlay_for, interpret_for)`` over one WorldMonitor provider; ``(None, None)`` without a key.
 
-    Both only de-risk new entries and neither touches exits. The overlay trims; at the default floor
-    (0.25) its halt threshold (0.20) cannot be reached, so it does not stand a class down.
+    Both only de-risk new entries and neither touches exits. The overlay trims, and its halt is live: the
+    floor is 0.05 under a 0.20 halt threshold (set by the user, 2026-12-06), so a class whose gates compound
+    to 0.20 or less stands down.
 
-    An outage fails open and can loosen the trim. When every vendor call fails the snapshot is
-    degraded and its class scalars rest on no readings, so 0.25 under stress becomes the 0.80 cap.
-    The last good read is kept only when the fetch itself raises, and there is no overlay before the
-    first read.
+    An outage can only tighten it. A degraded read rests on missing readings, so each class takes the
+    lower of the 0.60 cap and the previous read's scalar, and stays halted if it was. The first read has no
+    prior, and there is no overlay before it.
 
     With ``background`` the provider reads once now and then refreshes on its own thread, so a slow
     vendor cannot hold up a poll and the exits in it.
@@ -803,7 +819,7 @@ def alert_emitter(alerter: Alerter, book: StrategyBook, *, label: str = "", curr
                                    poll_count=ev.poll_count, wf_record=validated_for(ev.symbol),
                                    live_params=running_params(book.strategy_for(ev.symbol)))
         elif ev.kind == "exit":
-            shares = float(ev.detail.get("shares", 0)) if isinstance(ev.detail, dict) else 0.0
+            shares = float(cast(SupportsFloat, ev.detail.get("shares", 0))) if isinstance(ev.detail, dict) else 0.0
             message = format_exit(strategy_name=book.name_for(ev.symbol), symbol=ev.symbol,
                                   price=ev.price, shares=shares,
                                   detail=ev.detail if isinstance(ev.detail, dict) else None)
@@ -861,10 +877,23 @@ class Session:
             self._run_one_shots()
             self.monitor.run_forever(max_iterations=iterations or None)
         finally:
+            survivors = self._cancel_working()
             if self.keepalive is not None:
                 self.keepalive.stop()
             if hasattr(self.feed, "close"):
                 self.feed.close()
+        if survivors:
+            raise SessionError(f"working orders still open at the broker, cancel them by hand: {survivors}")
+
+    def _cancel_working(self) -> list[int]:
+        """Cancel every resting order. A survivor is a failed (non-zero) exit; the kill-sentinel stays as it is."""
+        manager = getattr(self.router, "working", None)
+        if manager is None:
+            return []
+        survivors = manager.stop_and_cancel_all()
+        if survivors:
+            self.emit(f"CANCEL_FAILED for order(s) {survivors}: they may still be working at the broker.")
+        return list(survivors)
 
 
 def _open_ledger(settings: Any, plan: SessionPlan, session_id: str | None,
@@ -875,7 +904,7 @@ def _open_ledger(settings: Any, plan: SessionPlan, session_id: str | None,
     if session_id is None and plan.mode == "autonomous":
         # A money AQO run has no simulated book to name it; AQO.paper_record needs an id to bracket the run.
         session_id = uuid.uuid4().hex
-    led = Ledger(Path(settings.state_dir) / "ledger", stream=plan.stream, mode=plan.mode, session_id=session_id,
+    led = Ledger(ledger_dir_for(settings.state_dir), stream=plan.stream, mode=plan.mode, session_id=session_id,
                  strict=plan.strict_ledger)
     led.append("SESSION_STARTED", session_provenance(argv=sys.argv))
     led.append("SESSION_PLAN", {"fingerprint": plan.fingerprint(), "plan": plan.to_dict(),
@@ -1074,13 +1103,26 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         emit(f"basket gate ON: entries need a card-signed {_BASKET_VENUES[plan.venue]} basket "
              "(python scripts/basket.py status).")
     spectral = attach_spectral_gate(router, feed, cap_pct=plan.spectral_var_cap, level=plan.spectral_var_level,
-                                    horizon_days=plan.spectral_var_horizon)
+                                    horizon_days=plan.spectral_var_horizon, tail_k=plan.spectral_var_tail_k)
     if spectral is not None:
         emit(f"spectral VaR gate ON: {spectral.thresholds()}")
     gap = attach_gap_gate(router, feed, level=plan.gap_risk_level, risk_pct=settings.risk_pct_per_trade,
                           min_gaps=plan.gap_risk_min_gaps)
     if gap is not None:
         emit(f"gap-risk gate ON: {gap.thresholds()}")
+    if plan.order_style != "market":
+        try:
+            router.set_order_styles({router.default_broker: plan.order_style},
+                                    cap_ratio=0.5 * float(plan.limits.get("max_round_trip_cost_ratio", 0.0)))
+        except ValueError as e:
+            raise SessionError(f"order_style {plan.order_style!r} on {plan.venue}: {e}") from e
+        emit(f"order style: {plan.order_style} on {plan.venue} (entries only; cap {router.limit_cap_ratio:.4%} through the decision price).")
+        if plan.order_style == "passive_limit":
+            router.working = WorkingOrders(router, rest_polls=plan.passive_rest_polls,
+                                           interval_seconds=plan.working_order_check_seconds)
+            router.working.start()
+            emit(f"working orders: rest {plan.passive_rest_polls} checks of {plan.working_order_check_seconds:g}s, "
+                 "then cross inside the signed worst price; cancelled at stop.")
     router.price_currency = plan.account_currency
     sizing_policy = _sizing_policy(plan, feed, router, state_dir, session_id, rates, emit)
     monitor_ref: list[LiveMonitor] = []
@@ -1139,7 +1181,7 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         oversold_entry_only=set(plan.oversold_entry_only),
         parallel_sizing=plan.parallel_sizing, mute_symbols=set(plan.mute_alerts),
         forward_read_shadow=_forward_read_shadow(plan, emit),
-        **monitor_policy(settings),
+        **{**monitor_policy(settings), "forced_exits": plan.forced_exits},
     )
     monitor_ref.append(monitor)
     emit(f"{label} {plan.mode} on {plan.venue}: {len(symbols)} symbols, plan {plan.fingerprint()}.")
@@ -1148,9 +1190,12 @@ def build_session(settings: Any, plan: SessionPlan, *, feed: Broker, book: Strat
         emit(f"    {sym:>12} <- {book.name_for(sym)}")
     if ledger is not None:
         emit(f"audit ledger ON: {ledger.dir} stream {plan.stream}")
-    return Session(plan=plan, monitor=monitor, router=router, exec_broker=exec_broker, market=market,
-                   ledger=ledger, feed=feed, keepalive=keepalive, close_symbols=tuple(close_symbols),
-                   trim_to_slots=trim_to_slots, emit=emit)
+    session = Session(plan=plan, monitor=monitor, router=router, exec_broker=exec_broker, market=market,
+                      ledger=ledger, feed=feed, keepalive=keepalive, close_symbols=tuple(close_symbols),
+                      trim_to_slots=trim_to_slots, emit=emit)
+    if getattr(router, "working", None) is not None:
+        monitor.before_exit = session._cancel_working        # before the flatten, so nothing fills behind it
+    return session
 
 
 def start_session(settings: Any, *, venue: str, mode: RouterMode, symbols: str | Sequence[str] | None = None,
@@ -1245,6 +1290,9 @@ def add_session_args(ap: argparse.ArgumentParser) -> None:
                     help="Quantile of adverse close-to-open gaps entries are sized for. Default from trading.yaml.")
     ap.add_argument("--spectral-var-horizon", dest="spectral_var_horizon", type=int, default=None,
                     help="VaR horizon in trading days.")
+    ap.add_argument("--spectral-var-tail-k", dest="spectral_var_tail_k", default=None,
+                    help="GPD tail index for this run (shape 1/k), e.g. 10, or 'hill' for the Hill estimate. "
+                         "Default: spectral_var_tail_k for the venue in trading.yaml.")
     ap.add_argument("--flatten-on-exit", dest="flatten_on_exit", action=bool_flag, default=None,
                     help="PAPER ONLY. Close every open position through the Router when the session stops. To stop "
                          "cleanly, touch state/STOP_<session_id>; a hard kill skips this.")
@@ -1275,6 +1323,22 @@ def add_session_args(ap: argparse.ArgumentParser) -> None:
                     help="PAPER ONLY, one-shot. Trim every holding by the same factor to make room for free slots.")
 
 
+def resolve_tail_k(flag: float | str | None, by_venue: Mapping[str, float | None], venue: str) -> float | None:
+    """The spectral gate's tail index for ``venue``: the run's flag, else the venue's setting. None = Hill."""
+    if flag is None:
+        k = by_venue.get(venue)
+        return None if k is None else float(k)
+    if isinstance(flag, str) and flag.strip().lower() == "hill":
+        return None
+    try:
+        k = float(flag)
+    except (TypeError, ValueError):
+        raise SessionError(f"--spectral-var-tail-k takes a positive number or 'hill', got {flag!r}") from None
+    if not (math.isfinite(k) and k > 0):
+        raise SessionError(f"--spectral-var-tail-k takes a positive number or 'hill', got {flag!r}")
+    return k
+
+
 def options_from_args(args: argparse.Namespace, *, level: bool | None = None) -> SessionOptions:
     return SessionOptions(interval=args.interval, level=level, intel_overlay=args.intel_overlay,
                           require_card=args.require_card, card_shim_port=args.card_shim_port,
@@ -1282,6 +1346,7 @@ def options_from_args(args: argparse.Namespace, *, level: bool | None = None) ->
                           require_basket=args.require_basket, spectral_var_cap=args.spectral_var_cap,
                           spectral_var_level=args.spectral_var_level, spectral_var_horizon=args.spectral_var_horizon,
                           gap_risk_level=args.gap_risk_level,
+                          spectral_var_tail_k=args.spectral_var_tail_k,
                           paper_equity=args.paper_equity, audit_ledger=args.audit_ledger,
                           flatten_on_exit=args.flatten_on_exit, warmup_interval=args.warmup_interval,
                           warmup_minutes=args.warmup_minutes, parallel_sizing=args.parallel_sizing,

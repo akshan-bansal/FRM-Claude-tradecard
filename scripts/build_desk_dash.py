@@ -338,7 +338,8 @@ def integrity_model(state: Path, orders: list[dict[str, Any]]) -> dict[str, Any]
     panel shows those results and nothing else. A stream that fails is shown failing, with the
     reason. Journals from before the ledger stay plain appends and are not claimed as intact.
     """
-    ledger_dir = state / "ledger"
+    from trading_live_claude.audit.paths import ledger_dir_for
+    ledger_dir = ledger_dir_for(state)
     ledger_files = sorted(p.name for p in ledger_dir.glob("*.jsonl")) if ledger_dir.is_dir() else []
     chains = ledger_chains(ledger_dir) if ledger_files else []
     rejected = read_jsonl(state / "rejected.jsonl")

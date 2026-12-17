@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Protocol, runtime_checkable
 
-from .models import Account, Candle, Order, Position, Quote
+from .models import Account, Candle, Order, OrderStatus, Position, Quote
 
 
 class BrokerError(Exception):
@@ -58,3 +58,7 @@ class Broker(Protocol):
     def place_order(self, order: Order) -> Order: ...
 
     def cancel_order(self, account_number: str, order_id: int) -> None: ...
+
+    def order_status(self, account_number: str, order_id: int) -> OrderStatus:
+        """Where an order stands. A broker that cannot say answers ``unknown``, which the manager never treats as filled."""
+        return OrderStatus(state="unknown")

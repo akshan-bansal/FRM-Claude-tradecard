@@ -1,9 +1,9 @@
 """Tests for IBBroker's news surface + its round-trip through intel.graph.
 
-Covers what can be exercised without a running TWS / IB Gateway or ib_insync installed:
+Covers what can be exercised without a running TWS / IB Gateway or ib_async installed:
 
 * the module-level record projection (``_news_tick_to_record``),
-* buffer semantics (subscribe/drain/dedup) via a fake ib_insync module,
+* buffer semantics (subscribe/drain/dedup) via a fake ib_async module,
 * the end-to-end fixture → ``event_records_to_edges`` → ``append_edges`` round-trip
   landing the expected predicates in a temp graph journal file.
 
@@ -92,7 +92,7 @@ _FakeNewsTick = namedtuple(
 
 
 class _FakeEvent:
-    """Minimal stand-in for ib_insync's Event class — supports += to add handlers."""
+    """Minimal stand-in for ib_async's Event class — supports += to add handlers."""
 
     def __init__(self) -> None:
         self.handlers: list = []
@@ -107,7 +107,7 @@ class _FakeEvent:
 
 
 class _FakeIB:
-    """Fake ib_insync.IB just for the news surface. reqMktData records calls; the rest
+    """Fake ib_async.IB just for the news surface. reqMktData records calls; the rest
     is a no-op. tickNewsEvent is where the test fires simulated NewsTicks."""
 
     def __init__(self) -> None:
@@ -121,7 +121,7 @@ class _FakeIB:
 
     def reqMktData(self, contract, ticks, snapshot, regulatorySnapshot):
         self.reqMktData_calls.append((contract, ticks, snapshot, regulatorySnapshot))
-        return object()          # ib_insync returns a Ticker; we don't use it
+        return object()          # ib_async returns a Ticker; we don't use it
 
     def reqNewsBulletins(self, all_msgs: bool) -> None:
         self.reqNewsBulletins_called_with = all_msgs
@@ -142,7 +142,7 @@ def _install_fake_ib(monkeypatch: pytest.MonkeyPatch, fake_ib: _FakeIB) -> None:
     def _stock(symbol, exchange, currency):
         return SimpleNamespace(symbol=symbol, exchange=exchange, currency=currency)
     fake_module = SimpleNamespace(IB=lambda: fake_ib, Stock=_stock)
-    monkeypatch.setitem(sys.modules, "ib_insync", fake_module)
+    monkeypatch.setitem(sys.modules, "ib_async", fake_module)
 
 
 def _make_broker(monkeypatch: pytest.MonkeyPatch) -> tuple[IBBroker, _FakeIB]:

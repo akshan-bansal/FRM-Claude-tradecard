@@ -124,6 +124,40 @@ The h-day forecasts rescaled one 1-day draw by √`horizon_variance`. That keeps
 
 The path forecasts therefore enter the forward journal as challengers (`gpd-path`, `fhs-path`, `spectral-path`; cross `gpd-path`, `fhs-path`), by dated amendment. They do not replace the pre-registered models.
 
+## The VaR gate's tail index (2026-12-06)
+
+The trading repo's spectral VaR gate (`src/trading_live_claude/risk/spectral_var.py`) built `SemiParamGPD` with no `k`, so it ran on Hill. It now takes `tail_k`, recorded in its thresholds, so a change moves the Router's `risk_check_version`. **The user chose the defaults per venue: k = 10 on IB, Hill on Kraken** (`spectral_var_tail_k` in `trading.yaml`, `--spectral-var-tail-k` for one run). The gate stays off unless `spectral_var_cap` is set.
+
+**Evidence.** `python scripts/spectral_tail_k_wf.py --panel <closes.parquet> [--horizon h] [--ks hill,10]`, from the repo root. FRED was unreachable in the session that ran this, so it used the close panels committed under `reports/`, not this folder's data:
+- 37 TSX names, 2020-08 to 2026-08, with 955 one-day windows each.
+- 19 Kraken coins, 2024-09 to 2026-09, with 215 windows each.
+
+Each symbol's test windows are split in time. k is chosen on the first half by the Kupiec LR summed over symbols and levels, then judged on the second half. Names in one market move together, so the pooled rate is not an independent-sample statistic; the per-name Kupiec counts sit beside it.
+
+Held-out 1-day breach % at 95 / 97.5 / 99% (nominal 5 / 2.5 / 1):
+
+| Book | Hill | k = 10 | 99% Kupiec rejects, Hill → 10 |
+|---|---|---|---|
+| TSX equities (tuning picked 10 of {3, 4, 6, 10, Hill}) | 8.27 / 4.65 / 1.99 | 5.34 / 2.83 / 1.38 | 16/37 → 6/37 |
+| Crypto (tuning picked Hill) | 6.15 / 2.75 / 0.79 | 2.51 / 1.18 / 0.39 | 0/19 → 0/19 |
+
+- **Not weaker than Hill.** k = 10's 1-day 99% VaR was at least Hill's on every held-out window in both books. The synthetic test `test_hill_understates_the_99pct_loss_against_k10_on_the_synthetic_market` pins why a heavier tail index gives a smaller loss here: restandardising by the inflated sd squeezes the body.
+- **Done-when, partly met.** The 1-day 99% breach rate is not inside the Kupiec band for every equity name on held-out windows: 6 of 37 still reject at k = 10.
+- **Crypto is thin.** 215 test days is about two expected breaches per coin at 99%. On the FRED Bitcoin and Ether series above, Hill under-covered instead. That is why the choice is the user's and revisitable, not a finding.
+
+Multi-day, held-out (`path` is the gate's method above one day), 99% breach %:
+
+| Book | 5-day Hill / k = 10 | 10-day Hill / k = 10 |
+|---|---|---|
+| TSX equities (191 / 95 windows per name) | 2.11 / 1.68 | 1.50 / 1.15 |
+| Crypto (43 / 21 windows per coin) | 0.00 / 0.00 | 0.00 / 0.00 |
+
+- On equities k = 10 moves every level toward nominal at both horizons, and the 99% Kupiec rejects drop from 6/37 to 1/37 at 5 days.
+- The path VaR at k = 10 was at least Hill's on about 94% of held-out windows, not all: path simulation adds noise. No name had a lower mean VaR than Hill.
+- The crypto horizons are too short to judge.
+
+**Still open:** rerun the 1-day choice on FRED's SPX, DJIA, BTC and ETH with this script's split, which needs a closes parquet built from `data/`. If Hill under-covers crypto there again, revisit Kraken's Hill default.
+
 ## Choices made where the paper is silent
 
 - **Skew sign.** The smile is σ_K = v − β ln(F/K), exactly as the paper writes it, so equity skew needs β < 0. The default is −0.3.

@@ -193,7 +193,10 @@ class GraphStore:
         """Counts only: how many edges are held, and how many no view can ever show."""
         total, undated, first, last = self._conn.execute(
             "SELECT COUNT(*), SUM(as_of_us IS NULL), MIN(as_of_us), MAX(as_of_us) FROM edges").fetchone()
-        to_iso = lambda us: None if us is None else (_EPOCH + us * _MICROSECOND).isoformat()  # noqa: E731
+
+        def to_iso(us: int | None) -> str | None:
+            return None if us is None else (_EPOCH + us * _MICROSECOND).isoformat()
+
         return {"edges": total, "undated": undated or 0, "first_as_of": to_iso(first), "last_as_of": to_iso(last)}
 
 

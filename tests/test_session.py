@@ -74,10 +74,11 @@ def test_a_money_plan_differs_from_paper_only_where_it_must(venue: str) -> None:
     {"max_open_positions": 2}, {"min_ticket_usd": 500.0}, {"max_gross_leverage": 0.5},
     {"max_position_notional_pct": 0.1}, {"force_exit_atr_mult": 2.0}, {"on_size_cap_breach": "reject"},
     {"risk_pct_per_trade": 0.005}, {"risk_model": "atr"}, {"heat_aggregation": "sum"},
-    {"respect_market_hours": False}, {"forced_exits": True}, {"entry_triggers": {"AAA": "both"}},
+    {"respect_market_hours": False}, {"entry_triggers": {"AAA": "both"}},
     {"poll_interval_seconds": 60}, {"intel_overlay": False}, {"intel_refresh_seconds": 120.0},
     {"require_card": True}, {"card_ttl_seconds": 30.0}, {"require_basket": True}, {"spectral_var_cap": 0.005},
-    {"spectral_var_level": 0.95}, {"spectral_var_horizon": 5}, {"hedge_symbol": "UUP"},
+    {"spectral_var_level": 0.95}, {"spectral_var_horizon": 5}, {"spectral_var_tail_k": {"ib": 6.0}},
+    {"hedge_symbol": "UUP"},
     {"profit_lock": True}, {"profit_lock_exempt": ""}, {"candle_exit": True}, {"candle_exit_exempt": "bollinger"},
     {"overbought_exit": True}, {"overbought_exit_exempt": "bollinger"}, {"oversold_entry": True},
     {"oversold_entry_only": "bollinger"}, {"parallel_sizing": False}, {"sizing_v2": False}, {"mute_alerts": "AAA"},
@@ -95,6 +96,20 @@ def test_every_knob_reaches_paper_and_money_alike(knob: dict[str, Any]) -> None:
     assert plan_differences(base, paper), f"{knob} changed nothing"
     assert paper.fingerprint() == money.fingerprint()
     assert base.fingerprint() != paper.fingerprint()
+
+
+def test_forced_exits_run_on_paper_and_stay_off_for_money_until_asked() -> None:
+    """The user's call, 2026-12-06: on for paper to gather evidence, off for money."""
+    settings = _settings(forced_exits=True)
+    assert _plan(settings, mode="paper").forced_exits is True
+    assert _plan(settings, mode="live").forced_exits is False
+    assert _plan(settings, mode="autonomous").forced_exits is False
+    assert _plan(settings, mode="autonomous", rehearsal=True).forced_exits is True      # a rehearsal is simulated
+    assert "forced_exits" in NECESSARY_DIFFERENCES
+    both = _settings(forced_exits=True, forced_exits_money=True)
+    assert _plan(both, mode="live").forced_exits is True
+    # Whatever differs, the rest of the plan is still one build.
+    assert _plan(settings, mode="paper").fingerprint() == _plan(settings, mode="live").fingerprint()
 
 
 def test_the_fingerprint_ignores_only_what_has_to_differ() -> None:
@@ -475,3 +490,35 @@ def test_paper_orders_do_not_spend_the_autonomous_budget(tmp_path: Path) -> None
     snap = DailyBudget(tmp_path, mode="autonomous").snapshot()
     assert snap.trades_today == 2 and snap.notional_today_usd == 200.0     # an unlabelled row still counts
     assert DailyBudget(tmp_path).snapshot().trades_today == 3
+
+
+# ---------------------------------------------------------------- spectral tail index per venue
+
+def test_the_tail_index_defaults_to_10_on_ib_and_hill_on_kraken() -> None:
+    """User decision 2026-12-06, from the held-out walk-forward in NEXT_SESSION.md section 12.1."""
+    assert _plan(_settings(), venue="ib").spectral_var_tail_k == 10.0
+    assert _plan(_settings(), venue="kraken").spectral_var_tail_k is None
+
+
+def test_a_venue_left_out_of_the_tail_index_map_uses_hill() -> None:
+    assert _plan(_settings(spectral_var_tail_k={"kraken": 6.0}), venue="ib").spectral_var_tail_k is None
+
+
+@pytest.mark.parametrize(("flag", "want"), [("4", 4.0), (6.0, 6.0), ("hill", None), ("HILL", None)])
+def test_the_tail_index_flag_overrides_the_venue_for_one_run(flag: Any, want: float | None) -> None:
+    for venue in VENUES:
+        for mode in ("paper", "live"):
+            plan = _plan(_settings(), venue=venue, mode=mode, options=SessionOptions(spectral_var_tail_k=flag))
+            assert plan.spectral_var_tail_k == want
+
+
+@pytest.mark.parametrize("flag", ["0", "-2", "nan", "inf", "ten"])
+def test_a_bad_tail_index_flag_refuses_the_session(flag: str) -> None:
+    with pytest.raises(sess.SessionError, match="tail-k"):
+        _plan(_settings(), options=SessionOptions(spectral_var_tail_k=flag))
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan")])
+def test_a_bad_tail_index_in_the_yaml_is_refused(bad: float) -> None:
+    with pytest.raises(ValueError, match="spectral_var_tail_k"):
+        _settings(spectral_var_tail_k={"ib": bad})

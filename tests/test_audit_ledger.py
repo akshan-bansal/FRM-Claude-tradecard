@@ -261,3 +261,129 @@ def test_a_broken_ledger_never_breaks_a_trade(tmp_path: Path, monkeypatch) -> No
     order = router.submit(_intent(), equity=100_000.0, existing_risk=0.0, open_positions=0)
     assert order is not None                              # the trade still happened
     assert led.rows() == []                               # and the loss of the record is visible
+
+
+# ---------------------------------------------------------------- the monotonic clock beside ts (phase 8, decision 3)
+
+
+def test_every_row_carries_the_monotonic_clock_and_still_verifies(tmp_path: Path) -> None:
+    from trading_live_claude.audit.ledger import read_stream, verify_chain
+    led = _ledger(tmp_path)
+    a, b = led.append("RISK_CHECK", {"x": 1}), led.append("RISK_CHECK", {"x": 2})
+    assert a is not None and b is not None
+    assert b["clock"]["mono_ns"] > a["clock"]["mono_ns"] and b["clock"]["run"] == a["clock"]["run"]
+    assert a["clock"]["at_supplied"] is False
+    assert verify_chain([r for p in sorted(tmp_path.glob("*.jsonl")) for r in read_stream(p)])[0]
+
+
+def test_a_wall_clock_step_inside_a_run_is_reported(tmp_path: Path) -> None:
+    from trading_live_claude.audit.ledger import clock_jumps
+    led = _ledger(tmp_path)
+    rows = [r for r in (led.append("RISK_CHECK", {"i": i}) for i in range(3)) if r is not None]
+    assert clock_jumps(rows) == []
+    stepped = [dict(r) for r in rows]
+    stepped[2]["ts"] = (datetime.fromisoformat(rows[2]["ts"]) - timedelta(hours=6)).isoformat()
+    found = clock_jumps(stepped)
+    assert found and found[0]["to_seq"] == rows[2]["seq"] and found[0]["wall_s"] < -3600
+
+
+def test_backfilled_rows_and_rows_without_a_clock_are_not_judged(tmp_path: Path) -> None:
+    from trading_live_claude.audit.ledger import clock_jumps
+    led = _ledger(tmp_path)
+    past = datetime.now(UTC) - timedelta(days=30)
+    rows = [r for r in (led.append("RISK_CHECK", {"i": 0}), led.append("RISK_CHECK", {"i": 1}, at=past),
+                        led.append("RISK_CHECK", {"i": 2})) if r is not None]
+    assert clock_jumps(rows) == []
+    old = [{k: v for k, v in r.items() if k != "clock"} for r in rows]
+    assert clock_jumps(old) == []
+
+
+def test_two_writer_runs_are_never_compared_with_each_other(tmp_path: Path) -> None:
+    from trading_live_claude.audit.ledger import clock_jumps
+    first = _ledger(tmp_path).append("RISK_CHECK", {})
+    second = _ledger(tmp_path).append("RISK_CHECK", {})
+    assert first is not None and second is not None and first["clock"]["run"] != second["clock"]["run"]
+    assert clock_jumps([first, second]) == []
+
+
+# ---------------------------------------------------------------- sealing closed days (phase 8, decision 2)
+
+
+def _day_file(root: Path, day: str, stream: str = "test") -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    p = root / f"{day}.{stream}.jsonl"
+    p.write_text("{}\n", encoding="utf-8")
+    return p
+
+
+def test_sealing_makes_closed_days_read_only_and_leaves_today_writable(tmp_path: Path) -> None:
+    import os
+    from datetime import date
+
+    from trading_live_claude.audit.anchor import seal_closed_days
+    root = tmp_path / "ledger"
+    old, today = _day_file(root, "2026-12-01"), _day_file(root, "2026-12-06")
+    sealed = seal_closed_days(root, today=date(2026, 12, 6))
+    assert sealed == [old]
+    assert not os.access(old, os.W_OK) or os.geteuid() == 0     # root bypasses the permission bit; the mode still shows it
+    assert old.stat().st_mode & 0o222 == 0 and today.stat().st_mode & 0o200
+    assert seal_closed_days(root, today=date(2026, 12, 6)) == []      # idempotent
+
+
+def test_a_sealed_day_cannot_be_appended_to_by_a_strict_writer(tmp_path: Path) -> None:
+    import os
+    from datetime import date
+
+    from trading_live_claude.audit.anchor import seal_closed_days
+    if os.geteuid() == 0:
+        pytest.skip("root ignores the read-only bit")
+    led = _ledger(tmp_path, strict=True)
+    past = datetime.now(UTC) - timedelta(days=3)
+    led.append("RISK_CHECK", {"i": 0}, at=past)
+    seal_closed_days(tmp_path / "ledger", today=date.today())
+    with pytest.raises(OSError):
+        led.append("RISK_CHECK", {"i": 1}, at=past)
+
+
+def test_files_that_are_not_day_files_are_left_alone(tmp_path: Path) -> None:
+    from datetime import date
+
+    from trading_live_claude.audit.anchor import seal_closed_days
+    root = tmp_path / "ledger"
+    root.mkdir()
+    odd = root / "notes.jsonl"
+    odd.write_text("x", encoding="utf-8")
+    assert seal_closed_days(root, today=date(2026, 12, 6)) == [] and odd.stat().st_mode & 0o200
+
+
+# ---------------------------------------------------------------- the ledger's location (phase 8, decision 2c)
+
+
+def test_the_ledger_dir_defaults_to_state_ledger_and_follows_the_setting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from trading_live_claude.audit.paths import ledger_dir_for
+    from trading_live_claude.config import get_settings
+
+    class _S:
+        state_dir = tmp_path / "state"
+        ledger_dir = ""
+    monkeypatch.setattr("trading_live_claude.config.get_settings", lambda: _S)
+    assert ledger_dir_for(_S.state_dir) == _S.state_dir / "ledger"
+    _S.ledger_dir = str(tmp_path / "nas" / "ledger")
+    assert ledger_dir_for(_S.state_dir) == tmp_path / "nas" / "ledger"
+    assert ledger_dir_for(tmp_path / "other") == tmp_path / "other" / "ledger"     # a different state dir keeps its own
+    assert get_settings is not None
+
+
+def test_moving_the_ledger_copies_verifies_and_deletes_nothing(tmp_path: Path) -> None:
+    from trading_live_claude.audit.paths import copy_ledger
+    led = _ledger(tmp_path)
+    _fill(led, 4)
+    src, dest = tmp_path / "ledger", tmp_path / "nas" / "ledger"
+    before = sorted(p.name for p in src.glob("*.jsonl"))
+    res = copy_ledger(src, dest)
+    assert res["verified"] is True and res["copied"] == len(before)
+    assert sorted(p.name for p in src.glob("*.jsonl")) == before and sorted(p.name for p in dest.glob("*.jsonl")) == before
+    with pytest.raises(ValueError, match="already holds"):
+        copy_ledger(src, dest)
+    with pytest.raises(ValueError, match="destination is the source"):
+        copy_ledger(src, src)

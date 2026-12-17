@@ -69,6 +69,7 @@ from .router import OrderIntent
 # 1.1.0 (2026-12-04): GET /v1/intents/pending takes optional `since` and `limit` and answers with
 # `cursor` and `more` beside `prompts`. Additive: a 1.0 client sends neither and is served as before.
 SPEC_VERSION = "1.1.0"
+# 1.1.0 also: an optional tenth canonical field, the limit of a marketable_limit entry.
 DEFAULT_DESK_PAGE = Path(__file__).resolve().parents[3] / "pwa" / "desk.html"
 DEFAULT_HUD_PAGE = Path(__file__).resolve().parents[3] / "OS-InvestmentIntelligenceDashboard" / "Port.os Desktop.html"
 

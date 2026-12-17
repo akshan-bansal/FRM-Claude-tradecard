@@ -35,6 +35,7 @@ class TimeInForce(StrEnum):
     DAY = "Day"
     GTC = "GoodTillCanceled"
     GTD = "GoodTillDate"
+    IOC = "IOC"      # immediate-or-cancel: fill what the limit allows now, cancel the rest (marketable_limit)
 
 
 class Account(BaseModel):
@@ -145,6 +146,21 @@ class Order(BaseModel):
     # The broker's own order reference when it is not an integer (a Kraken txid). ``id`` stays the
     # integer handle the journals use; this is what a cancel or an execution lookup needs.
     broker_ref: str | None = Field(default=None, exclude=True)
+
+
+class OrderStatus(BaseModel):
+    """Where a placed order stands at the broker, read back by the working-order manager.
+
+    ``state`` is ``working`` (still live), ``filled`` (nothing remains), ``cancelled`` (dead, with whatever filled
+    before it), or ``unknown`` (the broker could not say: never read as filled or as gone).
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    state: Literal["working", "filled", "cancelled", "unknown"]
+    filled_qty: float = 0.0
+    remaining_qty: float = 0.0
+    avg_price: float | None = None
 
 
 class Execution(BaseModel):

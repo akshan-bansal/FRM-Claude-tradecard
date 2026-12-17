@@ -272,6 +272,9 @@ def _fold(folded: dict[str, dict[str, Any]], stream: str, row: dict[str, Any]) -
         cur["broker_order_id"] = _as_text(row.get("broker_order_id"))
         if payload.get("requested_shares") is not None:
             cur["requested_shares"] = payload["requested_shares"]
+    elif event == "ORDER_UNFILLED":
+        cur["outcome"] = "unfilled"
+        cur["filled_shares"] = 0
     elif event == "BROKER_ERROR":
         # Not terminal: the broker may have taken the order before the error. The intent stays
         # without a terminal event, so dangling_submissions() reports it.

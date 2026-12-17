@@ -116,6 +116,9 @@ spectral_var_level: 0.99
 spectral_var_horizon: 1
 gap_risk_level: 0.99              # size entries for this quantile of close-to-open gaps; null = off
 gap_risk_min_gaps: 250
+spectral_var_tail_k:              # GPD tail index per venue; null or left out = Hill (NEXT_SESSION.md 12.1)
+  ib: 10
+  kraken: null
 hedge_symbol: ""                  # UUP runs the dollar-hedge overlay
 # Set this to the money you plan to trade: rounding, the minimum ticket and fees all scale with it.
 paper_starting_equity: 100000
@@ -126,9 +129,12 @@ paper_costs: {}
 ib_auto_confirm_prompts: false    # off: an IB warning prompt rejects the order
 # Skip a symbol while its venue is outside regular hours. No holiday calendar: a holiday reads as open.
 respect_market_hours: true
-# Act on Router.check_forced_exits. Off by default: it sends SELL orders with no strategy signal behind
-# them. force_exit_atr_mult sets how far a position may fall first.
-forced_exits: false
+# Act on Router.check_forced_exits: it sends SELL orders with no strategy signal behind them.
+# force_exit_atr_mult sets how far a position may fall first. Paper and money are set apart on purpose
+# (user's call, 2026-12-06): on for paper to gather evidence, off for money until the risk-guard report
+# (scripts/risk_guard_analysis.py) supports turning it on. Money is live and the autonomous daemon.
+forced_exits: true
+forced_exits_money: false
 # Per-symbol entry channels for strategies that emit entry_level: event | level | both.
 # A symbol not named takes its strategy family's default (only bollinger acts on level by default).
 entry_triggers: {}
@@ -154,3 +160,19 @@ data_cache_dir: data/cache
 last_tune:
   ran_at: ""
   scoreboard: []
+
+# Where the audit ledger is written. Empty = state/ledger. Move it off state/ (user's call, 2026-12-06): run
+# `trading audit move-ledger <dir>` (copies, verifies, deletes nothing), then set the directory here. A live
+# or autonomous session needs it writable and stops if it is not (a NAS that is not mounted).
+ledger_dir: ""
+
+# Order style per venue: market (default) or marketable_limit. An entry under marketable_limit is an IOC limit at the
+# decision price moved HALF of max_round_trip_cost_ratio the wrong way (so that ratio must be > 0); exits stay market.
+# The user's call, 2026-12-06: IB marketable_limit, Kraken market, but only after a week of paper fill-quality, so it
+# ships off. Paper fills a limit only if the touch is inside it, and a miss is recorded as ORDER_UNFILLED. A card
+# session signs the limit as a tenth canonical field (SPEC_VERSION 1.1.0); firmware reading nine fields refuses it.
+order_style: {}
+# order_style: {ib: marketable_limit}   # or passive_limit: rest at the decision price, then cross inside the signed worst price
+# passive_rest_polls: 3                  # status checks before crossing
+# working_order_check_seconds: 5.0       # the manager's own timer
+

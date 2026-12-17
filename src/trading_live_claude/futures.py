@@ -115,7 +115,7 @@ def _parse_date(s: str) -> date | None:
 
 def spec_from_ib_details(details: Iterable[object], symbol: str | None = None,
                          trading_class: str | None = None) -> FuturesSpec | None:
-    """Build a spec from ib_insync ``ContractDetails`` for one root on one exchange and ONE trading class.
+    """Build a spec from ib_async ``ContractDetails`` for one root on one exchange and ONE trading class.
 
     A root can list several contract sizes under different trading classes (COMEX ``SI`` returns
     5,000 oz ``SI`` and 1,000 oz ``SIL``); mixing them would mis-scale sizing and roll between sizes.

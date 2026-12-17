@@ -21,6 +21,7 @@ Constructing ``Router(mode="live"|"autonomous", ...)`` directly raises
 """
 from __future__ import annotations
 
+import math
 import os
 import secrets
 import time
@@ -32,7 +33,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 from ..brokers.base import Broker, BrokerError, OrderRejected
-from ..brokers.models import Order, OrderAction, OrderType
+from ..brokers.models import Order, OrderAction, OrderType, TimeInForce
 from .venue_costs import VenueCostModel
 from ..logging_setup import get_logger
 from ..risk.heat import PortfolioHeat
@@ -79,6 +80,10 @@ def mint_intent_id() -> str:
     return f"{int(time.time_ns()):016x}-{secrets.token_hex(6)}"
 
 
+ORDER_STYLES = frozenset({"market", "marketable_limit", "passive_limit"})
+_CAPPED_STYLES = frozenset({"marketable_limit", "passive_limit"})
+
+
 @dataclass
 class OrderIntent:
     """High-level order request emitted by a strategy.
@@ -111,6 +116,9 @@ class OrderIntent:
     society_influence: float | None = None
     society_run_id: str = ""
     society_applied: bool = False
+    # The worst price this order may fill at, set by the Router for an entry under the ``marketable_limit`` style
+    # (``Router.order_style``) and signed by the card in its canonical bytes. ``None`` = a market order, as always.
+    limit_price: float | None = None
 
 
 def _society_multiplier(value: object) -> float | None:
@@ -255,6 +263,14 @@ class Router:
         # the next open, which a polled stop cannot catch, and counts that loss in heat. Entries
         # only; trims or rejects, never enlarges. None = off; sessions attach it from trading.yaml.
         self.gap_gate: GapRiskGate | None = None
+        # Order style per route key: "market" (the default and what a route not named here uses) or
+        # "marketable_limit" (an entry becomes an IOC limit at the worst acceptable price, ``limit_cap_ratio``
+        # through the decision price). Exits stay market. Set by the session through ``set_order_styles``.
+        self.order_style: dict[str, str] = {}
+        self.limit_cap_ratio = 0.0
+        # The working-order manager (execution/working_orders.py) owns resting ``passive_limit`` orders. Without one,
+        # a passive_limit entry degrades to the IOC marketable_limit at the same signed worst price.
+        self.working: Any = None
         # Audit ledger (audit/ledger.py). Dual-written beside the journals; None = no ledger, and
         # the router behaves exactly as it did before the ledger existed.
         self.ledger = ledger
@@ -479,6 +495,45 @@ class Router:
         intent.society_run_id = run_id
         return mult, run_id
 
+    def set_order_styles(self, styles: Mapping[str, str], *, cap_ratio: float) -> None:
+        """Choose the order style per route. ``cap_ratio`` is how far through the decision price an entry may fill.
+
+        The cap is half of ``max_round_trip_cost_ratio`` (the user's call, 2026-12-06), so a style that needs a cap
+        cannot be set while the ratio is off. Anything but "market" or "marketable_limit" is refused.
+        """
+        bad = {r: s for r, s in styles.items() if s not in ORDER_STYLES}
+        if bad:
+            raise ValueError(f"unknown order style {bad}; one of {sorted(ORDER_STYLES)}")
+        if any(s in _CAPPED_STYLES for s in styles.values()) and not cap_ratio > 0.0:
+            raise ValueError("marketable_limit and passive_limit need max_round_trip_cost_ratio > 0 "
+                             "(their cap is half of it)")
+        unknown = sorted(set(styles) - set(self.brokers))
+        if unknown:
+            raise ValueError(f"order style for a route this router does not hold: {unknown}")
+        self.order_style = dict(styles)
+        self.limit_cap_ratio = float(cap_ratio)
+
+    def _limit_for(self, intent: OrderIntent, route: str, reduces: bool) -> float | None:
+        """The worst price an ENTRY may fill at under ``marketable_limit``, else ``None`` (a market order).
+
+        Exits (anything that reduces what the broker holds) stay market: getting out is urgent. The price is the
+        decision price moved ``limit_cap_ratio`` the wrong way, rounded the strict way to the cent (to 4 places under
+        $1), so rounding can never loosen it. Once set on an intent it is not recomputed: the card path gates the
+        same intent twice, and what the card signed must be what is sent.
+        """
+        if intent.limit_price is not None:
+            return intent.limit_price
+        if reduces or self.order_style.get(route, "market") not in _CAPPED_STYLES:
+            return None
+        entry, cap = float(intent.entry), self.limit_cap_ratio
+        if not entry > 0.0 or not cap > 0.0:
+            return None
+        places = 2 if entry >= 1.0 else 4
+        step = 10.0 ** -places
+        if intent.action in (OrderAction.BUY, OrderAction.BUY_TO_COVER):
+            return round(math.floor(entry * (1.0 + cap) / step + 1e-9) * step, places)
+        return round(math.ceil(entry * (1.0 - cap) / step - 1e-9) * step, places)
+
     def _gate(
         self,
         intent: OrderIntent,
@@ -509,6 +564,13 @@ class Router:
             or (intent.action in (OrderAction.BUY, OrderAction.BUY_TO_COVER) and -held >= intent.shares))
         observed["held_quantity"] = held
         observed["reduces_position"] = reduces
+        style = self.order_style.get(route, "market")
+        limit = self._limit_for(intent, route, reduces)
+        if limit is not None:
+            intent.limit_price = limit
+        observed["order_style"] = "marketable_limit" if limit is not None else "market" if style == "market" or reduces else style
+        observed["limit_price"] = limit
+        observed["limit_cap_ratio"] = self.limit_cap_ratio if limit is not None else None
 
         # 0. Simulated-society influence (entries only; reduces size, never increases it)
         society = self._apply_society_influence(intent, reasons)
@@ -882,10 +944,21 @@ class Router:
 
         # The gate rejected any route this router does not hold, so this lookup cannot miss.
         broker = self.brokers[self.route(intent)]
+        style = self.order_style.get(self.route(intent), "market")
+        # A passive entry rests at the decision price (better than the signed worst price by construction) as a DAY
+        # limit, and the working-order manager takes it from there. With no manager it is the IOC at the worst price.
+        passive = style == "passive_limit" and intent.limit_price is not None and self.working is not None
+        if style == "passive_limit" and not passive:
+            style = "marketable_limit"
+        rest_price = self._rest_price(intent) if passive else None
         self._ledger_event("BROKER_SUBMITTED", {
             "broker": broker.name, "venue": getattr(broker, "venue", None),
             "account": intent.account_number, "symbol": intent.symbol,
             "action": intent.action.value, "shares": intent.shares, "entry": intent.entry,
+            **({"order_style": style, "limit_price": intent.limit_price,
+                "time_in_force": "DAY" if passive else "IOC",
+                **({"rest_price": rest_price} if passive else {})}
+               if intent.limit_price is not None else {}),
         }, intent=intent)
 
         order = Order(
@@ -893,7 +966,9 @@ class Router:
             symbolId=intent.symbolId,
             accountId=intent.account_number,
             action=intent.action,
-            orderType=OrderType.MARKET,
+            orderType=OrderType.LIMIT if intent.limit_price is not None else OrderType.MARKET,
+            timeInForce=TimeInForce.IOC if intent.limit_price is not None and not passive else TimeInForce.DAY,
+            limitPrice=rest_price if passive else intent.limit_price,
             totalQuantity=intent.shares,
             intended_stop=intent.stop,
             intended_target=intent.target,
@@ -930,6 +1005,26 @@ class Router:
         # acknowledgement; the execution itself (price, fee, exec id) is pulled back from the
         # broker by audit/recon.py and recorded as EXECUTION_REPORTED.
         filled_qty = float(placed.totalQuantity or 0.0)
+        if passive:
+            # Resting, or already through: either way the manager reads the broker's status and settles it, so
+            # FILLED is never claimed from the placement acknowledgement.
+            self._ledger_event("ORDER_WORKING", {
+                "broker": broker.name, "symbol": intent.symbol, "action": intent.action.value,
+                "requested_shares": requested_qty, "rest_price": rest_price, "worst_price": intent.limit_price,
+                "rest_polls": self.working.rest_polls,
+            }, intent=intent, broker_order_id=placed.id)
+            self.working.register(intent, self.route(intent), placed, requested_qty)
+            return placed
+        if intent.limit_price is not None and filled_qty <= 0.0:
+            # An IOC took nothing: the price ran past the cap. A miss, recorded as one, and not retried.
+            self._ledger_event("ORDER_UNFILLED", {
+                "broker": broker.name, "symbol": intent.symbol, "action": intent.action.value,
+                "requested_shares": requested_qty, "entry": intent.entry, "limit_price": intent.limit_price,
+            }, intent=intent, broker_order_id=placed.id)
+            self.journal.rejected({"intent_id": intent.intent_id, "symbol": intent.symbol,
+                                   "reasons": [f"unfilled: IOC limit {intent.limit_price} not reached"]})
+            log.warning("router.unfilled", symbol=intent.symbol, limit=intent.limit_price)
+            return None
         self._ledger_event("PARTIAL" if 0 < filled_qty < requested_qty else "FILLED", {
             "requested_shares": requested_qty, "symbol": placed.symbol,
             "action": placed.action.value, "shares": placed.totalQuantity,
@@ -955,6 +1050,88 @@ class Router:
             from ..audit.recon import report_order
             report_order(self.ledger, broker, intent.account_number, placed.id,
                          placed_at=intent.timestamp)
+        return placed
+
+    def _rest_price(self, intent: OrderIntent) -> float:
+        """Where a passive entry rests: the decision price, rounded the way that never loosens it."""
+        entry = float(intent.entry)
+        places = 2 if entry >= 1.0 else 4
+        step = 10.0 ** -places
+        buying = intent.action in (OrderAction.BUY, OrderAction.BUY_TO_COVER)
+        raw = (math.floor(entry / step + 1e-9) if buying else math.ceil(entry / step - 1e-9)) * step
+        price = round(raw, places)
+        worst = intent.limit_price
+        if worst is not None:                       # the rest can never be past the signed worst price
+            price = min(price, worst) if buying else max(price, worst)
+        return price
+
+    def finalize_working(self, intent: OrderIntent, route: str, placed: Order, *, qty: float,
+                         requested: float, price: float | None) -> None:
+        """A working order (or part of one) filled: record it as ``submit`` records a fill, from broker status."""
+        broker = self.brokers[route]
+        self._ledger_event("PARTIAL" if 0 < qty < requested else "FILLED", {
+            "requested_shares": requested, "symbol": placed.symbol, "action": placed.action.value,
+            "shares": qty, "broker_ref": getattr(placed, "broker_ref", None), "via": "working_order",
+        }, intent=intent, broker_order_id=placed.id, execution={
+            "source": "order_status", "broker": broker.name, "order_id": placed.id,
+            "requested_quantity": requested, "quantity": qty, "price": price,
+        })
+        self.journal.fill({"intent_id": intent.intent_id, "mode": self.mode, "broker": broker.name,
+                           "order_id": placed.id, "symbol": placed.symbol, "shares": qty,
+                           "action": placed.action.value})
+        if self.ledger is not None:
+            from ..audit.recon import report_order
+            report_order(self.ledger, broker, intent.account_number, placed.id, placed_at=intent.timestamp)
+
+    def record_unfilled(self, intent: OrderIntent, route: str, placed: Order, why: str) -> None:
+        broker = self.brokers[route]
+        self._ledger_event("ORDER_UNFILLED", {
+            "broker": broker.name, "symbol": intent.symbol, "action": intent.action.value,
+            "requested_shares": float(placed.totalQuantity or 0.0), "entry": intent.entry,
+            "limit_price": intent.limit_price, "why": why, "order_style": "passive_limit",
+        }, intent=intent, broker_order_id=placed.id)
+        self.journal.rejected({"intent_id": intent.intent_id, "symbol": intent.symbol,
+                               "reasons": [f"unfilled: passive_limit {why}"]})
+        log.warning("router.unfilled", symbol=intent.symbol, why=why)
+
+    def cross_working(self, intent: OrderIntent, route: str, qty: float) -> Order | None:
+        """Take what a rested order left, with an IOC at the signed worst price.
+
+        This is a second send of an intent the gate accepted, so it re-checks what could have changed since: the
+        kill switch (a halted book takes no new entry). Its price is the one the card signed, nothing wider.
+        """
+        if intent.limit_price is None or qty <= 0.0:
+            return None
+        if self.kill_switch.state().halted:
+            self._ledger_event("ORDER_UNFILLED", {
+                "symbol": intent.symbol, "why": "kill switch up: crossing refused",
+                "requested_shares": qty, "limit_price": intent.limit_price, "order_style": "passive_limit",
+            }, intent=intent)
+            return None
+        broker = self.brokers[route]
+        self._ledger_event("BROKER_SUBMITTED", {
+            "broker": broker.name, "venue": getattr(broker, "venue", None), "account": intent.account_number,
+            "symbol": intent.symbol, "action": intent.action.value, "shares": qty, "entry": intent.entry,
+            "order_style": "passive_limit", "limit_price": intent.limit_price, "time_in_force": "IOC",
+            "crossing": True,
+        }, intent=intent)
+        order = Order(symbol=intent.symbol, symbolId=intent.symbolId, accountId=intent.account_number,
+                      action=intent.action, orderType=OrderType.LIMIT, timeInForce=TimeInForce.IOC,
+                      limitPrice=intent.limit_price, totalQuantity=qty, intended_stop=intent.stop,
+                      intended_target=intent.target, risk_dollars=intent.risk_dollars, strategy=intent.strategy)
+        try:
+            placed = broker.place_order(order)
+        except (OrderRejected, BrokerError) as e:
+            self._ledger_event("BROKER_REJECTED" if isinstance(e, OrderRejected) else "BROKER_ERROR",
+                               {"broker": broker.name, "symbol": intent.symbol, "error": str(e),
+                                "crossing": True}, intent=intent)
+            log.error("router.cross_failed", symbol=intent.symbol, error=str(e))
+            return None
+        got = float(placed.totalQuantity or 0.0)
+        if got <= 0.0:
+            self.record_unfilled(intent, route, placed, f"crossing IOC at {intent.limit_price} took nothing")
+            return None
+        self.finalize_working(intent, route, placed, qty=got, requested=qty, price=getattr(placed, "avgExecPrice", None))
         return placed
 
     def cancel(self, account_number: str, order_id: int, *, reason: str,

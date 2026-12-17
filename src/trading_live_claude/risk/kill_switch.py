@@ -126,7 +126,8 @@ class KillSwitch:
         """
         try:
             from ..audit.ledger import Ledger
-            Ledger(self.state_dir / "ledger", stream="control", shared=True).append(event, payload)
+            from ..audit.paths import ledger_dir_for
+            Ledger(ledger_dir_for(self.state_dir), stream="control", shared=True).append(event, payload)
         except Exception as e:                          # the sentinel file is the control
             log.error("kill_switch.ledger_failed", ledger_event=event, error=str(e))
 

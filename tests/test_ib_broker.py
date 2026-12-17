@@ -1,6 +1,6 @@
 """IBBroker tests. Covers what can be exercised WITHOUT a running TWS/IB Gateway or
-ib_insync installed — the module-level contract, the live-order gate, and the IBContract
-translation to ib_insync shape when the library is (mock-)available.
+ib_async installed — the module-level contract, the live-order gate, and the IBContract
+translation to ib_async shape when the library is (mock-)available.
 
 Live-connection paths and market-data calls are deliberately NOT tested here — they need a
 real TWS instance and IB market-data subscriptions; those go in an integration test suite.
@@ -52,11 +52,11 @@ def test_place_algo_order_refuses_loudly_by_default() -> None:
         b.place_algo_order(IBContract(symbol="AAPL"), "BUY", 100, algo="VWAP")
 
 
-def test_missing_ib_insync_raises_actionable_broker_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """When ib_insync is not installed, first use gives an install hint — not an ImportError."""
-    monkeypatch.setitem(sys.modules, "ib_insync", None)
+def test_missing_ib_async_raises_actionable_broker_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """When ib_async is not installed, first use gives an install hint — not an ImportError."""
+    monkeypatch.setitem(sys.modules, "ib_async", None)
     b = IBBroker(enable_live_orders=True)
-    with pytest.raises(BrokerError, match="requires 'ib_insync'"):
+    with pytest.raises(BrokerError, match="requires 'ib_async'"):
         b.place_order(_order())
 
 
@@ -69,8 +69,8 @@ def test_interval_bar_size_mapping() -> None:
 
 
 def test_contract_translation_selects_the_right_ib_shape(monkeypatch: pytest.MonkeyPatch) -> None:
-    """_to_ib_contract routes each sec_type to its matching ib_insync class."""
-    # Fake ib_insync module with sentinel classes so we can assert the SHAPE of the mapping
+    """_to_ib_contract routes each sec_type to its matching ib_async class."""
+    # Fake ib_async module with sentinel classes so we can assert the SHAPE of the mapping
     # without needing the real library installed.
     fake = SimpleNamespace(
         Stock=lambda *a, **k: ("Stock", a, k),
@@ -84,7 +84,7 @@ def test_contract_translation_selects_the_right_ib_shape(monkeypatch: pytest.Mon
         Crypto=lambda *a, **k: ("Crypto", a, k),
         Contract=lambda **k: ("Contract", k),
     )
-    monkeypatch.setitem(sys.modules, "ib_insync", fake)
+    monkeypatch.setitem(sys.modules, "ib_async", fake)
 
     stock = _to_ib_contract(IBContract(symbol="AAPL"))
     assert stock[0] == "Stock"
@@ -183,7 +183,7 @@ def test_place_order_routes_canadian_ticker_to_tse_cad(monkeypatch: pytest.Monke
         MarketOrder=_FakeOrder,
         LimitOrder=_FakeOrder,
     )
-    monkeypatch.setitem(sys.modules, "ib_insync", fake_module)
+    monkeypatch.setitem(sys.modules, "ib_async", fake_module)
 
     b = IBBroker(enable_live_orders=True)
     monkeypatch.setattr(b, "_require_ib", lambda: _FakeIB())
@@ -208,7 +208,7 @@ def test_place_order_still_defaults_us_ticker_to_smart_usd(monkeypatch: pytest.M
         def placeOrder(self, contract, order):
             return SimpleNamespace(order=order)
 
-    monkeypatch.setitem(sys.modules, "ib_insync", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "ib_async", SimpleNamespace(
         Stock=_FakeStock, MarketOrder=_FakeOrder, LimitOrder=_FakeOrder))
     b = IBBroker(enable_live_orders=True)
     monkeypatch.setattr(b, "_require_ib", lambda: _FakeIB())
@@ -240,7 +240,7 @@ def test_quotes_and_candles_route_to_the_listing_venue(monkeypatch: pytest.Monke
         def reqContractDetails(self, contract):
             return [SimpleNamespace(priceMagnifier=1, sizeIncrement=1.0)]
 
-    monkeypatch.setitem(sys.modules, "ib_insync", SimpleNamespace(Stock=_FakeStock))
+    monkeypatch.setitem(sys.modules, "ib_async", SimpleNamespace(Stock=_FakeStock))
     b = IBBroker()
     monkeypatch.setattr(b, "_require_ib", lambda: _FakeIB())
     from datetime import UTC, datetime, timedelta
@@ -277,7 +277,7 @@ def _stock_stub(monkeypatch: pytest.MonkeyPatch) -> None:
     class _Stock:
         def __init__(self, symbol, exchange, currency):
             self.symbol, self.exchange, self.currency, self.conId = symbol, exchange, currency, 1
-    monkeypatch.setitem(sys.modules, "ib_insync", SimpleNamespace(Stock=_Stock))
+    monkeypatch.setitem(sys.modules, "ib_async", SimpleNamespace(Stock=_Stock))
 
 
 def test_pence_quoted_lse_prices_are_rescaled_to_pounds(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -358,3 +358,52 @@ def test_close_is_a_no_op_when_never_connected() -> None:
     b.close()          # no exception
     with IBBroker() as b2:
         pass           # context-manager exit path also fine
+
+
+# ---------------------------------------------------------------- ib_async (swapped 2026-12-06)
+
+def test_an_algo_order_sends_tag_values_the_client_can_serialise(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Dicts in algoParams raised at placement: the client reads `param.tag` / `param.value`."""
+    ib_async = pytest.importorskip("ib_async")
+    from decimal import Decimal
+
+    from ib_async._proto.orders import _fillTagValueMap
+
+    sent: dict[str, object] = {}
+
+    class _FakeIB:
+        def placeOrder(self, contract, order):
+            sent["order"] = order
+            return SimpleNamespace(order=SimpleNamespace(orderId=7))
+
+    b = IBBroker(enable_live_orders=True)
+    monkeypatch.setattr(b, "_require_ib", lambda: _FakeIB())
+    oid = b.place_algo_order(IBContract(symbol="AAPL"), "BUY", 100, algo="VWAP", limit_price=190.5,
+                             algo_params={"startTime": "20261231-14:30:00 US/Eastern", "allowPastEndTime": False})
+    order = sent["order"]
+    assert oid == 7 and isinstance(order, ib_async.Order)
+    assert order.totalQuantity == Decimal("100.0") and order.lmtPrice == Decimal("190.5")
+    wire: dict[str, str] = {}
+    _fillTagValueMap(order.algoParams, wire)
+    assert wire == {"startTime": "20261231-14:30:00 US/Eastern", "allowPastEndTime": "False"}
+
+
+def test_positions_convert_decimal_and_missing_quantities(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ib_async reports Decimal (or None); a float times a Decimal raised in positions()."""
+    from decimal import Decimal
+
+    rows = [SimpleNamespace(contract=SimpleNamespace(symbol="AAA", conId=1), position=Decimal("3"),
+                            avgCost=Decimal("10.5")),
+            SimpleNamespace(contract=SimpleNamespace(symbol="BBB", conId=2), position=Decimal("2"), avgCost=None)]
+    b = IBBroker()
+    monkeypatch.setattr(b, "_require_ib", lambda: SimpleNamespace(positions=lambda account: rows))
+    got = {p.symbol: (p.openQuantity, p.averageEntryPrice, p.totalCost) for p in b.positions("DU1")}
+    assert got == {"AAA": (3.0, 10.5, 31.5), "BBB": (2.0, 0.0, 0.0)}
+
+
+def test_a_fund_contract_builds_with_keywords() -> None:
+    """MutualFund takes keywords only; the positional call raised TypeError."""
+    ib_async = pytest.importorskip("ib_async")
+    c = _to_ib_contract(IBContract(symbol="RBF556", sec_type="fund", exchange="FUNDSERV", currency="CAD"))
+    assert isinstance(c, ib_async.MutualFund)
+    assert (c.symbol, c.exchange, c.currency) == ("RBF556", "FUNDSERV", "CAD")

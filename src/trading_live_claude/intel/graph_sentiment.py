@@ -70,7 +70,7 @@ def graph_caller(titles: Sequence[str]) -> Callable[..., tuple[str | None, CallR
     read = dict(zip(corpus, propagate(corpus), strict=True))
 
     def call(*, user: str) -> tuple[str | None, CallRecord]:
-        out = []
+        out: list[dict[str, Any]] = []
         for h in json.loads(user):
             score, hits = read[h["headline"]]
             confidence = min(1.0, hits / FULL_CONFIDENCE_HITS) / len(h["symbols"])

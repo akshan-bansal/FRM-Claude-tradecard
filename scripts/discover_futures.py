@@ -22,7 +22,7 @@ if sys.platform == "win32":
         pass
 
 import pandas as pd
-from ib_insync import Contract
+from ib_async import Contract
 
 from trading_live_claude.brokers.base import BrokerError
 from trading_live_claude.brokers.fx import ib_spot_rates
