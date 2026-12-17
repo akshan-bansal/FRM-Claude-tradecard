@@ -44,6 +44,12 @@ GREEKS = {
     'delta': (1, 0, 0), 'gamma': (2, 0, 0), 'speed': (3, 0, 0),
     'vega': (0, 1, 0), 'vanna': (1, 1, 0), 'volga': (0, 2, 0), 'zomma': (2, 1, 0), 'ultima': (0, 3, 0),
     'theta': (0, 0, 1), 'charm': (1, 0, 1), 'veta': (0, 1, 1), 'color': (2, 0, 1),
+    # Order 4. These have no settled textbook names, so each is named by what it differentiates:
+    # dS4 = d4 price / dS4, dS3_dv = d4 price / dS3 dv, and a trailing _dt is one calendar-time derivative.
+    # Complete for spot and volatility at order 4, and for one time derivative at order 4. Terms with two or
+    # more time derivatives at order 4 are not included.
+    'dS4': (4, 0, 0), 'dS3_dv': (3, 1, 0), 'dS2_dv2': (2, 2, 0), 'dS_dv3': (1, 3, 0), 'dv4': (0, 4, 0),
+    'dS3_dt': (3, 0, 1), 'dS2_dv_dt': (2, 1, 1), 'dS_dv2_dt': (1, 2, 1), 'dv3_dt': (0, 3, 1),
 }
 
 
@@ -339,3 +345,82 @@ def monte_carlo_moments(model, S, v, tau, dyn, h, **kw):
     dP = model.price(ST, np.maximum(vT, be.STATE_FLOOR), tau - h) - model.price(S, v, tau)
     return {'mean': float(dP.mean()), 'sd': float(dP.std(ddof=1)), 'q01': float(np.quantile(dP, 0.01)),
             'se_mean': float(dP.std(ddof=1) / math.sqrt(len(dP)))}
+
+
+# ---------------------------------------------------------------------------
+# 6. Command line
+# ---------------------------------------------------------------------------
+
+def _models():
+    flat = be.BSMDigital(strike=100.0, expiry=0.25, rate=0.04, dividend=0.015, skew=0.0)
+    skewed = be.BSMDigital(strike=100.0, expiry=0.25, rate=0.04, dividend=0.015, skew=-0.3)
+    return flat, skewed, be.SmileOption(base=flat, strike=105.0, kind='call')
+
+
+def selftest():
+    failures = []
+
+    def check(name, ok, detail):
+        print(f'[{"ok" if ok else "FAIL"}] {name}: {detail}')
+        if not ok:
+            failures.append(name)
+
+    flat, skewed, call = _models()
+    point = (101.0, 0.22, 0.25)
+    for label, m in (('digital', skewed), ('call', call)):
+        J, _ = spacetime_jet(m, *point)
+        err = abs(J.value - m.price(*point)) / abs(m.price(*point))
+        check(f'{label} jet value equals the engine price', err < 1e-13, f'relative error {err:.1e}')
+    S, v, tau = point
+    K, r, q = call.strike, flat.rate, flat.dividend
+    d1 = (math.log(S / K) + (r - q + 0.5 * v * v) * tau) / (v * math.sqrt(tau))
+    d2 = d1 - v * math.sqrt(tau)
+    pdf = math.exp(-0.5 * d1 * d1) / math.sqrt(2 * math.pi)
+    cdf = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))
+    g = greeks(call, *point)
+    theta = (-S * math.exp(-q * tau) * pdf * v / (2 * math.sqrt(tau))
+             - r * K * math.exp(-r * tau) * cdf(d2) + q * S * math.exp(-q * tau) * cdf(d1))
+    worst = max(abs(g['delta'] - math.exp(-q * tau) * cdf(d1)),
+                abs(g['gamma'] - math.exp(-q * tau) * pdf / (S * v * math.sqrt(tau))),
+                abs(g['theta'] - theta))
+    check('flat-smile call greeks have their closed forms', worst < 1e-10, f'max absolute error {worst:.1e}')
+    resid = ito_residual(call, *point)
+    check("Ito residual is zero for a Black-Scholes-consistent price", abs(resid) < 1e-8, f'L P - r P = {resid:.1e}')
+    print(f'\n{"All checks passed." if not failures else "FAILED: " + ", ".join(failures)}')
+    return not failures
+
+
+def demo():
+    flat, skewed, call = _models()
+    point = (101.0, 0.22, 0.25)
+    print('SYNTHETIC model, fixed parameters; no market data')
+    for label, m in (('flat call', call), ('skewed digital', skewed)):
+        g = greeks(m, *point, deg=3)
+        print(f'{label}: ' + ', '.join(f'{k} {val:.5g}' for k, val in g.items()))
+        print(f'  Ito residual (per year): {ito_residual(m, *point):.3e}')
+    dyn = StateDynamics(kind='log_ou', kappa=3.0, theta=math.log(0.22), eta=0.8, rho=-0.7, scale=1.0)
+    h = 5 / 252
+    exp = horizon_moments(call, *point, dyn, h)
+    mc = monte_carlo_moments(call, *point, dyn, h, n_paths=20000, seed=0)
+    print(f'horizon {h:.4f}y expansion: mean {exp["mean"]:.5f}, sd {exp["sd"]:.5f}')
+    print(f'horizon {h:.4f}y Monte Carlo: mean {mc["mean"]:.5f} (se {mc["se_mean"]:.5f}), sd {mc["sd"]:.5f}')
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('--selftest', action='store_true')
+    ap.add_argument('--demo', action='store_true', help='greeks, Ito residual and horizon moments on a fixed model')
+    args = ap.parse_args(argv)
+    if args.selftest:
+        return 0 if selftest() else 1
+    if args.demo:
+        demo()
+        return 0
+    ap.print_help()
+    return 0
+
+
+if __name__ == '__main__':
+    import sys
+    sys.exit(main())

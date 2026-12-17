@@ -419,3 +419,81 @@ def holm(pvalues):
         running = max(running, (len(p) - rank) * p[i])
         adjusted[i] = min(running, 1.0)
     return adjusted
+
+
+# ---------------------------------------------------------------------------
+# 6. Command line
+# ---------------------------------------------------------------------------
+
+def _synthetic_returns(T=900, n=5, seed=1):
+    rng = np.random.default_rng(seed)
+    common = rng.standard_normal((T, 1))
+    return 0.01 * (0.6 * common + rng.standard_normal((T, n)))
+
+
+def selftest():
+    failures = []
+
+    def check(name, ok, detail):
+        print(f'[{"ok" if ok else "FAIL"}] {name}: {detail}')
+        if not ok:
+            failures.append(name)
+
+    A = np.cov(np.random.default_rng(0).standard_normal((200, 4)), rowvar=False)
+    lam, V, res = z_eigenpairs(A, n_starts=12, max_iter=5000, tol=1e-12)
+    top = np.linalg.eigh(A)
+    err = abs(lam[0] - top[0][-1]) / top[0][-1]
+    check('order 2 equals the matrix eigen-decomposition', err < 1e-6 and res[0] < 1e-6,
+          f'top eigenvalue relative error {err:.1e}')
+    for m in (3, 4):
+        e1, e2 = np.eye(4)[0], np.eye(4)[1]
+        T = 3.0 * outer_power(e1, m) + 1.0 * outer_power(e2, m)
+        lam, V, res = z_eigenpairs(T)
+        ok = (abs(lam[0] - 3.0) < 1e-6 and abs(V[0] @ e1) > 1 - 1e-6
+              and bool(np.any(np.isclose(lam, 1.0, rtol=1e-6))) and res.max() < 1e-5)
+        check(f'order {m} planted eigenpairs recovered', ok, f'lambda {lam[0]:.6f}, residual {res.max():.1e}')
+    Z, _ = devolatilize(_synthetic_returns(), warm=60)
+    x = whiten(Z)
+    skew, cokurt, kappa = structure_stats(x)
+    rng = np.random.default_rng(11)
+    sims = np.array([structure_stats(elliptical_sample(rng, len(x), x.shape[1], max(kappa, 0.0)))[:2]
+                     for _ in range(60)])
+    p_skew, p_kurt = (float(mc_pvalue(o, sims[:, i])) for i, o in enumerate((skew, cokurt)))
+    check('whitened synthetic returns sit inside the elliptical null', p_skew > 0.01 and p_kurt > 0.01,
+          f'coskew {skew:.3f} (p {p_skew:.2f}), anisotropic cokurt {cokurt:.3f} (p {p_kurt:.2f}), kappa {kappa:.3f}')
+    print(f'\n{"All checks passed." if not failures else "FAILED: " + ", ".join(failures)}')
+    return not failures
+
+
+def demo(T=900, n=5, seed=1):
+    print('SYNTHETIC returns; one common factor plus noise; no market data')
+    Z, _ = devolatilize(_synthetic_returns(T, n, seed))
+    x = whiten(Z)
+    for name, tensor in (('coskew', coskewness(x)), ('anisotropic cokurt', excess_cokurtosis(x)[0])):
+        lam, V, res = z_eigenpairs(tensor)
+        print(f'{name}: top Z-eigenvalues {np.round(lam[:3], 4).tolist()}, worst residual {res.max():.1e}')
+    skew, cokurt, kappa = structure_stats(x)
+    print(f'largest |lambda|: coskew {skew:.4f}, cokurt {cokurt:.4f}; marginal excess kurtosis kappa {kappa:.4f}')
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('--selftest', action='store_true')
+    ap.add_argument('--demo', action='store_true', help='run on synthetic returns')
+    ap.add_argument('--T', type=int, default=900)
+    ap.add_argument('--assets', type=int, default=5)
+    ap.add_argument('--seed', type=int, default=1)
+    args = ap.parse_args(argv)
+    if args.selftest:
+        return 0 if selftest() else 1
+    if args.demo:
+        demo(args.T, args.assets, args.seed)
+        return 0
+    ap.print_help()
+    return 0
+
+
+if __name__ == '__main__':
+    import sys
+    sys.exit(main())

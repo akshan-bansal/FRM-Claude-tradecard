@@ -68,3 +68,68 @@ def build_cube(returns: np.ndarray, assets: tuple[str, ...] | list[str], *, wind
     values, vectors = np.linalg.eigh((corr + corr.transpose(0, 2, 1)) / 2)
     ends = np.arange(window, len(R) + 1, step)
     return RollingCube(tuple(assets), window, ends, cov, corr, values, vectors)
+
+
+def selftest():
+    failures = []
+
+    def check(name, ok, detail):
+        print(f'[{"ok" if ok else "FAIL"}] {name}: {detail}')
+        if not ok:
+            failures.append(name)
+
+    rng = np.random.default_rng(3)
+    R = 0.01 * (0.5 * rng.standard_normal((400, 1)) + rng.standard_normal((400, 4)))
+    cube = build_cube(R, list('ABCD'), window=100, step=7)
+    err = max(float(np.max(np.abs(cube.corr[k] - np.corrcoef(R[e - 100:e], rowvar=False))))
+              for k, e in enumerate(cube.ends))
+    check('each slice equals np.corrcoef of its window', err < 1e-12, f'max error {err:.1e}, {len(cube.ends)} slices')
+    R2 = R.copy()
+    k = len(cube.ends) // 2
+    R2[cube.ends[k]:] += 5.0 * rng.standard_normal(R2[cube.ends[k]:].shape)
+    cube2 = build_cube(R2, list('ABCD'), window=100, step=7)
+    same = bool(np.array_equal(cube.corr[:k + 1], cube2.corr[:k + 1]))
+    check('a slice knows nothing of the row it is dated at', same, f'slices 0..{k} unchanged by later rows')
+    share = cube.top_share()
+    check('top eigenvalue share is a share', bool(np.all((share > 0) & (share <= 1))),
+          f'range {share.min():.3f} to {share.max():.3f}')
+    try:
+        build_cube(np.zeros((150, 2)), ['a', 'b'], window=50)
+    except ValueError:
+        check('a flat series is refused', True, 'ValueError raised')
+    else:
+        check('a flat series is refused', False, 'no error')
+    print(f'\n{"All checks passed." if not failures else "FAILED: " + ", ".join(failures)}')
+    return not failures
+
+
+def demo(rows=600, n=5, window=252, step=21, seed=1):
+    rng = np.random.default_rng(seed)
+    R = 0.01 * (0.6 * rng.standard_normal((rows, 1)) + rng.standard_normal((rows, n)))
+    cube = build_cube(R, [f'A{i}' for i in range(n)], window=window, step=step)
+    print(f'SYNTHETIC returns, {rows} rows x {n} assets; window {window}, step {step}; no market data')
+    print('end_row  top_eigenvalue_share')
+    for e, s in zip(cube.ends, cube.top_share()):
+        print(f'{int(e):7d}  {s:.4f}')
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('--selftest', action='store_true')
+    ap.add_argument('--demo', action='store_true', help='rolling cube on synthetic returns')
+    ap.add_argument('--window', type=int, default=252)
+    ap.add_argument('--step', type=int, default=21)
+    args = ap.parse_args(argv)
+    if args.selftest:
+        return 0 if selftest() else 1
+    if args.demo:
+        demo(window=args.window, step=args.step)
+        return 0
+    ap.print_help()
+    return 0
+
+
+if __name__ == '__main__':
+    import sys
+    sys.exit(main())
