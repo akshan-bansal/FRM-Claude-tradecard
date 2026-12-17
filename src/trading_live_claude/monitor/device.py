@@ -1,8 +1,10 @@
 """Host readings for the Port.os device card, served by the WebHUD at ``GET /v1/device``.
 
-Linux only reads ``/proc`` and ``/sys``; nothing is installed, nothing is shelled out to. Each reading
-is the device's own or ``None``: a missing sensor is reported missing, never filled with a plausible
-number. On another OS the ``/proc`` readings are ``None`` and storage still reads.
+Linux reads ``/proc`` and ``/sys``; Windows asks the system through ``ctypes`` (CPU time, memory, uptime);
+nothing is installed, nothing is shelled out to. Each reading is the device's own or ``None``: a missing
+sensor is reported missing, never filled with a plausible number. Windows has no temperature sensor that
+needs no driver or admin rights, so it reports none. On another OS the ``/proc`` readings are ``None``
+and storage still reads.
 
 Inside a container ``/proc`` and ``/sys`` describe the host's CPU, memory and sensors, and the kernel
 is the host's, but the network interfaces are the container's own. ``in_container`` says which view a
@@ -15,9 +17,11 @@ the HUD, which has no Prometheus in front of it.
 from __future__ import annotations
 
 import os
+import platform
 import shutil
 import socket
 import struct
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -37,6 +41,49 @@ class _CpuSample:
     busy: int
     total: int
     at: float
+
+
+def _win_cpu_sample() -> tuple[int, int] | None:
+    """(busy, total) 100 ns ticks from GetSystemTimes. Kernel time includes idle time, so busy = kernel + user - idle."""
+    import ctypes
+    from ctypes import wintypes
+
+    idle, kernel, user = wintypes.FILETIME(), wintypes.FILETIME(), wintypes.FILETIME()
+    if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):  # type: ignore[attr-defined]
+        return None
+
+    def ticks(t: Any) -> int:
+        return (int(t.dwHighDateTime) << 32) | int(t.dwLowDateTime)
+
+    total = ticks(kernel) + ticks(user)
+    return total - ticks(idle), total
+
+
+def _win_memory() -> dict[str, int] | None:
+    """Physical memory from GlobalMemoryStatusEx: the same total / available / used shape as /proc/meminfo."""
+    import ctypes
+
+    class _Status(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+    st = _Status()
+    st.dwLength = ctypes.sizeof(_Status)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):  # type: ignore[attr-defined]
+        return None
+    total, avail = int(st.ullTotalPhys), int(st.ullAvailPhys)
+    return {"total_bytes": total, "available_bytes": avail, "used_bytes": total - avail}
+
+
+def _win_uptime() -> float | None:
+    import ctypes
+
+    k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+    k32.GetTickCount64.restype = ctypes.c_ulonglong
+    return round(int(k32.GetTickCount64()) / 1000.0, 1)
 
 
 def _read(path: Path) -> str | None:
@@ -84,6 +131,8 @@ class DeviceReader:
         self._ipv4 = ipv4 if ipv4 is not None else (_kernel_ipv4 if root == Path("/") else (lambda _n: None))
         self._last: _CpuSample | None = None
         self._lock = threading.Lock()
+        # Windows has no /proc: only the real root is asked the system; a fake root (the tests') reads its tree.
+        self._windows = sys.platform == "win32" and root == Path("/")
 
     def _p(self, rel: str) -> Path:
         return self.root / rel
@@ -91,6 +140,9 @@ class DeviceReader:
     # -- CPU ------------------------------------------------------------------------------------- #
 
     def _cpu_sample(self) -> _CpuSample | None:
+        if self._windows:
+            w = _win_cpu_sample()
+            return None if w is None else _CpuSample(busy=w[0], total=w[1], at=self._clock())
         text = _read(self._p("proc/stat"))
         if not text:
             return None
@@ -136,6 +188,8 @@ class DeviceReader:
     # -- memory and storage ---------------------------------------------------------------------- #
 
     def memory(self) -> dict[str, int] | None:
+        if self._windows:
+            return _win_memory()
         text = _read(self._p("proc/meminfo"))
         if not text:
             return None
@@ -215,6 +269,8 @@ class DeviceReader:
         return self._p(".dockerenv").exists() or self._p("run/.containerenv").exists()
 
     def uptime(self) -> float | None:
+        if self._windows:
+            return _win_uptime()
         text = _read(self._p("proc/uptime"))
         try:
             return float(text.split()[0]) if text else None
@@ -229,6 +285,7 @@ class DeviceReader:
             "schema_version": 1,
             "read_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "host": socket.gethostname(),
+            "os": platform.system() if self.root == Path("/") else "Linux",
             "kernel": uname.release if uname else None,
             "in_container": self.in_container(),
             "uptime_s": self.uptime(),

@@ -584,7 +584,7 @@ function showDevice(d) {
   src.textContent = 'Live';
   src.className = 'src live';
   const at = new Date(d.read_at).toLocaleTimeString('en-GB');
-  document.getElementById('dvNote').textContent = `${d.host} · Linux ${d.kernel}`
+  document.getElementById('dvNote').textContent = `${d.host} · ${d.os || 'Linux'}${d.kernel ? ' ' + d.kernel : ''}`
     + `${d.in_container ? ' · network as the container sees it' : ''} · read ${at}`;
   readOnce = true;
 }
