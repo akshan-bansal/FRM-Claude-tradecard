@@ -482,6 +482,17 @@ Cap every runtime dependency at the next major from the lockfile; move `ib_insyn
   UX and connectivity once the card is physical.
 - Published brief: <https://claude.ai/code/artifact/9567c2ac-b2bd-4797-adf5-2edbce2a4d90>
 
+### Fix first: the intel feed is down
+
+0. 🔴 **WorldMonitor has moved, so the overlay and persistence gate have no feed.** Checked 2026-11-01:
+   `initialize` at `DEFAULT_URL` (`intel/worldmonitor.py`) returns `410 Gone` with "Use
+   https://worldmonitor.app/mcp". `__aenter__` raises, so every refresh fails and the provider has no read:
+   every runner behaves as if the overlay were off, while its startup line says it is on. No new
+   `elevated_in` edges get written either. The key is set. The new host answered a keyless `initialize` and
+   `tools/list`; the key has not been sent there, pending the user's OK.
+
+### Fix before any live or autonomous run
+
 ### Parked (revisit only on a reason)
 - Futures strategy research (QC harness deleted 2026-09-18); LSTM-embedded vol-weighted momentum.
 - Interlisted TSX⇄NYSE arb: 0/25 clear at retail FX. If revisited: market hours, a stale-quote filter,
