@@ -264,6 +264,9 @@ Gap-closure objectives live in `NEXT_SESSION.md` section 11.
   only trim or reject. Its breach feedback (`risk/var_feedback.py`, `spectral_var_feedback`) scales each
   symbol's VaR 0.5x-2x from that symbol's matured forecasts in the `var-feedback` stream, shared by paper and
   money on a venue and keyed by model fingerprint. Never reset a factor by touching that stream.
+- The VPIN toxicity gate (`risk/toxicity.py`, `vpin_max_cdf`) is opt-in, entries only, and may only reject. It reads
+  a cached reading and never fetches in the order path. A covered symbol with no fresh reading waits, and an
+  uncovered one passes. The paper market maker's stand-downs are `QUOTES_WITHDRAWN` / `QUOTES_RESTORED` rows.
 
 ## Routing and monitor policy
 

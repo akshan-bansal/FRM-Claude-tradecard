@@ -1,10 +1,13 @@
 """Backtest metrics: returns, Sharpe, max DD, win rate (article skill #1 recipe step 5)."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+
+from .sharpe_inference import min_track_record_length, psr, sharpe_moments
 
 
 @dataclass
@@ -25,6 +28,11 @@ class Metrics:
     recall: float | None = None
     specificity: float | None = None
     f1: float | None = None
+    # Sharpe inference (backtest.sharpe_inference) on the per-bar return stream. ``psr`` is the
+    # probability the true Sharpe is above 0 given length, skew and kurtosis; ``min_trl_bars`` is
+    # how many bars that would need to reach 0.95. None when unmeasurable (flat or too short).
+    psr: float | None = None
+    min_trl_bars: float | None = None
 
 
 def compute_metrics(
@@ -63,6 +71,10 @@ def compute_metrics(
     avg_trade = float(np.mean(trade_pnls)) if trade_pnls else 0.0
     exposure = float(position.astype(bool).mean()) if not position.empty else 0.0
 
+    mom = sharpe_moments(r)
+    psr_v = psr(mom.sr, 0.0, mom.n, mom.skew, mom.kurtosis)
+    trl = min_track_record_length(mom.sr, 0.0, mom.skew, mom.kurtosis)
+
     return Metrics(
         total_return=total_return,
         cagr=cagr,
@@ -73,4 +85,6 @@ def compute_metrics(
         num_trades=len(trade_pnls),
         avg_trade_pct=avg_trade,
         exposure_pct=exposure,
+        psr=psr_v if math.isfinite(psr_v) else None,
+        min_trl_bars=trl if not math.isnan(trl) else None,
     )

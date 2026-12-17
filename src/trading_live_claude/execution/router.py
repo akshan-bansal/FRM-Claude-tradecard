@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from ..audit.ledger import Ledger
     from ..risk.gap_risk import GapRiskGate
     from ..risk.spectral_var import SpectralVarGate
+    from ..risk.toxicity import VpinGate
 
 RouterMode = Literal["paper", "dry-run", "live", "autonomous"]
 LIVE_CONFIRM_PHRASE = "I UNDERSTAND THE RISK"
@@ -271,13 +272,18 @@ class Router:
         # The working-order manager (execution/working_orders.py) owns resting ``passive_limit`` orders. Without one,
         # a passive_limit entry degrades to the IOC marketable_limit at the same signed worst price.
         self.working: Any = None
+        # VPIN order-flow toxicity gate (risk/toxicity.py). None = off, the default. When set it
+        # runs on ENTRIES only, after the spectral VaR gate, and can only reject: an entry into a
+        # covered symbol whose VPIN sits at or above its CDF cap, or whose reading is missing or
+        # stale, waits. Symbols the feed does not cover pass. Exits are never touched.
+        self.vpin_gate: VpinGate | None = None
         # Audit ledger (audit/ledger.py). Dual-written beside the journals; None = no ledger, and
         # the router behaves exactly as it did before the ledger existed.
         self.ledger = ledger
         # Strategy name -> version, for intents that do not carry their own.
         self.strategy_version_for: Callable[[str], str] | None = None
         self._risk_check_version: str | None = None
-        self._rcv_key: tuple[int, int] | None = None
+        self._rcv_key: tuple[int, ...] | None = None
         # Intent ids already announced. The card path gates an intent, waits for the card, then
         # submits the same intent again; without this INTENT_CREATED would be written twice.
         self._announced: deque[str] = deque(maxlen=512)
@@ -796,6 +802,14 @@ class Router:
                     if heat.breached:
                         reasons.append(f"portfolio heat with gap risk {heat.heat_pct:.2%} > cap "
                                        f"{self.heat.cap_pct:.2%}")
+        # 11b. VPIN toxicity (opt-in; entries only; reject only). Reads a cached reading, never the
+        # venue, so it cannot hold the order path on a slow API.
+        if (self.vpin_gate is not None and intent.action == OrderAction.BUY and not reasons
+                and intent.shares > 0):
+            tox = self.vpin_gate.check(intent.symbol)
+            observed["vpin"] = tox.observed
+            if tox.reason:
+                reasons.append(tox.reason)
 
         # 12. Cost-aware size floor. Last, because a trim can turn a viable ticket into one that cannot
         # pay for itself, and the floor must judge what would actually be sent.
@@ -1226,7 +1240,7 @@ class Router:
         Recomputed when an opt-in gate is attached after construction, since that changes it.
         """
         from ..audit.versioning import risk_check_version
-        key = (id(self.basket_gate), id(self.spectral_gate), id(self.gap_gate))
+        key = (id(self.basket_gate), id(self.spectral_gate), id(self.gap_gate), id(self.vpin_gate))
         if self._risk_check_version is None or self._rcv_key != key:
             self._risk_check_version = risk_check_version(self)
             self._rcv_key = key

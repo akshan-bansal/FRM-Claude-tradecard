@@ -128,6 +128,8 @@ def gate_thresholds(router: object) -> dict[str, Any]:
     out["spectral_var"] = spectral.thresholds() if spectral is not None else None
     gap = getattr(router, "gap_gate", None)
     out["gap_risk"] = gap.thresholds() if gap is not None else None
+    vpin = getattr(router, "vpin_gate", None)
+    out["vpin"] = vpin.thresholds() if vpin is not None else None
     return out
 
 
