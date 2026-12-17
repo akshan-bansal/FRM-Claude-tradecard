@@ -30,6 +30,36 @@ def _isolated_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     gs.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def _no_operator_identity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The operator's own settings never reach a test: not the EDGAR contact (an email), not the real watchlist."""
+    monkeypatch.delenv("EDGAR_USER_AGENT", raising=False)
+    from trading_live_claude.intel.disclosures import influencers
+
+    monkeypatch.setattr(influencers, "DEFAULT_PATH", tmp_path / "config" / "influencers.yaml")
+
+
+@pytest.fixture(autouse=True)
+def _no_outside_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test reaches a host outside this machine. A mock transport never opens a socket, so it is unaffected;
+    a client built without one fails here instead of calling a real site. Loopback stays open for local servers,
+    and a test marked ``network`` opts out on purpose."""
+    import socket
+
+    if request.node.get_closest_marker("network"):
+        return
+
+    real = socket.socket.connect
+
+    def guarded(self: socket.socket, address: object, *a: object, **k: object) -> object:
+        host = address[0] if isinstance(address, tuple) and address else address
+        if self.family in (socket.AF_INET, socket.AF_INET6) and host not in ("127.0.0.1", "::1", "localhost"):
+            raise RuntimeError(f"a test tried to reach {host!r}; use a mock transport, never the network")
+        return real(self, address, *a, **k)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(socket.socket, "connect", guarded)
+
+
 class LogRecorder:
     """Stands in for a module's ``log``. structlog caches a logger once used, so ``capture_logs`` depends on run order."""
 

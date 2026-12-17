@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?><edgarSubmission xmlns="http://www.sec.gov/edgar/schedule13D" xmlns:com="http://www.sec.gov/edgar/common">
+  <schemaVersion>X0202</schemaVersion>
+<headerData>
+    <submissionType>SCHEDULE 13D/A</submissionType>
+    <filerInfo>
+      <filer>
+        <filerCredentials>
+          <!-- Field: Pseudo-Tag; ID: Name; Data: Lim Chun Hoo -->
+          <cik>0001957285</cik>
+          <ccc>XXXXXXXX</ccc>
+        </filerCredentials>
+      </filer>
+      <liveTestFlag>LIVE</liveTestFlag>
+
+
+
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPageHeader>
+      <amendmentNo>1</amendmentNo>
+      <securitiesClassTitle>CLASS A ORDINARY SHARES, PAR VALUE $0.0001 PER SHARE</securitiesClassTitle>
+      <dateOfEvent>12/11/2026</dateOfEvent>
+      <previouslyFiledFlag>false</previouslyFiledFlag>
+      <issuerInfo>
+        <issuerCIK>0002009233</issuerCIK>
+        <issuerCusips>
+          <issuerCusipNumber>G0136M119</issuerCusipNumber>
+        </issuerCusips>
+        <issuerName>Agroz Inc.</issuerName>
+        <address>
+          <com:street1>No. 2, Lorong Teknologi 3/4A</com:street1>
+          <com:street2>Taman Sains Selangor, Kota Damansara</com:street2>
+          <com:city>Petaling Jaya, Selangor</com:city>
+          <com:stateOrCountry>N8</com:stateOrCountry>
+          <com:zipCode>47810</com:zipCode>
+        </address>
+      </issuerInfo>
+      <authorizedPersons>
+        <notificationInfo>
+          <personName>Chun Hoo Lim</personName>
+          <personPhoneNum>60 12 699 8084</personPhoneNum>
+          <personAddress>
+            <com:street1>No. 2, Lorong Teknologi 3/4A</com:street1>
+            <com:street2>Taman Sains Selangor, Kota Damansara</com:street2>
+            <com:city>Petaling Jaya, Selangor</com:city>
+            <com:stateOrCountry>N8</com:stateOrCountry>
+            <com:zipCode>47810</com:zipCode>
+          </personAddress>
+        </notificationInfo>
+      </authorizedPersons>
+    </coverPageHeader>
+    <reportingPersons>
+      <reportingPersonInfo>
+        <reportingPersonCIK>0001957285</reportingPersonCIK>
+        <reportingPersonNoCIK>N</reportingPersonNoCIK>
+        <reportingPersonName>Lim Chun Hoo</reportingPersonName>
+        <fundType>PF</fundType>
+        <fundType>OO</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>N8</citizenshipOrOrganization>
+        <soleVotingPower>128591.00</soleVotingPower>
+        <sharedVotingPower>0.00</sharedVotingPower>
+        <soleDispositivePower>128591.00</soleDispositivePower>
+        <sharedDispositivePower>0.00</sharedDispositivePower>
+        <aggregateAmountOwned>128591.00</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>6.98</percentOfClass>
+        <typeOfReportingPerson>IN</typeOfReportingPerson>
+        <commentContent>(1) Based on 1,823,400 Class A Ordinary Shares and 1,000,000 Class B Ordinary Shares issued and outstanding as of December 14, 2026.
+
+(2) Each Class A Ordinary Share carries one vote, and each Class B Ordinary Share carries 100 votes. Class B Ordinary Shares are not convertible into Class A Ordinary Shares and are not registered under Section 12 of the Act. In addition to the Class A Ordinary Shares reported above, the Reporting Person holds 1,000,000 Class B Ordinary Shares, representing 100% of the Class B Ordinary Shares. Together, the Reporting Person's Class A and Class B Ordinary Shares represent 100,128,591 votes, or approximately 98.3% of the aggregate voting power of the Issuer.
+
+Explanatory Note: This Amendment No. 1 to Schedule 13D (this "Amendment No. 1") amends and supplements the statement on Schedule 13D originally filed with the Securities and Exchange Commission on October 10, 2025 (the "Original Schedule 13D") by Chun Hoo Lim (the "Reporting Person") with respect to the Class A Ordinary Shares, par value $0.0001 per share, of Agroz Inc., an exempted company incorporated in the Cayman Islands (the "Issuer"). This Amendment No. 1 is being filed to report the Reporting Person's acquisition on December 11, 2026 of 1,000,000 Class B Ordinary Shares, par value US$0.0001 per share, of the Issuer. Effective June 24, 2026, the Issuer adopted its Second Amended and Restated Memorandum and Articles of Association, pursuant to which, among other things, the Issuer's Ordinary Shares were re-designated as Class A Ordinary Shares and 5,000,000 Class B Ordinary Shares were created. Effective September 29, 2026, the Issuer effected a 1-for-20 share consolidation of its Class A Ordinary Shares. All share numbers in this Amendment No.1 reflect the share consolidation. Except as specifically amended and supplemented by this Amendment No. 1, the Original Schedule 13D remains unchanged. Capitalized terms used but not defined herein have the meanings given in the Original Schedule 13D.</commentContent>
+      </reportingPersonInfo>
+    </reportingPersons>
+    <items1To7>
+      <item1>
+        <securityTitle>CLASS A ORDINARY SHARES, PAR VALUE $0.0001 PER SHARE</securityTitle>
+        <issuerName>Agroz Inc.</issuerName>
+        <issuerPrincipalAddress>
+          <com:street1>No. 2, Lorong Teknologi 3/4A</com:street1>
+          <com:street2>Taman Sains Selangor, Kota Damansara</com:street2>
+          <com:city>Petaling Jaya, Selangor</com:city>
+          <com:stateOrCountry>N8</com:stateOrCountry>
+          <com:zipCode>47810</com:zipCode>
+        </issuerPrincipalAddress>
+        <commentText>The Issuer's Class A Ordinary Shares are listed on the Nasdaq Capital Market under the symbol "AGRZ."</commentText>
+      </item1>
+      <item2>
+        <filingPersonName>This Schedule 13D/A is filed on behalf of Chun Hoo Lim, an individual. Mr. Lim exercises voting and dispositive control over the Class A Ordinary Shares and Class B Ordinary Shares. The Reporting Person and Gerard Kim Meng Lim are not acting as a group for purposes of Section 13(d)(3) of the Act, and the Reporting person disclaims beneficial ownership of any Class B Ordinary Shares held by Gerard Kim Meng Lim.</filingPersonName>
+        <principalBusinessAddress>The principal business address of Mr. Chun Hoo Lim is No. 2, Lorong Teknologi 3/4A, Taman Sains Selangor, Kota Damansara, 47810 Petaling Jaya, Selangor, Malaysia.</principalBusinessAddress>
+        <principalJob>Mr. Chun Hoo Lim's principal present occupation is Chief Executive Officer of Fintech Bank Limited, a Malaysia-based offshore bank, whose address is Floor 4, Financ Prk Cplex Main, Office Tower, Jalan Merdeka. Mr. Lim is also a director of the Issuer.</principalJob>
+        <hasBeenConvicted>During the last five years, Mr. Lim has not been convicted in a criminal proceeding.</hasBeenConvicted>
+        <convictionDescription>During the last five years, Mr. Lim has not been a party to a civil proceeding of a judicial or administrative body of competent jurisdiction which resulted in a judgment, decree or final order enjoining future violations of, or prohibiting or mandating activities subject to, federal or state securities laws or finding any violation with respect to such laws.</convictionDescription>
+        <citizenship>Malaysia.</citizenship>
+      </item2>
+      <item3>
+        <fundsSource>Item 3 of the Original Schedule 13D is amended and supplemented as follows: Mr. Lim initially purchased 2,571,809 Ordinary Shares for $257 using personal funds (128,591 Class A Ordinary Shares after giving effect to the share re-designation and share consolidation). On December 4, 2026, pursuant to the Settlement Agreement described in Item 4, Mr. Lim acquired 1,000,000 Class B ordinary shares, par value US$0.0001 per share, of the Issuer from Gerard Lim Kim Meng (the "Transferor"). No cash consideration was paid to the Transferor. The consideration for the transfer consisted of (i) financial advances made by Mr. Lim to the Issuer, including funding of the Issuer's audit, Nasdaq compliance and the filing of its annual report on Form 20-F, in the aggregate amount of $652,500 (the "Advances"), which were funded from Mr. Lim's personal funds, and (ii) Mr. Lim's undertaking to procure the full and final settlement of the Issuer's secured facility with Streeterville Capital, LLC ("Streeterville"). The transfer was completed on December 11, 2026.</fundsSource>
+      </item3>
+      <item4>
+        <transactionPurpose>Item 4 of the Original Schedule 13D is hereby amended and supplemented as follows: Pursuant to a Settlement Agreement dated September 17, 2026 between Gerard Kim Meng Lim (the "Transferor") and the Reporting Person (the "Transferee"), as supplemented by a Supplemental Letter dated December 4, 2026 (together, the "Settlement Agreement"), the Transferor agreed to transfer 1,000,000 Class B Ordinary Shares, par value US$0.0001 per share, of the Issuer, being all of the Class B Ordinary Shares held by the Transferor (the "Settlement Shares"), to the Transferee or a Designated Transferee nominated by the Transferee. The transfer was made in consideration of financial advances made by the Transferee to the Issuer, including funding of the Issuer's audit and Nasdaq compliance and the filing of its Form 20-F (the "Advances"). No cash consideration was paid to the Transferor. The transfer of the Settlement Shares to the Transferee was completed on December 11, 2026 (the "Completion Date"). The Issuer has advised that the transfer constitutes a change of control of the Issuer.</transactionPurpose>
+      </item4>
+      <item5>
+        <percentageOfClassSecurities>The Reporting Person beneficially owns 128,591 Class A Ordinary Shares, representing 7.05% of the class and holds 1,000,000 Class B Ordinary Shares, representing 100% of the class, as of December 14, 2026. See footnote (1) and (2) to the cover page.</percentageOfClassSecurities>
+        <numberOfShares>Number of shares as to which Mr. Lim has:
+
+Sole power to vote or to direct vote: 100,128,591 (128,591 Class A Ordinary Shares and 1,000,000 Class B Ordinary Shares)
+Shared power to vote or to direct the vote: 0
+Sole power to dispose or to direct the disposition of: 100,128,591
+Shared power to dispose or to direct the disposition of: 0</numberOfShares>
+        <transactionDesc>On December 11, 2026, the Reporting Person acquired 1,000,000 Class B ordinary shares of the Issuer by private transfer from the Transferor for non-cash consideration as described in Item 3. Other than as described herein, the Reporting Person has not effected any transactions in the Issuer's securities during the past 60 days.</transactionDesc>
+        <listOfShareholders>Not applicable.</listOfShareholders>
+        <date5PercentOwnership>Not applicable.</date5PercentOwnership>
+      </item5>
+      <item6>
+        <contractDescription>Item 6 of the Original Schedule 13D is hereby amended and supplemented as follows: The information set forth in Item 4 is incorporated herein by reference and are qualified in their entirety by reference to the full text of such documents, which are filed as Exhibits 99.1 through 99.4 and incorporated herein by reference.</contractDescription>
+      </item6>
+      <item7>
+        <filedExhibits>Exhibit 99.1 - Settlement Agreement, dated September 17, 2026 ,between Lim Chun Hoo and Gerard Lim Kim Meng.
+Exhibit 99.2 - Supplemental Letter, dated December 4, 2026.
+Exhibit 99.3 - Completion Letter, dated December 4, 2026.
+Exhibit 99.4 - Letter of Authorisation, dated December 4, 2026.</filedExhibits>
+      </item7>
+    </items1To7>
+    <signatureInfo>
+      <signaturePerson>
+        <signatureReportingPerson>Lim Chun Hoo</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Chun Hoo Lim</signature>
+          <title>Chun Hoo Lim</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+    </signatureInfo>
+  </formData>
+
+</edgarSubmission>

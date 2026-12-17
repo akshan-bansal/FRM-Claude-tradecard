@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 Side = Literal["buy", "sell", "holding_change"]
 FilerType = Literal["official", "insider", "industry_player", "corporation"]
-Regime = Literal["us_form4", "us_house_ptr"]
+Regime = Literal["us_form4", "us_house_ptr", "us_13dg", "us_13f"]
+FilerClass = Literal["asset_manager", "bank", "unclassified"]
 
 
 class Disclosure(BaseModel):
@@ -43,6 +44,8 @@ class Disclosure(BaseModel):
     value_is_range: bool = False
     value_low: float | None = None
     value_high: float | None = None
+    stake_percent: float | None = None   # a stake notice states a share of the class, not a trade size
+    filer_class: FilerClass | None = None  # Tier C only, read from the filing's own type code, never inferred
     amended: bool = False
     raw_ref: str = ""
 

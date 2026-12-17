@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?><edgarSubmission xmlns="http://www.sec.gov/edgar/schedule13D" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <schemaVersion>X0202</schemaVersion>
+<headerData>
+    <submissionType>SCHEDULE 13D</submissionType>
+    <filerInfo>
+      <filer>
+        <filerCredentials>
+          <cik>0001508226</cik>
+          <ccc>XXXXXXXX</ccc>
+        </filerCredentials>
+      </filer>
+      <liveTestFlag>LIVE</liveTestFlag>
+
+
+
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPageHeader>
+      <securitiesClassTitle>Common Stock, $0.00001 par value</securitiesClassTitle>
+      <dateOfEvent>12/08/2026</dateOfEvent>
+      <previouslyFiledFlag>false</previouslyFiledFlag>
+      <issuerInfo>
+        <issuerCIK>0002140859</issuerCIK>
+        <issuerCusips>
+          <issuerCusipNumber>874093107</issuerCusipNumber>
+        </issuerCusips>
+        <issuerName>Talawar Tx Inc.</issuerName>
+        <address>
+          <street1 xmlns="http://www.sec.gov/edgar/common">303 Wyman St., PMB 17417506</street1>
+          <street2 xmlns="http://www.sec.gov/edgar/common">Suite 300</street2>
+          <city xmlns="http://www.sec.gov/edgar/common">Waltham</city>
+          <stateOrCountry xmlns="http://www.sec.gov/edgar/common">MA</stateOrCountry>
+          <zipCode xmlns="http://www.sec.gov/edgar/common">02451</zipCode>
+        </address>
+      </issuerInfo>
+      <authorizedPersons>
+        <notificationInfo>
+          <personName>Alejandro Moreno</personName>
+          <personPhoneNum>(212) 247-6400</personPhoneNum>
+          <personAddress>
+            <street1 xmlns="http://www.sec.gov/edgar/common">Access Industries, Inc.</street1>
+            <street2 xmlns="http://www.sec.gov/edgar/common">40 West 57th St., 28th Floor</street2>
+            <city xmlns="http://www.sec.gov/edgar/common">New York</city>
+            <stateOrCountry xmlns="http://www.sec.gov/edgar/common">NY</stateOrCountry>
+            <zipCode xmlns="http://www.sec.gov/edgar/common">10019</zipCode>
+          </personAddress>
+        </notificationInfo>
+        <notificationInfo>
+          <personName>Langhorne S. Perrow</personName>
+          <personPhoneNum>(212) 247-6400</personPhoneNum>
+          <personAddress>
+            <street1 xmlns="http://www.sec.gov/edgar/common">Access Industries, Inc.</street1>
+            <street2 xmlns="http://www.sec.gov/edgar/common">40 West 57th St., 28th Floor</street2>
+            <city xmlns="http://www.sec.gov/edgar/common">New York</city>
+            <stateOrCountry xmlns="http://www.sec.gov/edgar/common">NY</stateOrCountry>
+            <zipCode xmlns="http://www.sec.gov/edgar/common">10019</zipCode>
+          </personAddress>
+        </notificationInfo>
+        <notificationInfo>
+          <personName>Nicholas P. Pellicani</personName>
+          <personPhoneNum>44 20 7786 9000</personPhoneNum>
+          <personAddress>
+            <street1 xmlns="http://www.sec.gov/edgar/common">Debevoise &amp; Plimpton LLP</street1>
+            <street2 xmlns="http://www.sec.gov/edgar/common">28 Tudor Street</street2>
+            <city xmlns="http://www.sec.gov/edgar/common">London</city>
+            <stateOrCountry xmlns="http://www.sec.gov/edgar/common">X0</stateOrCountry>
+            <zipCode xmlns="http://www.sec.gov/edgar/common">EC4Y 0AY</zipCode>
+          </personAddress>
+        </notificationInfo>
+      </authorizedPersons>
+    </coverPageHeader>
+    <reportingPersons>
+      <reportingPersonInfo>
+        <reportingPersonNoCIK>Y</reportingPersonNoCIK>
+        <reportingPersonName>AI Talawar Investor LLC</reportingPersonName>
+        <fundType>SC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+        <soleVotingPower>6272500</soleVotingPower>
+        <sharedVotingPower>0</sharedVotingPower>
+        <soleDispositivePower>6272500</soleDispositivePower>
+        <sharedDispositivePower>0</sharedDispositivePower>
+        <aggregateAmountOwned>6272500</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>14.8</percentOfClass>
+        <typeOfReportingPerson>OO</typeOfReportingPerson>
+        <commentContent>Row 13: All percentages of ownership of the Common Stock by the Reporting Persons presented in this Schedule 13D are based on an aggregate of 42,394,069 shares of Common Stock issued and outstanding immediately following the consummation of the Business Combination on December 8, 2026, as reported in the Issuer's Current Report on Form 8-K filed on December 14, 2026.</commentContent>
+      </reportingPersonInfo>
+      <reportingPersonInfo>
+        <reportingPersonCIK>0002169944</reportingPersonCIK>
+        <reportingPersonNoCIK>N</reportingPersonNoCIK>
+        <reportingPersonName>Khanda Therapeutics, L.P.</reportingPersonName>
+        <fundType>SC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+        <soleVotingPower>9500000</soleVotingPower>
+        <sharedVotingPower>0</sharedVotingPower>
+        <soleDispositivePower>9500000</soleDispositivePower>
+        <sharedDispositivePower>0</sharedDispositivePower>
+        <aggregateAmountOwned>9500000</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>22.4</percentOfClass>
+        <typeOfReportingPerson>PN</typeOfReportingPerson>
+        <commentContent>Row 13: All percentages of ownership of the Common Stock by the Reporting Persons presented in this Schedule 13D are based on an aggregate of 42,394,069 shares of Common Stock issued and outstanding immediately following the consummation of the Business Combination on December 8, 2026, as reported in the Issuer's Current Report on Form 8-K filed on December 14, 2026.</commentContent>
+      </reportingPersonInfo>
+      <reportingPersonInfo>
+        <reportingPersonCIK>0002170209</reportingPersonCIK>
+        <reportingPersonNoCIK>N</reportingPersonNoCIK>
+        <reportingPersonName>LBIT 2002 LLC</reportingPersonName>
+        <fundType>SC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+        <soleVotingPower>0</soleVotingPower>
+        <sharedVotingPower>15772500</sharedVotingPower>
+        <soleDispositivePower>0</soleDispositivePower>
+        <sharedDispositivePower>15772500</sharedDispositivePower>
+        <aggregateAmountOwned>15772500</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>37.2</percentOfClass>
+        <typeOfReportingPerson>OO</typeOfReportingPerson>
+        <commentContent>Row 13: All percentages of ownership of the Common Stock by the Reporting Persons presented in this Schedule 13D are based on an aggregate of 42,394,069 shares of Common Stock issued and outstanding immediately following the consummation of the Business Combination on December 8, 2026, as reported in the Issuer's Current Report on Form 8-K filed on December 14, 2026.</commentContent>
+      </reportingPersonInfo>
+      <reportingPersonInfo>
+        <reportingPersonCIK>0001508226</reportingPersonCIK>
+        <reportingPersonNoCIK>N</reportingPersonNoCIK>
+        <reportingPersonName>Access Industries Management, LLC</reportingPersonName>
+        <fundType>SC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+        <soleVotingPower>0</soleVotingPower>
+        <sharedVotingPower>15772500</sharedVotingPower>
+        <soleDispositivePower>0</soleDispositivePower>
+        <sharedDispositivePower>15772500</sharedDispositivePower>
+        <aggregateAmountOwned>15772500</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>37.2</percentOfClass>
+        <typeOfReportingPerson>OO</typeOfReportingPerson>
+        <commentContent>Row 13: All percentages of ownership of the Common Stock by the Reporting Persons presented in this Schedule 13D are based on an aggregate of 42,394,069 shares of Common Stock issued and outstanding immediately following the consummation of the Business Combination on December 8, 2026, as reported in the Issuer's Current Report on Form 8-K filed on December 14, 2026.</commentContent>
+      </reportingPersonInfo>
+      <reportingPersonInfo>
+        <reportingPersonCIK>0001326628</reportingPersonCIK>
+        <reportingPersonNoCIK>N</reportingPersonNoCIK>
+        <reportingPersonName>Len Blavatnik</reportingPersonName>
+        <fundType>SC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>X1</citizenshipOrOrganization>
+        <soleVotingPower>0</soleVotingPower>
+        <sharedVotingPower>15772500</sharedVotingPower>
+        <soleDispositivePower>0</soleDispositivePower>
+        <sharedDispositivePower>15772500</sharedDispositivePower>
+        <aggregateAmountOwned>15772500</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>37.2</percentOfClass>
+        <typeOfReportingPerson>IN</typeOfReportingPerson>
+        <commentContent>Row 13: All percentages of ownership of the Common Stock by the Reporting Persons presented in this Schedule 13D are based on an aggregate of 42,394,069 shares of Common Stock issued and outstanding immediately following the consummation of the Business Combination on December 8, 2026, as reported in the Issuer's Current Report on Form 8-K filed on December 14, 2026.</commentContent>
+      </reportingPersonInfo>
+    </reportingPersons>
+    <items1To7>
+      <item1>
+        <securityTitle>Common Stock, $0.00001 par value</securityTitle>
+        <issuerName>Talawar Tx Inc.</issuerName>
+        <issuerPrincipalAddress>
+          <street1 xmlns="http://www.sec.gov/edgar/common">303 Wyman St., PMB 17417506</street1>
+          <street2 xmlns="http://www.sec.gov/edgar/common">Suite 300</street2>
+          <city xmlns="http://www.sec.gov/edgar/common">Waltham</city>
+          <stateOrCountry xmlns="http://www.sec.gov/edgar/common">MA</stateOrCountry>
+          <zipCode xmlns="http://www.sec.gov/edgar/common">02451</zipCode>
+        </issuerPrincipalAddress>
+        <commentText>This Schedule 13D is being filed by AI Talawar Investor LLC ("AI Talawar"), Khanda Therapeutics, L.P. ("Khanda"), Access Industries Management, LLC ("AIM"), LBIT 2002 LLC ("LBIT"), and Len Blavatnik (collectively, the "Reporting Persons," and each, a "Reporting Person") to report their beneficial ownership of common stock, $0.00001 par value per share (the "Common Stock"), of Talawar Tx Inc., a Delaware corporation (the "Issuer").</commentText>
+      </item1>
+      <item2>
+        <filingPersonName>The Reporting Persons are AI Talawar, Khanda, AIM, LBIT, and Len Blavatnik.
+
+The agreement among the Reporting Persons relating to the joint filing of this Schedule 13D is filed as Exhibit 99.1 hereto.
+
+Information concerning the directors and executive officers of Khanda, and the managers, controlling persons, and other persons required to be disclosed with respect to the entity Reporting Persons is set forth in Annex A hereto, which is incorporated herein by reference.</filingPersonName>
+        <principalBusinessAddress>The principal business address of AI Talawar, AIM, LBIT, and Mr. Blavatnik is c/o Access Industries, Inc., 40 West 57th Street, 28th Floor, New York, New York 10019. The principal business address of Khanda is 16 East 34th Street, Suite 1805, New York, New York 10016.</principalBusinessAddress>
+        <principalJob>The principal business or occupation of each of the Reporting Persons is as follows:
+AI Talawar: Holding company for a strategic investment in the Issuer.
+Khanda: Biotechnology research and development and licensing of therapeutic programs.
+AIM: Manager of holdings of strategic investments in a variety of industries worldwide.
+LBIT: Holding company for strategic investments in a variety of industries worldwide.
+Len Blavatnik: Founder of Access Industries, Inc., an affiliate of the Reporting Persons, the principal business of which is holding strategic investments in a variety of industries worldwide.</principalJob>
+        <hasBeenConvicted>None of the Reporting Persons or, to the knowledge of the Reporting Persons, any person listed on Annex A hereto has, during the last five years, been convicted in a criminal proceeding (excluding traffic violations or similar misdemeanors).</hasBeenConvicted>
+        <convictionDescription>None of the Reporting Persons or, to the knowledge of the Reporting Persons, any person listed on Annex A hereto has, during the last five years, been a party to a civil proceeding of a judicial or administrative body of competent jurisdiction and as a result of such proceeding was or is subject to a judgment, decree, or final order enjoining future violations of, or prohibiting or mandating activities subject to, federal or state securities laws or finding any violation with respect to such laws.</convictionDescription>
+        <citizenship>Each of AI Talawar, AIM and LBIT is a Delaware limited liability company. Khanda is a Delaware limited partnership. Len Blavatnik is a citizen of the United States of America.</citizenship>
+      </item2>
+      <item3>
+        <fundsSource>On May 8, 2026, the Issuer issued 9,000,000 shares of its Series L preferred stock, par value $0.00001 per share (the "Series L Preferred Stock"), to Khanda as partial non-cash consideration for the license granted under the Patent and Know-How Licence Agreement, dated May 6, 2026, between the Issuer and Khanda (the "TALA-125 License Agreement"). Immediately prior to the Closing (as defined below), such shares of Series L Preferred Stock converted into 9,000,000 shares of Common Stock.
+
+On May 11, 2026, AI Talawar purchased a simple agreement for future equity (the "SAFE") from the Issuer for an aggregate purchase price of $18,180,000. AI Talawar funded this purchase using capital contributed by affiliated entities, which funded those contributions using cash on hand. Pursuant to the SAFE Conversion and Cancellation Agreement, dated as of December 8, 2026, among the Issuer and the SAFE holders party thereto, AI Talawar's SAFE converted automatically, immediately prior to the Closing (as defined below), at a conversion price of approximately $8.44 per share, into 2,152,895 shares of Common Stock before application of the Stock Split (as defined below).
+
+On June 29, 2026, the Issuer, JATT II Acquisition Corp., a Cayman Islands exempted company ("JATT"), and Talawar Merger Sub, a Cayman Islands exempted company and wholly owned subsidiary of the Issuer ("Merger Sub"), entered into a Business Combination Agreement (the "Business Combination Agreement"). On December 8, 2026 (the "Closing Date"), pursuant to the Business Combination Agreement, Merger Sub merged with and into JATT, with JATT surviving as a wholly owned subsidiary of the Issuer (the "Business Combination", and the closing thereof, the "Closing").
+
+Concurrently with the execution of the Business Combination Agreement on June 29, 2026, AI Talawar entered into a subscription agreement with the Issuer (the "Subscription Agreement") to purchase 4,000,000 shares of Common Stock (the "PIPE Shares") at $10.00 per share, for an aggregate purchase price of $40,000,000, in a private investment in public equity financing (the "PIPE Financing"). The PIPE Shares were issued to AI Talawar on the Closing Date, immediately prior to or substantially concurrently with the Closing. AI Talawar funded this purchase using capital contributed by affiliated entities, which funded those contributions using cash on hand. Pursuant to the Subscription Agreement, the Issuer agreed, within 30 calendar days following the Closing, to file or confidentially submit with the Securities and Exchange Commission (the "SEC") a registration statement covering the resale of the PIPE Shares, and to use commercially reasonable efforts to cause it to become effective as soon as practicable after the filing thereof, but no later than the earlier of (i) the 60th day after filing (or the 90th day after filing if the SEC notifies the Issuer that it will review the registration statement) and (ii) the fifth business day after the SEC notifies the Issuer that the registration statement will not be reviewed or will not be subject to further review, subject to extension in the event of a government shutdown as provided therein.
+
+Immediately prior to the Closing, the Issuer effected a forward stock split using an exchange ratio of approximately 1.05555556044239 (the "Stock Split"), with any resulting fractional shares rounded down to the nearest whole share on a holder-by-holder basis.
+
+Following the Closing and after giving effect to the conversions and the Stock Split, Khanda held 9,500,000 shares of Common Stock and AI Talawar held 6,272,500 shares of Common Stock, consisting of 2,272,500 shares acquired upon conversion of the SAFE and the 4,000,000 PIPE Shares.
+
+The foregoing descriptions of the Subscription Agreement and the TALA-125 License Agreement do not purport to be complete and are qualified in their entirety by reference to the applicable agreements identified in Item 7, which are incorporated herein by reference.</fundsSource>
+      </item3>
+      <item4>
+        <transactionPurpose>The information set forth in Items 3 and 6 hereof is hereby incorporated by reference into this Item 4.
+
+On December 8, 2026, following consummation of the Business Combination and the PIPE Financing, the Reporting Persons beneficially owned in the aggregate 15,772,500 shares of Common Stock, which represented approximately 37.2% of the outstanding shares of Common Stock. Daniel Becker, a biotechnology managing director of Access Industries, Inc., serves as Chairman and a director of the Issuer, and Christine Borowski, a biotechnology principal of Access Industries, Inc., serves as a director of the Issuer. Someit Sidhu, the founder and Chief Executive Officer of Khanda, also serves as a director of the Issuer. In their capacities as directors of the Issuer, Dr. Becker, Dr. Borowski, and Dr. Sidhu may take an active role in working with the Issuer's management on operational, financial, and strategic initiatives.
+
+AI Talawar acquired its securities as an investment in the regular course of its business. Khanda acquired its securities as partial consideration under the TALA-125 License Agreement. Khanda is also entitled to receive additional shares of Common Stock under the TALA-125 License Agreement on the first and second anniversaries of the Closing Date, as described in Item 6 hereof. Other than as described above or in Item 6, each of the Reporting Persons reports that neither it nor, to its knowledge, any of the other persons named in Item 2 of this Schedule 13D currently has any plan or proposal which relates to, or may result in, any of the matters listed in Items 4(a)-(j) of this Schedule 13D, although each Reporting Person expects to evaluate on an ongoing basis the Issuer's financial condition and prospects and its interest in, and intentions with respect to, a variety of transactions that could create stockholder value. Accordingly, each Reporting Person reserves the right to change its plans and intentions at any time, as it deems appropriate.
+
+In particular, the Reporting Persons and their affiliated individuals may from time to time engage in discussions with management, the Issuer's board of directors, other stockholders of the Issuer, and other relevant parties concerning the business, capital allocation, operations, board composition, management, strategy, and future plans of the Issuer. The Reporting Persons intend to re-examine their investment from time to time and, depending on prevailing market conditions, other investment opportunities, liquidity requirements, or other investment considerations the Reporting Persons deem material, the Reporting Persons may from time to time acquire additional shares of Common Stock in the open market, block trades, negotiated transactions, or otherwise and may also dispose of all or a portion of the Issuer's securities, in open market or privately negotiated transactions, and/or enter into derivative transactions with institutional counterparties with respect to the Issuer's securities, in each case, subject to limitations under applicable law, the Registration Rights and Lock-Up Agreement (as defined below), and other applicable contractual restrictions.
+
+As a result of these activities, the Reporting Persons may suggest or take a position with respect to potential changes in the operations, management, or capital structure of the Issuer as a means of enhancing stockholder value. Such suggestions or positions may include one or more plans or proposals that relate to or would result in any of the actions required to be reported herein, including, without limitation, such matters as disposing of one or more businesses; selling the Issuer or acquiring another company or business; changing operating or marketing strategies; adopting, not adopting, modifying, or eliminating certain types of anti-takeover measures; restructuring the Issuer's capitalization; reviewing dividend and compensation policies; entering into agreements with third parties relating to acquisitions of securities issued or to be issued by the Issuer; and entering into agreements with the management of the Issuer relating to acquisitions of shares by members of management, issuance of equity awards to management, or their employment by the Issuer.
+
+The Reporting Persons have not yet determined which, if any, of the above courses of action they may ultimately take. The Reporting Persons' future actions with regard to the Issuer are dependent on their evaluation of the factors listed above, circumstances affecting the Issuer in the future, including prospects of the Issuer, general market and economic conditions, and other factors deemed relevant. The Reporting Persons reserve the right to determine in the future whether to change the purpose or purposes described above or whether to adopt plans or proposals of the type specified above or otherwise.
+
+Except as set forth above, the Reporting Persons have no plans or proposals with respect to the Issuer that relate to or would result in any of the actions required to be reported herein.
+</transactionPurpose>
+      </item4>
+      <item5>
+        <percentageOfClassSecurities>The responses of each of the Reporting Persons to Rows 11, 12, and 13 of the cover pages of this Schedule 13D, including the footnotes thereto, are incorporated herein by reference.
+
+All percentages of ownership of the Common Stock by the Reporting Persons presented in this Schedule 13D are based on an aggregate of 42,394,069 shares of Common Stock issued and outstanding immediately following the consummation of the Business Combination on December 8, 2026, as reported in the Issuer's Current Report on Form 8-K filed on December 14, 2026.</percentageOfClassSecurities>
+        <numberOfShares>The responses of each of the Reporting Persons to Rows 7, 8, 9, and 10 of the cover pages of this Schedule 13D, including the footnotes thereto, are incorporated herein by reference.
+
+6,272,500 shares of Common Stock are owned directly by AI Talawar and 9,500,000 shares of Common Stock are owned directly by Khanda. Each of AIM, LBIT, and Mr. Blavatnik may be deemed to share voting and investment power over the aggregate 15,772,500 shares of Common Stock owned by AI Talawar and Khanda because (i) Mr. Blavatnik controls AIM and LBIT, (ii) AIM is the manager of LBIT and AI Talawar, (iii) LBIT controls, directly or indirectly, a majority of the outstanding equity interests of AI Talawar and (iv) LBIT indirectly controls AI Khanda GP LLC, the general partner of Khanda, and indirectly holds a majority of the partnership interests in Khanda.
+
+Khanda's board of directors consists of Dr. Becker, Dr. Borowski, and Dr. Sidhu. Its investment and voting decisions require approval by a majority of that board, and no individual member of the board has sole control or voting power over the Common Stock held by Khanda. Each of the Reporting Persons (other than AI Talawar and Khanda), and each of their affiliated entities and the officers, partners, directors, members, and managers thereof, disclaims beneficial ownership of the securities held directly by AI Talawar and Khanda. </numberOfShares>
+        <transactionDesc>The information set forth in Item 3 is incorporated by reference herein. Other than as disclosed herein, the Reporting Persons have not effected any transactions in the Common Stock or related securities during the past 60 days.</transactionDesc>
+        <listOfShareholders>Except for the persons described in Item 5(b), no person is known to have the right to receive or the power to direct the receipt of dividends from, or the proceeds from the sale of, the Common Stock reported herein. </listOfShareholders>
+        <date5PercentOwnership>Not applicable.</date5PercentOwnership>
+      </item5>
+      <item6>
+        <contractDescription>The information set forth in Items 3, 4, and 5 is incorporated herein by reference.
+
+Registration Rights and Lock-Up Agreement
+
+In connection with the Business Combination, the Issuer, JATT, JATT Ventures II L.P. and certain other holders of Common Stock, including AI Talawar and Khanda, entered into a registration rights and lock-up agreement, dated as of June 29, 2026 (the "Registration Rights and Lock-Up Agreement"), which became effective upon the Closing. Pursuant to the Registration Rights and Lock-Up Agreement, the Issuer agreed to use commercially reasonable efforts to file with the SEC a shelf registration statement covering the resale of registrable securities, including all shares of Common Stock held by AI Talawar and Khanda immediately following the Closing (including the PIPE Shares), within 30 days following the Closing Date and to cause such registration statement to become effective as soon as reasonably practicable, but no later than the 60th day (or the 90th day if the SEC notifies the Issuer that it will review the registration statement) following the filing thereof, subject to extension in the event of a government shutdown as provided therein. The Registration Rights and Lock-Up Agreement provides customary shelf take-down and piggyback registration rights, subject to the terms and conditions thereof. AI Talawar and Khanda are collectively entitled to initiate an aggregate of two underwritten offerings. The Registration Rights and Lock-Up Agreement does not supersede the registration rights granted under the Subscription Agreement with respect to the PIPE Shares.
+
+Pursuant to the Registration Rights and Lock-Up Agreement, subject to customary exceptions, AI Talawar and Khanda agreed not to transfer their respective shares of Common Stock held as of the Closing Date (other than the PIPE Shares), enter into arrangements transferring the economic consequences of ownership of those shares, or publicly announce an intention to do so, during the 180-day period following the Closing Date. Permitted transfers include specified affiliate and estate-planning transfers, gifts, pledges, and change-of-control transactions, subject to the agreement's conditions. The Issuer's board of directors may waive the lock-up, subject to specified pro rata release protections for other holders. The Registration Rights and Lock-Up Agreement also provides for market stand-off periods of up to 90 days in participating underwritten offerings.
+
+TALA-125 License Agreement
+
+Under the TALA-125 License Agreement, Khanda granted the Issuer an exclusive, worldwide, royalty-bearing license, with sublicensing rights, to specified patent rights and know-how relating to TALA-125 products. As partial consideration, Khanda received the Series L Preferred Stock described in Item 3. In addition, under the TALA-125 License Agreement, Khanda has the right to automatically receive, for no consideration, (i) on the first anniversary of the Closing Date, shares of Common Stock in an amount equal to 1.0% of the then-outstanding shares of Common Stock and (ii) on the second anniversary of the Closing Date, shares of Common Stock in an amount equal to 1.0% of the then-outstanding shares of Common Stock, in each case, on a fully diluted basis, including all shares issuable upon exercise or conversion of convertible securities, stock options, warrants, or similar instruments.
+
+The foregoing descriptions of the Registration Rights and Lock-Up Agreement and the TALA-125 License Agreement do not purport to be complete and are qualified in their entirety by reference to the applicable agreements identified in Item 7, which are incorporated herein by reference. </contractDescription>
+      </item6>
+      <item7>
+        <filedExhibits>99.1       Joint Filing Agreement, dated as of December 15, 2026
+99.2       Limited Power of Attorney, dated as of December 15, 2026
+99.3       Form of Registration Rights and Lock-Up Agreement (incorporated by reference to Exhibit 10.5 to JATT II Acquisition Corp.'s Current Report on Form 8-K, filed with the Securities and Exchange Commission on June 29, 2026)
+99.4       Form of PIPE Subscription Agreement (Institutions) (incorporated by reference to Exhibit 10.3 to JATT II Acquisition Corp.'s Current Report on Form 8-K, filed with the Securities and Exchange Commission on June 29, 2026)
+99.5      Patent and Know-How Licence Agreement, dated May 6, 2026, between the Issuer and Khanda    Therapeutics, L.P. (incorporated by reference to Exhibit 10.16 to the Issuer's Registration Statement on Form S-4, filed with the Securities and Exchange Commission on August 28, 2026)
+99.6       Annex A
+</filedExhibits>
+      </item7>
+    </items1To7>
+    <signatureInfo>
+      <signaturePerson>
+        <signatureReportingPerson>AI Talawar Investor LLC</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Alejandro Moreno</signature>
+          <title>By: Access Industries Management, LLC, its manager; its Executive Vice President/Alejandro Moreno</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+      <signaturePerson>
+        <signatureReportingPerson>Khanda Therapeutics, L.P.</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Someit Sidhu</signature>
+          <title>By: Chief Executive Officer/Someit Sidhu</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+      <signaturePerson>
+        <signatureReportingPerson>LBIT 2002 LLC</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Alejandro Moreno</signature>
+          <title>By: Access Industries Management, LLC, its manager; its Executive Vice President/Alejandro Moreno</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+      <signaturePerson>
+        <signatureReportingPerson>Access Industries Management, LLC</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Alejandro Moreno</signature>
+          <title>By: Executive Vice President/Alejandro Moreno</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+      <signaturePerson>
+        <signatureReportingPerson>Len Blavatnik</signatureReportingPerson>
+        <signatureDetails>
+          <signature>*/s/ Alejandro Moreno</signature>
+          <title>By: Alejandro Moreno as Attorney-in-Fact for Len Blavatnik</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+      <commentText>* The above signed, by signing his name hereto, executes this Schedule 13D pursuant to the Limited Power of Attorney executed on behalf of Mr. Blavatnik and filed herewith.</commentText>
+    </signatureInfo>
+  </formData>
+
+</edgarSubmission>

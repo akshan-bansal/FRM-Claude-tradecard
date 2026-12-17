@@ -325,6 +325,36 @@ Shares only (`[ST]` with a ticker); options and other assets are not read. Scann
 text and are skipped with a `disclosures.house.no_text` warning, so those members are not covered.
 The filing date has no time, so `filed_at` is the end of that day. No live scan has been run through it.
 
+**Tier A / Tier B watchlist: built** (`intel/disclosures/influencers.py`, `config/influencers.example.yaml`,
+`tests/test_influencers.py`). Copy the example to `config/influencers.yaml` (gitignored). It only labels: a listed
+person's purchase is still inside the symbol gate, never past it. Officials are matched by name (House) or
+EDGAR owner CIK; industry players by CIK only, and an entry without one is skipped, because a name alone is a
+guess about a named person. A purchase in an issuer listed under `own_symbols` reads as an ordinary insider
+purchase; anywhere else it is labelled cross-company. Not exercised against a live listed person.
+
+**Scheduler: built** (`intel/disclosures/schedule.py`, `trading disclosures-watch`). Runs the scan every N minutes (5 or more)
+in the terminal until Ctrl-C; a failed cycle is logged and the loop goes on. Not a daemon, no pidfile; quiet hours
+still not built. Tested with a fake clock only.
+
+**Checked 2026-12-16, not built:**
+- *UK PDMR:* `data.fca.org.uk` answers, but the search index name for the NSM API was not confirmed (a guessed
+  one returned "Invalid index"), and PDMR notices are announcement text, not structured fields.
+- *Australia 3Y:* `asx.com.au` answers; `robots.txt` disallows `/search*`. The ASX terms on automated access
+  are the operator's call and were not read.
+**P2 US stake notices: built from eight real 13D/G and two real 13F filings** (fixtures in
+`tests/fixtures/sec_samples/`, saved by `scripts/fetch_sec_samples.py`).
+- *13D/G* (`schedule13.py`, source `holders.py`, `disclosures-scan --holders`): discovery is EDGAR's daily form
+  index, so a scan reads up to 2000 filings and warns when it stops; the issuer is mapped by CIK through
+  `company_tickers.json`, and an issuer with several tickers is skipped, not guessed. An initial 13D, or an
+  initial 13G under Rule 13d-1(c), is read as an upward crossing (`buy`, alerts). An initial 13G under
+  13d-1(b) or (d), and every amendment, is `holding_change`: recorded, never alerted. Class is read from the
+  filing's own type code only (IA, IV: asset manager; BK, BD, SA: bank; else unclassified). The alert says
+  "stake notice of N% of the class", not a trade size. Not run end to end through the CLI.
+- *13F* (`thirteenf.py`): parser and quarter-over-quarter comparison only. It produces `holding_change` rows
+  from a CUSIP map you import at `state/disclosures/cusip_map.json` (`{"037833100": "AAPL"}`). **No source
+  discovers 13F filings and it is not wired into the scan**: every 13F filer would have to be read, and the
+  policy does not alert on `holding_change`.
+
 **Not built:** Senate reports (the site requires accepting terms), UK PDMR, Australia 3Y.
 
 ## 11. Phase 0 build status (2026-12-16)

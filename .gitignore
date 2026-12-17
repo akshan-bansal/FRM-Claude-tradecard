@@ -7,6 +7,7 @@ state/tokens.json*
 
 # Local trading config (Claude-managed; not secret but per-machine)
 config/trading.yaml
+config/influencers.yaml
 # Machine-local overrides (e.g. the SEC contact in news_sources.local.yaml)
 config/*.local.yaml
 

@@ -10,6 +10,7 @@ import ast
 import inspect
 import io
 import json
+import os
 import re
 import zipfile
 from datetime import UTC, date, datetime, timedelta
@@ -47,6 +48,7 @@ from trading_live_claude.intel.disclosures.runner import (
     same_purchase,
     scan_once,
 )
+from trading_live_claude.intel.disclosures.schedule import watch
 from trading_live_claude.intel.disclosures.store import DisclosureStore
 from trading_live_claude.intel.notification import format_disclosure
 from trading_live_claude.monitor.alerter import AlertConfig, Alerter
@@ -728,3 +730,30 @@ def test_house_source_reads_each_report_once_and_skips_a_scanned_one(tmp_path: P
 def test_one_failing_source_does_not_lose_the_others() -> None:
     both = CombinedSource([FakeSource({}, fail=("AAPL",)), FakeSource({"AAPL": [disc()]})])
     assert len(both.fetch("AAPL", since=date(2026, 12, 1))) == 1 and len(both.errors) == 1
+
+
+def test_watch_runs_on_the_interval_survives_a_failed_cycle_and_stops() -> None:
+    waits: list[float] = []
+    calls = iter([(2, 1, []), RuntimeError("network down"), (0, 0, ["x"])])
+
+    def cycle() -> tuple[int, int, list[str]]:
+        r = next(calls)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    got = watch(cycle, interval_minutes=15, max_cycles=3, sleep=waits.append)
+    assert (got.cycles, got.failed_cycles, got.observed, got.alerted) == (3, 1, 2, 1)
+    assert waits == [900, 900], "it waits between scans, not after the last one"
+    with pytest.raises(ValueError, match="at least"):
+        watch(cycle, interval_minutes=1)
+
+    def stop() -> tuple[int, int, list[str]]:
+        raise KeyboardInterrupt
+    assert watch(stop, interval_minutes=5, sleep=waits.append).cycles == 1
+
+
+def test_the_suite_cannot_reach_the_network_or_read_the_operators_settings() -> None:
+    assert "EDGAR_USER_AGENT" not in os.environ
+    with pytest.raises(Exception, match="mock transport"):     # httpx wraps the guard's error; either way it is refused
+        httpx.Client(timeout=2.0).get("https://www.sec.gov/files/company_tickers.json")

@@ -358,6 +358,7 @@ def format_disclosure(
     *, symbol: str, purchases: list[dict[str, Any]], held: bool, via_fund: str | None = None,
     weight: float | None = None, weights_as_of: Any = None, weights_stale: bool = False,
     cluster_people: int | None = None, sales_in_window: int = 0, max_listed: int = 3,
+    influence_notes: list[str] | None = None,
 ) -> tuple[str, str]:
     """An influential-buyer alert: a public filing of a past purchase, reported, never advised on.
 
@@ -389,6 +390,16 @@ def format_disclosure(
             high = p.get("value_high")
             size = (f" worth {p['value_low']:,.0f} to {high:,.0f} {p['currency']} (a range)" if high is not None
                     else f" worth over {p['value_low']:,.0f} {p['currency']}")
+        if p.get("stake_percent") is not None:
+            stake = f"{p['stake_percent']:g}% of the class"
+            if p.get("filer_class"):
+                stake += f"; the filing's own type code reads as {str(p['filer_class']).replace('_', ' ')}"
+            lines.append(
+                f"  · {who} filed a stake notice of {stake} (the filing states a holding, not a trade size). "
+                f"Event {p['transaction_date']}, filed {p['filed_at']:%Y-%m-%d}, {p['lag_days']} days later."
+                + (" This is an amended filing." if p.get("amended") else "")
+            )
+            continue
         lines.append(
             f"  · {who} reported a purchase{size}. Traded {p['transaction_date']}, filed "
             f"{p['filed_at']:%Y-%m-%d}, {p['lag_days']} days later."
@@ -409,6 +420,7 @@ def format_disclosure(
         lines.append(f"The desk holds {symbol}.")
     else:
         lines.append(f"{symbol} is watched by the desk and not held.")
+    lines.extend(influence_notes or [])
     if cluster_people:
         lines.append(f"{cluster_people} different {buyers} have filed purchases in {symbol} within the cluster window.")
     if sales_in_window:

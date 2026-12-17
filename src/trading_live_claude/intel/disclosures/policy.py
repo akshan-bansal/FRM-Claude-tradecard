@@ -12,9 +12,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
+from .influencers import Influencers
 from .lookthrough import FundWeights, qualifies
 from .models import Disclosure
 from .store import DisclosureStore
@@ -37,6 +38,7 @@ class Scope:
     universe: frozenset[str]
     muted: frozenset[str]
     funds: Mapping[str, FundWeights]
+    influencers: Influencers = field(default_factory=Influencers)
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,7 @@ class AlertDecision:
     weights_stale: bool
     cluster_people: int | None
     sales_in_window: int
+    influence_notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -118,6 +121,8 @@ def evaluate(
         if not triggers:
             skipped.append(Skipped(d, "out_of_scope"))
             continue
+        listed, _notes = scope.influencers.notes_for(d)
+        triggers = [*triggers, *listed]
         grouped[d.symbol].append((d, triggers, via, via_weights))
 
     decisions: list[AlertDecision] = []
@@ -139,6 +144,7 @@ def evaluate(
             weights_stale=bool(via_weights and via_weights.is_stale(cfg.weights_max_age_days, now.date())),
             cluster_people=people if cluster else None,
             sales_in_window=len(store.window(symbol, "sell", until=until, days=cfg.cluster_days)),
+            influence_notes=tuple(dict.fromkeys(n for d, *_ in rows for n in scope.influencers.notes_for(d)[1])),
         ))
 
     # The strongest first, so a daily cap keeps those: a cluster, then a held name, then the larger value.

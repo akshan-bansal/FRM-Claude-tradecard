@@ -311,8 +311,11 @@ Still to build:
 - **P3:** Canada (SEDI, no documented API), Japan (EDINET), Hong Kong (HKEX), holdings-register events, and
   `XIC.TO` look-through.
 - **P4:** event study of forward returns from the **filing** date, per regime and tier.
-- **Not in any phase yet:** `config/influencers.yaml` (Tier A officials, Tier B named industry players), a
-  scheduler, quiet hours.
+- **Built since:** the Tier A/B watchlist (`config/influencers.yaml`). Fill in real names and CIKs.
+- **Built since:** `trading disclosures-watch --every-minutes 60 [--house]`, a foreground loop over the scan (Ctrl-C stops it; not a daemon).
+- **Not in any phase yet:** quiet hours, running the watch as a service.
+- **Probed 2026-12-16, blocked on you:** UK PDMR (confirm the FCA NSM index and fixture notices), ASX terms,
+  and 13D/G / 13F need `EDGAR_USER_AGENT` set to record fixtures.
 
 Each new source: confirm the format at the regulator first, with recorded fixtures and a lookahead guard.
 

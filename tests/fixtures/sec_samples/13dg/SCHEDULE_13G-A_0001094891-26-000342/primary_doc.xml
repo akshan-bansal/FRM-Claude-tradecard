@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><edgarSubmission xmlns="http://www.sec.gov/edgar/schedule13g" xmlns:com="http://www.sec.gov/edgar/common">
+  <schemaVersion>X0202</schemaVersion>
+<headerData>
+    <submissionType>SCHEDULE 13G/A</submissionType>
+    <previousAccessionNumber>0001094891-26-000262</previousAccessionNumber>
+    <filerInfo>
+      <filer>
+        <filerCredentials>
+          <cik>0001896206</cik>
+          <ccc>XXXXXXXX</ccc>
+        </filerCredentials>
+      </filer>
+      <liveTestFlag>LIVE</liveTestFlag>
+
+
+
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPageHeader>
+      <amendmentNo>1</amendmentNo>
+      <securitiesClassTitle>Class A Ordinary Shares, no par value</securitiesClassTitle>
+      <eventDateRequiresFilingThisStatement>11/05/2026</eventDateRequiresFilingThisStatement>
+      <issuerInfo>
+        <issuerCik>0002015691</issuerCik>
+        <issuerName>Elong Power Holding Ltd.</issuerName>
+        <issuerCusips>
+          <issuerCusipNumber>G3016X106</issuerCusipNumber>
+        </issuerCusips>
+        <issuerPrincipalExecutiveOfficeAddress>
+          <com:street1>3 YAN JING LI ZHONG JIE</com:street1>
+          <com:street2>3 YAN JING LI ZHONG JIE</com:street2>
+          <com:city>BEIJING</com:city>
+          <com:stateOrCountry>F4</com:stateOrCountry>
+          <com:zipCode>100025</com:zipCode>
+        </issuerPrincipalExecutiveOfficeAddress>
+      </issuerInfo>
+      <designateRulesPursuantThisScheduleFiled>
+        <designateRulePursuantThisScheduleFiled>Rule 13d-1(c)</designateRulePursuantThisScheduleFiled>
+      </designateRulesPursuantThisScheduleFiled>
+    </coverPageHeader>
+    <coverPageHeaderReportingPersonDetails>
+
+      <reportingPersonName>Alta Partners LLC</reportingPersonName>
+      <citizenshipOrOrganization>NY</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>279111.00</soleVotingPower>
+        <sharedVotingPower>0.00</sharedVotingPower>
+        <soleDispositivePower>279111.00</soleDispositivePower>
+        <sharedDispositivePower>0.00</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>279111.00</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <classPercent>9.9</classPercent>
+      <typeOfReportingPerson>OO</typeOfReportingPerson>
+    </coverPageHeaderReportingPersonDetails>
+    <items>
+      <item1>
+        <issuerName>Elong Power Holding Ltd.</issuerName>
+        <issuerPrincipalExecutiveOfficeAddress>3 YAN JING LI ZHONG JIE, 3 YAN JING LI ZHONG JIE, BEIJING, CHINA, 100025.</issuerPrincipalExecutiveOfficeAddress>
+      </item1>
+      <item2>
+        <filingPersonName>Alta Partners LLC</filingPersonName>
+        <principalBusinessOfficeOrResidenceAddress>1205 Franklin Avenue, Garden City, New York 11530</principalBusinessOfficeOrResidenceAddress>
+        <citizenship>New York Limited Liability Company</citizenship>
+      </item2>
+      <item3>
+        <notApplicableFlag>N</notApplicableFlag>
+      </item3>
+      <item4>
+        <amountBeneficiallyOwned>279,111 Class A Ordinary Shares, consisting of (i) 40,382 Class A Ordinary Shares held directly by the Reporting Person and (ii) 238,729 Class A Ordinary Shares issuable upon exercise of warrants held by the Reporting Person, after giving effect to the 9.99% beneficial ownership limitation contained in such warrants. The warrants are exercisable for an aggregate of 434,210 Class A Ordinary Shares prior to giving effect to such limitation.</amountBeneficiallyOwned>
+        <classPercent>9.99%, based on 2,555,179 Class A Ordinary Shares issued and outstanding, as reported in the Issuer's prospectus dated December 14, 2026, plus 238,729 Class A Ordinary Shares issuable upon exercise of the warrants held by the Reporting Person.</classPercent>
+        <numberOfSharesPersonHas>
+          <solePowerOrDirectToVote>279,111</solePowerOrDirectToVote>
+          <sharedPowerOrDirectToVote>0</sharedPowerOrDirectToVote>
+          <solePowerOrDirectToDispose>279,111</solePowerOrDirectToDispose>
+          <sharedPowerOrDirectToDispose>0</sharedPowerOrDirectToDispose>
+        </numberOfSharesPersonHas>
+      </item4>
+      <item5>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item5>
+      <item6>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item6>
+      <item7>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item7>
+      <item8>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item8>
+      <item9>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item9>
+      <item10>
+        <notApplicableFlag>N</notApplicableFlag>
+        <certifications>By signing below I certify that, to the best of my knowledge and belief, the securities referred to above were not acquired and are not held for the purpose of or with the effect of changing or influencing the control of the issuer of the securities and were not acquired and are not held in connection with or as a participant in any transaction having that purpose or effect, other than activities solely in connection with a nomination under &amp;#167; 240.14a-11.
+
+</certifications>
+      </item10>
+    </items>
+    <signatureInformation>
+      <reportingPersonName>Alta Partners LLC</reportingPersonName>
+      <signatureDetails>
+        <signature>/s/ Steven Cohen</signature>
+        <title>Managing Member</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+  </formData>
+</edgarSubmission>

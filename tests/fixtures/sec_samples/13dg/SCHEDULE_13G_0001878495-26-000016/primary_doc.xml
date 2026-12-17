@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?><edgarSubmission xmlns="http://www.sec.gov/edgar/schedule13g" xmlns:com="http://www.sec.gov/edgar/common">
+  <schemaVersion>X0202</schemaVersion>
+<headerData>
+    <submissionType>SCHEDULE 13G</submissionType>
+    <filerInfo>
+      <filer>
+        <filerCredentials>
+          <cik>0001878495</cik>
+          <ccc>XXXXXXXX</ccc>
+        </filerCredentials>
+      </filer>
+      <liveTestFlag>LIVE</liveTestFlag>
+
+
+
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPageHeader>
+      <securitiesClassTitle>Class A ordinary shares, par value $0.0001 per share</securitiesClassTitle>
+      <eventDateRequiresFilingThisStatement>09/30/2026</eventDateRequiresFilingThisStatement>
+      <issuerInfo>
+        <issuerCik>0002147219</issuerCik>
+        <issuerName>Rainier Acquisition Corporation</issuerName>
+        <issuerCusips>
+          <issuerCusipNumber>G73591102</issuerCusipNumber>
+        </issuerCusips>
+        <issuerPrincipalExecutiveOfficeAddress>
+          <com:street1>1 Penn Plaza, 48th Floor</com:street1>
+          <com:city>New York</com:city>
+          <com:stateOrCountry>NY</com:stateOrCountry>
+          <com:zipCode>10119</com:zipCode>
+        </issuerPrincipalExecutiveOfficeAddress>
+      </issuerInfo>
+      <designateRulesPursuantThisScheduleFiled>
+        <designateRulePursuantThisScheduleFiled>Rule 13d-1(b)</designateRulePursuantThisScheduleFiled>
+      </designateRulesPursuantThisScheduleFiled>
+    </coverPageHeader>
+    <coverPageHeaderReportingPersonDetails>
+
+      <reportingPersonName>ATW SPAC Management LLC</reportingPersonName>
+      <memberGroup>b</memberGroup>
+      <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>0</soleVotingPower>
+        <sharedVotingPower>340000</sharedVotingPower>
+        <soleDispositivePower>0</soleDispositivePower>
+        <sharedDispositivePower>340000</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>340000</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <aggregateAmountExcludesCertainSharesFlag>N</aggregateAmountExcludesCertainSharesFlag>
+      <classPercent>3.9</classPercent>
+      <typeOfReportingPerson>IA</typeOfReportingPerson>
+      <typeOfReportingPerson>OO</typeOfReportingPerson>
+      <comments>Please see note in Item 4(a).</comments>
+    </coverPageHeaderReportingPersonDetails>
+    <coverPageHeaderReportingPersonDetails>
+
+      <reportingPersonName>SZOP Multistrat Management LLC</reportingPersonName>
+      <memberGroup>b</memberGroup>
+      <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>0</soleVotingPower>
+        <sharedVotingPower>140000</sharedVotingPower>
+        <soleDispositivePower>0</soleDispositivePower>
+        <sharedDispositivePower>140000</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>140000</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <aggregateAmountExcludesCertainSharesFlag>N</aggregateAmountExcludesCertainSharesFlag>
+      <classPercent>1.6</classPercent>
+      <typeOfReportingPerson>IA</typeOfReportingPerson>
+      <typeOfReportingPerson>OO</typeOfReportingPerson>
+      <comments>Please see note in Item 4(a).</comments>
+    </coverPageHeaderReportingPersonDetails>
+    <coverPageHeaderReportingPersonDetails>
+
+      <reportingPersonName>Kerry Propper</reportingPersonName>
+      <memberGroup>b</memberGroup>
+      <citizenshipOrOrganization>X1</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>0</soleVotingPower>
+        <sharedVotingPower>480000</sharedVotingPower>
+        <soleDispositivePower>0</soleDispositivePower>
+        <sharedDispositivePower>480000</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>480000</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <aggregateAmountExcludesCertainSharesFlag>N</aggregateAmountExcludesCertainSharesFlag>
+      <classPercent>5.4</classPercent>
+      <typeOfReportingPerson>HC</typeOfReportingPerson>
+      <typeOfReportingPerson>IN</typeOfReportingPerson>
+      <comments>Please see note in Item 4(a).</comments>
+    </coverPageHeaderReportingPersonDetails>
+    <coverPageHeaderReportingPersonDetails>
+
+      <reportingPersonName>Antonio Ruiz-Gimenez</reportingPersonName>
+      <memberGroup>b</memberGroup>
+      <citizenshipOrOrganization>U3</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>0</soleVotingPower>
+        <sharedVotingPower>480000</sharedVotingPower>
+        <soleDispositivePower>0</soleDispositivePower>
+        <sharedDispositivePower>480000</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>480000</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <aggregateAmountExcludesCertainSharesFlag>N</aggregateAmountExcludesCertainSharesFlag>
+      <classPercent>5.4</classPercent>
+      <typeOfReportingPerson>HC</typeOfReportingPerson>
+      <typeOfReportingPerson>IN</typeOfReportingPerson>
+      <comments>Please see note in Item 4(a).</comments>
+    </coverPageHeaderReportingPersonDetails>
+    <items>
+      <item1>
+        <issuerName>Rainier Acquisition Corporation</issuerName>
+        <issuerPrincipalExecutiveOfficeAddress>1 Penn Plaza, 48th Floor
+New York, New York 10119</issuerPrincipalExecutiveOfficeAddress>
+      </item1>
+      <item2>
+        <filingPersonName>ATW SPAC Management LLC*
+SZOP Multistrat Management LLC*
+Kerry Propper*
+Antonio Ruiz-Gimenez*</filingPersonName>
+        <principalBusinessOfficeOrResidenceAddress>1 Pennsylvania Plaza, Suite 4810
+New York, New York 10119</principalBusinessOfficeOrResidenceAddress>
+        <citizenship>ATW SPAC Management LLC - Delaware
+SZOP Multistrat Management LLC - Delaware
+Kerry Propper - United States
+Antonio Ruiz-Gimenez - Spain</citizenship>
+      </item2>
+      <item3>
+        <notApplicableFlag>N</notApplicableFlag>
+        <typeOfPersonFiling>IA</typeOfPersonFiling>
+        <typeOfPersonFiling>HC</typeOfPersonFiling>
+      </item3>
+      <item4>
+        <amountBeneficiallyOwned>ATW SPAC Management LLC - 340,000*
+SZOP Multistrat Management LLC - 140,000*
+Kerry Propper - 480,000*
+Antonio Ruiz-Gimenez - 480,000*
+
+*The Class A ordinary shares (the "Shares") of Rainier Acquisition Corporation (the "Issuer") reported herein are held in the form of units (the "Units"), each consisting of one Class A ordinary share and one-quarter of one redeemable warrant to acquire one Share. The Units are held by (1) one or more private funds managed by ATW SPAC Management LLC ("ATW SPAC"), which has been delegated exclusive authority to vote and/or direct the disposition of certain Shares and (2) a private fund, SZOP Multistrat LP, managed by SZOP Multistrat Management LLC ("SZOP"). SZOP and ATW SPAC are registered investment advisers whose managing members are Kerry Propper and Antonio Ruiz-Gimenez (the "Control Persons").
+
+The beneficial ownership information reported herein is as of September 30, 2026 and is based upon 8,825,000 Shares issued and outstanding as disclosed in the Issuers Quarterly Report on Form 10-Q for the quarter ended September 30, 2026, filed with the Securities and Exchange Commission (the "SEC") on November 16, 2026.
+
+This Schedule 13G shall not be deemed an admission that the reporting persons are beneficial owners of the Shares for purposes of Section 13 of the Securities Exchange Act of 1934, as amended, or for any other purpose. Each of the reporting persons disclaims beneficial ownership of the Shares reported herein except to the extent of the reporting persons pecuniary interest, if any, therein.</amountBeneficiallyOwned>
+        <classPercent>ATW SPAC Management LLC - 3.9%
+SZOP Multistrat Management LLC - 1.6%
+Kerry Propper - 5.4%
+Antonio Ruiz-Gimenez - 5.4%</classPercent>
+        <numberOfSharesPersonHas>
+          <solePowerOrDirectToVote>ATW SPAC Management LLC - 0
+SZOP Multistrat Management LLC - 0
+Kerry Propper - 0
+Antonio Ruiz-Gimenez - 0</solePowerOrDirectToVote>
+          <sharedPowerOrDirectToVote>ATW SPAC Management LLC - 340,000*
+SZOP Multistrat Management LLC - 140,000*
+Kerry Propper - 480,000*
+Antonio Ruiz-Gimenez - 480,000*</sharedPowerOrDirectToVote>
+          <solePowerOrDirectToDispose>ATW SPAC Management LLC - 0
+SZOP Multistrat Management LLC - 0
+Kerry Propper - 0
+Antonio Ruiz-Gimenez - 0</solePowerOrDirectToDispose>
+          <sharedPowerOrDirectToDispose>ATW SPAC Management LLC - 340,000*
+SZOP Multistrat Management LLC - 140,000*
+Kerry Propper - 480,000*
+Antonio Ruiz-Gimenez - 480,000*</sharedPowerOrDirectToDispose>
+        </numberOfSharesPersonHas>
+      </item4>
+      <item5>
+        <notApplicableFlag>Y</notApplicableFlag>
+        <classOwnership5PercentOrLess>N</classOwnership5PercentOrLess>
+      </item5>
+      <item6>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item6>
+      <item7>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item7>
+      <item8>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item8>
+      <item9>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item9>
+      <item10>
+        <notApplicableFlag>N</notApplicableFlag>
+        <certifications>By signing below I certify that, to the best of my knowledge and belief, the securities referred to above were acquired and are held in the ordinary course of business and were not acquired and are not held for the purpose of or with the effect of changing or influencing the control of the issuer of the securities and were not acquired and are not held in connection with or as a participant in any transaction having that purpose or effect, other than activities solely in connection with a nomination under § 240.14a-11.</certifications>
+      </item10>
+    </items>
+    <exhibitInfo>Exhibit I - JOINT FILING STATEMENT</exhibitInfo>
+    <signatureInformation>
+      <reportingPersonName>ATW SPAC Management LLC</reportingPersonName>
+      <signatureDetails>
+        <signature>/s/ Kerry Propper</signature>
+        <title>Kerry Propper, a Managing Member</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+    <signatureInformation>
+      <reportingPersonName>SZOP Multistrat Management LLC</reportingPersonName>
+      <signatureDetails>
+        <signature>/s/ Kerry Propper</signature>
+        <title>Kerry Propper, a Managing Member</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+    <signatureInformation>
+      <reportingPersonName>Kerry Propper</reportingPersonName>
+      <signatureDetails>
+        <signature>/s/ Kerry Propper</signature>
+        <title>Individually</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+    <signatureInformation>
+      <reportingPersonName>Antonio Ruiz-Gimenez</reportingPersonName>
+      <signatureDetails>
+        <signature>/s/ Antonio Ruiz-Gimenez</signature>
+        <title>Individually</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+  </formData>
+
+</edgarSubmission>

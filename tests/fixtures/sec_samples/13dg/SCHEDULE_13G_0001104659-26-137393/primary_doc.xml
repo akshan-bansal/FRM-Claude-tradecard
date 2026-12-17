@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?><edgarSubmission xmlns="http://www.sec.gov/edgar/schedule13g" xmlns:com="http://www.sec.gov/edgar/common">
+  <schemaVersion>X0202</schemaVersion>
+<headerData>
+    <submissionType>SCHEDULE 13G</submissionType>
+    <filerInfo>
+      <filer>
+        <filerCredentials>
+          <!-- Field: Pseudo-Tag; ID: Name; Data: Apollo Principal Holdings B GP, LLC -->
+          <cik>0002011937</cik>
+          <ccc>XXXXXXXX</ccc>
+        </filerCredentials>
+      </filer>
+      <liveTestFlag>LIVE</liveTestFlag>
+
+
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPageHeader>
+      <securitiesClassTitle>Class I common shares of beneficial interest</securitiesClassTitle>
+      <eventDateRequiresFilingThisStatement>11/02/2026</eventDateRequiresFilingThisStatement>
+      <issuerInfo>
+        <issuerCik>0002108654</issuerCik>
+        <issuerName>Fortress Multi-Asset Credit Fund</issuerName>
+        <issuerCusips>
+          <issuerCusipNumber>34967J108</issuerCusipNumber>
+        </issuerCusips>
+        <issuerPrincipalExecutiveOfficeAddress>
+          <com:street1>1345 Avenue of the Americas</com:street1>
+          <com:city>New York</com:city>
+          <com:stateOrCountry>NY</com:stateOrCountry>
+          <com:zipCode>10105</com:zipCode>
+        </issuerPrincipalExecutiveOfficeAddress>
+      </issuerInfo>
+      <designateRulesPursuantThisScheduleFiled>
+        <designateRulePursuantThisScheduleFiled>Rule 13d-1(d)</designateRulePursuantThisScheduleFiled>
+      </designateRulesPursuantThisScheduleFiled>
+    </coverPageHeader>
+    <coverPageHeaderReportingPersonDetails>
+
+
+      <reportingPersonName>Apollo Principal Holdings B GP, LLC</reportingPersonName>
+      <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>1930615.01</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>1930615.01</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>1930615.01</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <aggregateAmountExcludesCertainSharesFlag>N</aggregateAmountExcludesCertainSharesFlag>
+      <classPercent>19.1</classPercent>
+      <typeOfReportingPerson>OO</typeOfReportingPerson>
+    </coverPageHeaderReportingPersonDetails>
+    <coverPageHeaderReportingPersonDetails>
+
+
+      <reportingPersonName>AP Firenze Holdings, L.P.</reportingPersonName>
+      <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>1930615.01</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>1930615.01</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>1930615.01</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <aggregateAmountExcludesCertainSharesFlag>N</aggregateAmountExcludesCertainSharesFlag>
+      <classPercent>19.1</classPercent>
+      <typeOfReportingPerson>PN</typeOfReportingPerson>
+    </coverPageHeaderReportingPersonDetails>
+    <coverPageHeaderReportingPersonDetails>
+
+
+      <reportingPersonName>AP Firenze Holdings GP, LLC</reportingPersonName>
+      <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>1930615.01</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>1930615.01</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>1930615.01</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <aggregateAmountExcludesCertainSharesFlag>N</aggregateAmountExcludesCertainSharesFlag>
+      <classPercent>19.1</classPercent>
+      <typeOfReportingPerson>OO</typeOfReportingPerson>
+    </coverPageHeaderReportingPersonDetails>
+    <coverPageHeaderReportingPersonDetails>
+
+
+      <reportingPersonName>Apollo Principal Holdings B, L.P.</reportingPersonName>
+      <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+      <reportingPersonBeneficiallyOwnedNumberOfShares>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>1930615.01</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>1930615.01</sharedDispositivePower>
+      </reportingPersonBeneficiallyOwnedNumberOfShares>
+      <reportingPersonBeneficiallyOwnedAggregateNumberOfShares>1930615.01</reportingPersonBeneficiallyOwnedAggregateNumberOfShares>
+      <aggregateAmountExcludesCertainSharesFlag>N</aggregateAmountExcludesCertainSharesFlag>
+      <classPercent>19.1</classPercent>
+      <typeOfReportingPerson>PN</typeOfReportingPerson>
+    </coverPageHeaderReportingPersonDetails>
+    <items>
+      <item1>
+        <issuerName>Fortress Multi-Asset Credit Fund</issuerName>
+        <issuerPrincipalExecutiveOfficeAddress>1345 Avenue of the Americas New York, NY, 10105</issuerPrincipalExecutiveOfficeAddress>
+      </item1>
+      <item2>
+        <filingPersonName>This statement is filed by (i) AP Firenze Holdings, L.P. ("AP Firenze"); (ii) AP Firenze Holdings GP, LLC ("AP Firenze GP"); (iii) Apollo Principal Holdings B, L.P. ("Principal B"); and (iv) Apollo Principal Holdings B GP, LLC ("Principal B GP"). The foregoing entities are referred to herein collectively as the "Reporting Persons."
+
+AP Firenze holds securities of the Issuer.
+
+AP Firenze GP serves as the general partner of AP Firenze. Principal B is the sole member of AP Firenze GP, and Principal B GP serves as the general partner of Principal B.</filingPersonName>
+        <principalBusinessOfficeOrResidenceAddress>The principal business address of each of the Reporting Persons is 9 West 57th Street, 41st Floor, New York, New York 10019.</principalBusinessOfficeOrResidenceAddress>
+        <citizenship>AP Firenze and Principal B are each a Delaware limited partnership. AP Firenze GP and Principal B GP are each a Delaware limited liability company.</citizenship>
+      </item2>
+      <item3>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item3>
+      <item4>
+        <amountBeneficiallyOwned>Information in Row 9 of the respective cover pages of the individual Reporting Persons is incorporated into this Item 4(a) by reference.
+
+AP Firenze GP, Principal B, and Principal B GP each disclaim beneficial ownership of all Class I common shares (the "Common Shares") held of record by AP Firenze, and the filing of this report shall not be construed as an admission that any such person or entity is the beneficial owner of any such securities for purposes of Section 13(d) or 13(g) of the Securities Exchange Act of 1934, as amended, or for any other purpose.</amountBeneficiallyOwned>
+        <classPercent>Information in Row 11 of the respective cover pages of the individual Reporting Persons is incorporated into this Item 4(b) by reference.
+
+The Reporting Persons' aggregate percentage of beneficial ownership of the total amount of Common Shares outstanding is based on 10,093,269.22 Common Shares outstanding as of November 2, 2026, as provided by the Issuer to the Reporting Persons.</classPercent>
+        <numberOfSharesPersonHas>
+          <solePowerOrDirectToVote>0 for all Reporting Persons</solePowerOrDirectToVote>
+          <sharedPowerOrDirectToVote>Principal B GP    1,930,615.009
+
+AP Firenze          1,930,615.009
+
+AP Firenze GP    1,930,615.009
+
+Principal B           1,930,615.009</sharedPowerOrDirectToVote>
+          <solePowerOrDirectToDispose>0 for all Reporting Persons</solePowerOrDirectToDispose>
+          <sharedPowerOrDirectToDispose>Principal B GP    1,930,615.009
+
+AP Firenze          1,930,615.009
+
+AP Firenze GP    1,930,615.009
+
+Principal B           1,930,615.009</sharedPowerOrDirectToDispose>
+        </numberOfSharesPersonHas>
+      </item4>
+      <item5>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item5>
+      <item6>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item6>
+      <item7>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item7>
+      <item8>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item8>
+      <item9>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item9>
+      <item10>
+        <notApplicableFlag>Y</notApplicableFlag>
+      </item10>
+    </items>
+    <exhibitInfo>Joint Filing Agreement</exhibitInfo>
+    <signatureInformation>
+      <reportingPersonName>Apollo Principal Holdings B GP, LLC</reportingPersonName>
+      <signatureDetails>
+        <signature>/s/ William Kuesel</signature>
+        <title>William Kuesel, Vice President</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+    <signatureInformation>
+      <reportingPersonName>AP Firenze Holdings, L.P.</reportingPersonName>
+      <signatureDetails>
+        <signature>AP Firenze Holdings GP, LLC</signature>
+        <title>General Partner</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+      <signatureDetails>
+        <signature>Apollo Principal Holdings B, L.P.</signature>
+        <title>sole member</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+      <signatureDetails>
+        <signature>Apollo Principal Holdings B GP, LLC</signature>
+        <title>General Partner</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+      <signatureDetails>
+        <signature>/s/ William Kuesel</signature>
+        <title>William Kuesel, Vice President</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+    <signatureInformation>
+      <reportingPersonName>AP Firenze Holdings GP, LLC</reportingPersonName>
+      <signatureDetails>
+        <signature>Apollo Principal Holdings B, L.P.</signature>
+        <title>sole member</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+      <signatureDetails>
+        <signature>Apollo Principal Holdings B GP, LLC</signature>
+        <title>General Partner</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+      <signatureDetails>
+        <signature>/s/ William Kuesel</signature>
+        <title>William Kuesel, Vice President</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+    <signatureInformation>
+      <reportingPersonName>Apollo Principal Holdings B, L.P.</reportingPersonName>
+      <signatureDetails>
+        <signature>Apollo Principal Holdings B GP, LLC</signature>
+        <title>General Partner</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+      <signatureDetails>
+        <signature>/s/ William Kuesel</signature>
+        <title>William Kuesel, Vice President</title>
+        <date>12/15/2026</date>
+      </signatureDetails>
+    </signatureInformation>
+  </formData>
+
+</edgarSubmission>

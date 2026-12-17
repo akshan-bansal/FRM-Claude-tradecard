@@ -1,0 +1,20 @@
+# Tier A (officials) and Tier B (named industry players) for the disclosure alerts.
+# Copy to config/influencers.yaml (gitignored, per-machine). Nothing here widens the symbol gate: a listed
+# person buying a symbol the desk neither holds nor watches is still recorded and not pushed.
+# No entry is removed without the operator's say.
+
+officials:
+  # US House members are matched by the name the Clerk prints. `ids` is optional for officials.
+  - name: "Example Member"
+    role: "US Representative"
+    jurisdiction: US
+
+industry_players:
+  # Matched by EDGAR reporting-owner CIK only: a name alone would be a guess about a named person.
+  # `own_symbols` are the issuers they work for or founded; a purchase there is an ordinary insider
+  # purchase, and a purchase anywhere else is labelled cross-company.
+  - name: "Example Founder"
+    role: "founder, Example Corp"
+    jurisdiction: US
+    ids: ["0000000000"]
+    own_symbols: ["EXMP"]

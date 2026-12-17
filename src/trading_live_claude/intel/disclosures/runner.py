@@ -18,6 +18,7 @@ from ...monitor.alerter import Alerter
 from ...venues import venue_for
 from ..notification import format_disclosure
 from .edgar import SourceError, default_since
+from .influencers import load_influencers
 from .lookthrough import FundWeights, load_weights
 from .models import Disclosure
 from .policy import AlertDecision, PolicyConfig, Scope, evaluate
@@ -77,7 +78,8 @@ def build_scope(settings: Any, held: Iterable[str]) -> Scope:
         w = load_weights(settings.state_dir, sym)
         if w is not None:
             funds[sym] = w
-    return Scope(held=held_set, universe=universe, muted=_names(settings.mute_alerts), funds=funds)
+    return Scope(held=held_set, universe=universe, muted=_names(settings.mute_alerts), funds=funds,
+                 influencers=load_influencers())
 
 
 def policy_config(settings: Any) -> PolicyConfig:
@@ -106,7 +108,7 @@ def _row(d: Disclosure) -> dict[str, Any]:
         "filer_name": d.filer_name, "filer_role": d.filer_role, "quantity": d.quantity, "price": d.price,
         "value": d.value, "currency": d.currency, "transaction_date": d.transaction_date,
         "filed_at": d.filed_at, "lag_days": d.lag_days, "filing_url": d.filing_url, "amended": d.amended,
-        "official": d.filer_type == "official", "value_low": d.value_low, "value_high": d.value_high,
+        "official": d.filer_type == "official", "stake_percent": d.stake_percent, "filer_class": d.filer_class, "value_low": d.value_low, "value_high": d.value_high,
     }
 
 
@@ -127,7 +129,7 @@ def render(a: AlertDecision) -> tuple[str, str]:
     return format_disclosure(
         symbol=a.symbol, purchases=same_purchase(a.purchases), held=a.held, via_fund=a.via_fund,
         weight=a.weight, weights_as_of=a.weights_as_of, weights_stale=a.weights_stale,
-        cluster_people=a.cluster_people, sales_in_window=a.sales_in_window,
+        cluster_people=a.cluster_people, sales_in_window=a.sales_in_window, influence_notes=list(a.influence_notes),
     )
 
 

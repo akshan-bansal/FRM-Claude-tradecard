@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?><edgarSubmission xmlns="http://www.sec.gov/edgar/schedule13D" xmlns:com="http://www.sec.gov/edgar/common">
+  <schemaVersion>X0202</schemaVersion>
+<headerData>
+    <submissionType>SCHEDULE 13D/A</submissionType>
+    <filerInfo>
+      <filer>
+        <filerCredentials>
+          <cik>0001609580</cik>
+          <ccc>XXXXXXXX</ccc>
+        </filerCredentials>
+      </filer>
+      <liveTestFlag>LIVE</liveTestFlag>
+
+
+
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPageHeader>
+      <amendmentNo>11</amendmentNo>
+      <securitiesClassTitle>Common Stock, no par value</securitiesClassTitle>
+      <dateOfEvent>12/11/2026</dateOfEvent>
+      <previouslyFiledFlag>false</previouslyFiledFlag>
+      <issuerInfo>
+        <issuerCIK>0000744825</issuerCIK>
+        <issuerCusips>
+          <issuerCusipNumber>029595105</issuerCusipNumber>
+        </issuerCusips>
+        <issuerName>AMERICAN SHARED HOSPITAL SERVICES</issuerName>
+        <address>
+          <com:street1>601 MONTGOMERY STREET</com:street1>
+          <com:street2>SUITE 850</com:street2>
+          <com:city>SAN FRANCISCO</com:city>
+          <com:stateOrCountry>CA</com:stateOrCountry>
+          <com:zipCode>94111</com:zipCode>
+        </address>
+      </issuerInfo>
+      <authorizedPersons>
+        <notificationInfo>
+          <personName>Raymond C. Stachowiak</personName>
+          <personPhoneNum>(415) 788-5300</personPhoneNum>
+          <personAddress>
+            <com:street1>American Shared Hospital Services</com:street1>
+            <com:street2>601 Montgomery Street, Suite 850</com:street2>
+            <com:city>San Francisco</com:city>
+            <com:stateOrCountry>CA</com:stateOrCountry>
+            <com:zipCode>94111</com:zipCode>
+          </personAddress>
+        </notificationInfo>
+      </authorizedPersons>
+    </coverPageHeader>
+    <reportingPersons>
+      <reportingPersonInfo>
+        <reportingPersonCIK>0001609580</reportingPersonCIK>
+        <reportingPersonNoCIK>N</reportingPersonNoCIK>
+        <reportingPersonName>Stachowiak Raymond C</reportingPersonName>
+        <fundType>PF</fundType>
+        <fundType>OO</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>X1</citizenshipOrOrganization>
+        <soleVotingPower>170678.00</soleVotingPower>
+        <sharedVotingPower>2376309.00</sharedVotingPower>
+        <soleDispositivePower>170678.00</soleDispositivePower>
+        <sharedDispositivePower>2376309.00</sharedDispositivePower>
+        <aggregateAmountOwned>2546987.00</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>36.4</percentOfClass>
+        <typeOfReportingPerson>IN</typeOfReportingPerson>
+        <typeOfReportingPerson>OO</typeOfReportingPerson>
+        <commentContent>(1)  The number of shares reported in Rows 7 and 9 over which Mr. Stachowiak has sole voting and dispositive power includes 95,678 shares of common stock, no par value (the "Common Stock"), of American Shared Hospital Services (the "Issuer") that are issuable to Mr. Stachowiak upon the vesting of restricted stock units ("RSUs") within 60 days of December 15, 2026, the filing date of this Schedule 13D/A (the "Filing Date").
+
+(2)  The number of shares reported in Rows 8 and 10 over which Mr. Stachowiak has shared voting and dispositive power includes 752,500 shares of Common Stock owned by RCS Investments, Inc. ("RCS"), of which Mr. Stachowiak is the president. RCS is wholly owned by the Raymond C Stachowiak Revocable Trust dated November 19, 1998 (the "Stachowiak Trust"), of which Mr. Stachowiak is the sole trustee and, in such capacity, may direct the voting and investment of the securities held by RCS. In his capacity as owner-president of RCS, Mr. Stachowiak may be deemed to have or share beneficial ownership of the shares of Common Stock held of record by RCS.
+
+(3)  The number of shares reported in Rows 8 and 10 over which Mr. Stachowiak has shared voting and dispositive power includes 817,341 shares of Common Stock owned by Stachowiak Equity Fund, LLC ("Stachowiak Equity"), of which Mr. Stachowiak is the manager. Stachowiak Equity is owned 60% by the Stachowiak Trust, of which Mr. Stachowiak is the sole trustee, and 20% by each of two trusts established for Mr. Stachowiak's children, of which Mr. Stachowiak's spouse is the sole trustee. In his capacity as owner-manager of Stachowiak Equity, Mr. Stachowiak may be deemed to have or share beneficial ownership of the shares of Common Stock held of record by Stachowiak Equity.
+
+(4)  The number of shares reported in Rows 8 and 10 over which Mr. Stachowiak has shared voting and dispositive power includes an aggregate of 806,468 shares of Common Stock beneficially owned by RCS/TIG Holdings LLC ("RCS/TIG"), consisting of (i) 586,468 shares of Common Stock held of record by RCS/TIG, and (ii) 220,000 shares of Common Stock that RCS/TIG has the right to acquire within 60 days of the Filing Date pursuant to a warrant issued by the Issuer to RCS/TIG on July 22, 2026 (the "Warrant"). Mr. Stachowiak is the manager of RCS/TIG. RCS/TIG is wholly owned by the Stachowiak Trust, of which Mr. Stachowiak is the sole trustee and, in such capacity, may direct the voting and investment of the securities held by RCS/TIG. In his capacity as owner-manager of RCS/TIG, Mr. Stachowiak may be deemed to have or share beneficial ownership of the shares of Common Stock beneficially owned by RCS/TIG.
+
+(5)  The percentage of beneficial ownership reported in Row 13 was calculated in accordance with the U.S. Securities and Exchange Commission (the "SEC") rules for calculating percentages of beneficial ownership, based on the Issuer having an aggregate of 6,675,000 shares of Common Stock issued and outstanding as of November 11, 2026, as reported by the Issuer in its Quarterly Report on Form 10-Q filed with the SEC on November 13, 2026 (the "Quarterly Report"), and includes 95,678 shares of Common Stock that Mr. Stachowiak has the right to acquire within 60 days of the Filing Date upon the vesting of RSUs and 220,000 shares of Common Stock that RCS/TIG has the right to acquire upon the exercise of the Warrant.</commentContent>
+      </reportingPersonInfo>
+      <reportingPersonInfo>
+        <reportingPersonNoCIK>Y</reportingPersonNoCIK>
+        <reportingPersonName>RCS Investments, Inc.</reportingPersonName>
+        <fundType>OO</fundType>
+        <fundType>WC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>IL</citizenshipOrOrganization>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>752500.00</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>752500.00</sharedDispositivePower>
+        <aggregateAmountOwned>752500.00</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>11.3</percentOfClass>
+        <typeOfReportingPerson>CO</typeOfReportingPerson>
+        <commentContent>(1)  The percentage of beneficial ownership reported in Row 13 is based on the Issuer having an aggregate of 6,675,000 shares of Common Stock issued and outstanding as of November 11, 2026, as reported in the Issuer's Quarterly Report.</commentContent>
+      </reportingPersonInfo>
+      <reportingPersonInfo>
+        <reportingPersonNoCIK>Y</reportingPersonNoCIK>
+        <reportingPersonName>Stachowiak Equity Fund, LLC</reportingPersonName>
+        <fundType>OO</fundType>
+        <fundType>WC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>IL</citizenshipOrOrganization>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>817341.00</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>817341.00</sharedDispositivePower>
+        <aggregateAmountOwned>817341.00</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>12.2</percentOfClass>
+        <typeOfReportingPerson>OO</typeOfReportingPerson>
+        <commentContent>(1)  The percentage of beneficial ownership reported in Row 13 is based on the Issuer having an aggregate of 6,675,000 shares of Common Stock issued and outstanding as of November 11, 2026, as reported in the Issuer's Quarterly Report.</commentContent>
+      </reportingPersonInfo>
+      <reportingPersonInfo>
+        <reportingPersonNoCIK>Y</reportingPersonNoCIK>
+        <reportingPersonName>RCS/TIG Holdings LLC</reportingPersonName>
+        <fundType>OO</fundType>
+        <fundType>WC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>DE</citizenshipOrOrganization>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>806468.00</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>806468.00</sharedDispositivePower>
+        <aggregateAmountOwned>806468.00</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>11.7</percentOfClass>
+        <typeOfReportingPerson>OO</typeOfReportingPerson>
+        <commentContent>(1)  The number of shares reported in Rows 8 and 10 over which RCS/TIG has shared voting and dispositive power includes 220,000 shares of Common Stock that RCS/TIG has the right to acquire within 60 days of the Filing Date upon exercise of the Warrant issued by the Issuer to RCS/TIG.
+
+(2)  The percentage of beneficial ownership reported in Row 13 is based on the Issuer having an aggregate of 6,675,000 shares of Common Stock issued and outstanding as of November 11, 2026, as reported in the Issuer's Quarterly Report, and includes 220,000 shares of Common Stock that RCS/TIG has the right to acquire upon the exercise of the Warrant.</commentContent>
+      </reportingPersonInfo>
+    </reportingPersons>
+    <items1To7>
+      <item1>
+        <securityTitle>Common Stock, no par value</securityTitle>
+        <issuerName>AMERICAN SHARED HOSPITAL SERVICES</issuerName>
+        <issuerPrincipalAddress>
+          <com:street1>601 MONTGOMERY STREET</com:street1>
+          <com:street2>SUITE 850</com:street2>
+          <com:city>SAN FRANCISCO</com:city>
+          <com:stateOrCountry>CA</com:stateOrCountry>
+          <com:zipCode>94111</com:zipCode>
+        </issuerPrincipalAddress>
+        <commentText>This Schedule 13D/A constitutes Amendment No. 11 (this "Schedule 13D/A No. 11") to the original Schedule 13D dated June 17, 2014, as amended on October 28, 2014, February 16, 2016, May 21, 2019, May 4, 2020, May 3, 2023, April 3, 2024, January 3, 2025, December 9, 2025, June 22, 2026, and July 22, 2026 (as amended, the "Original Schedule 13D"), filed with the U.S. Securities and Exchange Commission (the "SEC") by Mr. Raymond C. Stachowiak, a member and the Executive Chairman of the board of directors (the "Board") of American Shared Hospital Services, a California corporation (the "Issuer"). The Original Schedule 13D reported Mr. Stachowiak's ownership of the Issuer's common stock, no par value (the "Common Stock"), both directly and indirectly through (i) RCS Investments, Inc., an Illinois corporation ("RCS"), of which Mr. Stachowiak is the owner-president, (ii) Stachowiak Equity Fund, LLC, an Illinois limited liability company ("Stachowiak Equity"), of which Mr. Stachowiak is the owner-manager, and (iii)  RCS/TIG Holdings LLC, a Delaware limited liability company ("RCS/TIG"; together with Mr. Stachowiak, RCS, and Stachowiak Equity, the "Reporting Persons," and each, a "Reporting Person"), of which Mr. Stachowiak is the owner-manager.
+
+This Schedule 13D/A No. 11 is being filed to report the shares of the Issuer's Common Stock (the "Common Shares") that Mr. Stachowiak has acquired since filing Amendment No. 10 to the Original Schedule 13D (the "Schedule 13D/A No. 10") through certain open-market purchases of Common Shares by Stachowiak Equity. This Schedule 13D/A No. 11 also updates the number of Common Shares reported as beneficially owned by Mr. Stachowiak to reflect the vesting of previously granted RSUs since the filing of the Schedule 13D/A No. 10 and the inclusion of Common Shares underlying RSUs that will vest within 60 days of the Filing Date. Except as expressly amended or supplemented by this Schedule 13D/A No. 11, all other information set forth in the Original Schedule 13D remains unchanged. Information given in response to each item shall be deemed incorporated by reference in all other items, as applicable. Capitalized terms not defined in this Schedule 13D/A No. 11 have the meanings ascribed to them in the Original Schedule 13D.</commentText>
+      </item1>
+      <item3>
+        <fundsSource>This Schedule 13D/A No. 11 supplements Item 3 of the Original Schedule 13D by adding the following:
+
+Source of Mr. Stachowiak's Shares.  The aggregate number of Common Shares reported as beneficially owned (the "Total Beneficial Ownership Amount") by Mr. Stachowiak in this Schedule 13 D/A No. 11 includes the Common Shares acquired in the transactions described below that occurred since Mr. Stachowiak's reporting of beneficial ownership in the Schedule 13D/A No. 10.
+
+-  On March 26, 2026, Mr. Stachowiak was granted an award of 100,000 RSUs (the "2026 RSUs"), of which 25,000 vested on each of April 1, 2026, July 1, 2026, and October 1, 2026, and 25,000 will vest on January 1, 2027. The Total Beneficial Ownership Amount reported for Mr. Stachowiak in this Schedule 13D/A No. 11 includes all 100,000 Common Shares underlying the 2026 RSUs, as 75,000 of the 2026 RSUs have vested as of the Filing Date and the remaining 25,000 will vest within 60 days of the Filing Date.
+
+-  On December 10, 2026, Stachowiak Equity purchased 15,807 Common Shares in open-market transactions at a weighted-average price of $0.91 per Common Share, for an aggregate purchase price of $14,362. The Common Shares were purchased at prices ranging from $0.88 to $0.93, inclusive. Stachowiak Equity funded the purchase using its working capital.
+
+-  On December 11, 2026, Stachowiak Equity purchased 40,975 Common Shares in open-market transactions at a weighted-average price of $0.91 per Common Share, for an aggregate purchase price of $37,302. The Common Shares were purchased at prices ranging from $0.90 to $0.94, inclusive. Stachowiak Equity funded the purchase using its working capital.
+
+With respect to the open-market purchases by Stachowiak Equity described above (the "Open-Market Purchases"), Stachowiak Equity undertakes to provide to the Issuer, any security holder of the Issuer, or the staff of the SEC, upon request, full information regarding the number of Common Shares purchased at each separate price within the ranges set forth above.</fundsSource>
+      </item3>
+      <item4>
+        <transactionPurpose>This Schedule 13D/A No. 11 amends and restates Item 4 of the Original Schedule 13D as follows:
+
+The information reported in Item 3 of the Original Schedule 13D, as amended and supplemented by all subsequent amendments thereto, including this Schedule 13D/A No. 11, is incorporated by reference into this Item 4.
+
+The Common Shares reported as beneficially owned by the Reporting Persons, including the Common Shares acquired by Stachowiak Equity in the Open-Market Purchases reported herein, were acquired for, and are and will be held for, investment purposes.
+
+Before Mr. Stachowiak became an officer and director of the Issuer, the securities acquired by Mr. Stachowiak were primarily acquired through purchases using his personal funds. After Mr. Stachowiak became an officer of the Issuer, Mr. Stachowiak acquired Common Shares from the Issuer as partial compensation for his service as a director and officer.
+
+Mr. Stachowiak is a director and the Executive Chairman of the Board of the Issuer, the owner-president of RCS, the owner-manager of Stachowiak Equity, and the owner-manager of RCS/TIG. Except as set forth herein and to the extent that Mr. Stachowiak may have influence over the corporate activities of the Issuer, including activities that may relate to the items described in subparagraphs (a) through (j) of Item 4 of Schedule 13D, the Reporting Persons do not have any present plan or proposal that relates to or would result in any of the matters set forth in subparagraphs (a) through (j) of Item 4 of Schedule 13D.
+
+The Reporting Persons reserve the right to increase or decrease their position in the Issuer through, among other things, the purchase or sale of securities of the Issuer on the open market or in private transactions or otherwise on such terms and at such times as the Reporting Persons may deem advisable. The Reporting Persons reserve the right to change their intention with respect to any and all matters referred to in this Item 4.</transactionPurpose>
+      </item4>
+      <item5>
+        <percentageOfClassSecurities>This Schedule 13D/A No. 11 amends and restates Item 5 of the Original Schedule 13D as follows:
+
+The information below reports the aggregate number of Common Shares beneficially owned by each Reporting Person, the total issued and outstanding Common Shares ( the "Total I&amp;O Amount") used to calculate each Reporting Person's percentage of beneficial ownership in accordance with the SEC rules for calculating percentages of beneficial ownership, and each Reporting Person's percentage of beneficial ownership as of the Filing Date of this Schedule 13D/A No. 11.
+
+Reporting Person - Mr. Stachowiak(1)
+Aggregate Number of Common Shares Beneficially Owned - 2,546,987
+Total I&amp;O Amount of Common Shares - 6,990,678(2)
+Beneficial Ownership Percentage - 36.4%
+
+Reporting Person - RCS
+Aggregate Number of Common Shares Beneficially Owned - 752,500
+Total I&amp;O Amount of Common Shares - 6,675,000(3)
+Beneficial Ownership Percentage -  11.3%
+
+Reporting Person - Stachowiak Equity
+Aggregate Number of Common Shares Beneficially Owned - 817,341
+Total I&amp;O Amount of Common Shares - 6,675,000(3)
+Beneficial Ownership Percentage - 12.2%
+
+Reporting Person - RCS/TIG
+Aggregate Number of Common Shares Beneficially Owned - 806,468
+Total I&amp;O Amount of Common Shares - 6,895,000(4)
+Beneficial Ownership Percentage - 11.7%
+
+(1)  Mr. Stachowiak's beneficial ownership includes his direct beneficial holdings as well as his indirect beneficial holdings as the (i) owner-president of RCS, (ii) owner-manager of Stachowiak Equity, and (iii) owner-manager of RCS/TIG.
+
+(2)  Mr. Stachowiak's Total I&amp;O Amount consists of the (i) 6,675,000 Common Shares reported by the Issuer as being issued and outstanding as of November 11, 2026, as reported by the Issuer in its Quarterly Report, (ii) 95,678 Common Shares that Mr. Stachowiak has the right to acquire within 60 days of the Filing Date of this Schedule 13D/A No. 11 upon the vesting of RSUs, and (iii) 220,000 Common Shares that RCS/TIG has the right to acquire upon exercise of the Warrant issued to RCS/TIG.
+
+(3)  The Reporting Person's Total I&amp;O Amount is equal to the 6,675,000 Common Shares reported by the Issuer as being issued and outstanding in its Quarterly Report.
+
+(4)  RCS/TIG's Total I&amp;O Amount consists of the (i) 6,675,000 Common Shares reported by the Issuer as being issued and outstanding as of November 11, 2026, as reported by the Issuer in its Quarterly Report and (ii) 220,000 Common Shares that RCS/TIG has the right to acquire upon exercise of the Warrant.</percentageOfClassSecurities>
+        <numberOfShares>With respect to each Reporting Person as of the Filing Date, the information below reports the number of Common Shares as to which there is sole power to vote or to direct the vote, shared power to vote or to direct the vote, sole power to dispose or to direct the disposition, or shared power to dispose or to direct the disposition. Each Reporting Person expressly disclaims beneficial ownership of all of the Common Shares reported in this Schedule 13D/A No. 11 except to the extent of such Reporting Person's pecuniary interest therein, and the filing of this Schedule 13D/A No. 11 shall not be construed as an admission that any such Reporting Person is, for purposes of Sections 13(d) or 13(g) of the Exchange Act, the beneficial owner of any securities covered by this Schedule 13D/A No. 11.
+
+Reporting Person- Mr. Stachowiak
+Sole Voting Power - 170,678
+Shared Voting Power - 2,376,309(1)
+Sole Dispositive Power - 170,678
+Shared Dispositive Power - 2,376,309(1)
+Total Beneficially Owned - 2,546,987
+
+Reporting Person- RCS
+Sole Voting Power - 0
+Shared Voting Power - 752,500
+Sole Dispositive Power - 0
+Shared Dispositive Power - 752,500
+Total Beneficially Owned - 752,500
+
+Reporting Person- Stachowiak Equity
+Sole Voting Power - 0
+Shared Voting Power - 817,341
+Sole Dispositive Power - 0
+Shared Dispositive Power - 817,341
+Total Beneficially Owned - 817,341
+
+Reporting Person- RCS/TIG
+Sole Voting Power - 0
+Shared Voting Power - 806,468
+Sole Dispositive Power - 0
+Shared Dispositive Power - 806,468
+Total Beneficially Owned - 806,468
+
+(1) Includes: (i) 752,500 Common Shares held of record by RCS, of which Mr. Stachowiak is the president and which is wholly owned by the Raymond C Stachowiak Revocable Trust dated November 19, 1998 (the "Stachowiak Trust"), of which Mr. Stachowiak is the sole trustee; (ii) 817,341 Common Shares held of record by Stachowiak Equity, of which Mr. Stachowiak is the manager and which is owned 60% by the Stachowiak Trust, of which Mr. Stachowiak is the sole trustee, and 20% by each of two trusts established for Mr. Stachowiak's children (the "Stachowiak Children Trusts"), of which Mr. Stachowiak's spouse is the sole trustee; and (iii) 806,468 Common Shares beneficially owned by RCS/TIG, of which Mr. Stachowiak is the manager and which is wholly owned by the Stachowiak Trust, of which Mr. Stachowiak is the sole trustee, with such Common Shares consisting of 586,468 Common Shares held of record by RCS/TIG and 220,000 Common Shares that RCS/TIG has the right to acquire upon exercise of the Warrant. The principal address of the Stachowiak Children Trusts is 7N120 Weybridge Drive, St. Charles, Illinois 60175. The principal business of the Stachowiak Children Trusts is to make and hold investments in securities and other assets. No other information required by Item 2 with respect to the Stachowiak Children Trusts is applicable.</numberOfShares>
+        <transactionDesc>Except as described in Item 3, Item 6, or elsewhere in this Schedule 13D/A No. 11, no transactions in the Common Shares were effected by the Reporting Persons during the past 60 days.</transactionDesc>
+        <listOfShareholders>Except as set forth herein, to the knowledge of the Reporting Persons, no other person has the right to receive or the power to direct the receipt of dividends from, or the proceeds from the sale of, any Common Shares beneficially owned by the Reporting Persons.</listOfShareholders>
+        <date5PercentOwnership>Not applicable.</date5PercentOwnership>
+      </item5>
+      <item6>
+        <contractDescription>Except as otherwise set forth in the Original Schedule 13D, as amended and supplemented by all subsequent amendments thereto, including this Schedule 13D/A No. 11, there are no contracts, arrangements, understandings, or relationships (legal or otherwise) among the Reporting Persons or between any Reporting Person and any other person with respect to the securities of the Issuer.</contractDescription>
+      </item6>
+      <item7>
+        <filedExhibits>Exhibit No.        Description
+
+99.1	         Joint Filing Agreement by and among the Reporting Persons*
+https://www.sec.gov/Archives/edgar/data/744825/000143774926021656/ex_981254.htm
+
+*  Previously filed.</filedExhibits>
+      </item7>
+    </items1To7>
+    <signatureInfo>
+      <signaturePerson>
+        <signatureReportingPerson>Stachowiak Raymond C</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Raymond C. Stachowiak</signature>
+          <title>Raymond C. Stachowiak, individually</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+      <signaturePerson>
+        <signatureReportingPerson>RCS Investments, Inc.</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Raymond C. Stachowiak</signature>
+          <title>Raymond C. Stachowiak, President</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+      <signaturePerson>
+        <signatureReportingPerson>Stachowiak Equity Fund, LLC</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Raymond C. Stachowiak</signature>
+          <title>Raymond C. Stachowiak, Manager</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+      <signaturePerson>
+        <signatureReportingPerson>RCS/TIG Holdings LLC</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Raymond C. Stachowiak</signature>
+          <title>Raymond C. Stachowiak, Manager</title>
+          <date>12/15/2026</date>
+        </signatureDetails>
+      </signaturePerson>
+    </signatureInfo>
+  </formData>
+</edgarSubmission>

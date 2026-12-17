@@ -9,6 +9,7 @@ import os
 import sys
 from dataclasses import fields
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 import typer
@@ -101,6 +102,9 @@ def _session_ledger(settings: object, stream: str, *, mode: str, session_id: str
     led.append("SESSION_STARTED", session_provenance(argv=sys.argv))
     atexit.register(lambda: led.append("SESSION_STOPPED", {"argv0": sys.argv[0]}))
     return led
+
+if TYPE_CHECKING:
+    from .intel.disclosures.runner import ScanResult
 
 app = typer.Typer(help="Claude Code algorithmic trading CLI (paper-first; live behind explicit flag).")
 console = Console()
@@ -641,15 +645,10 @@ def positions(venue: str = _O_VENUE) -> None:
     console.print(t)
 
 
-@app.command("disclosures-scan")
-def disclosures_scan(
-    held: str = typer.Option("", "--held", help="Comma-separated symbols to treat as held, if the broker cannot be read."),
-    since_days: int = typer.Option(14, "--since-days", min=1, help="Read filings made in the last N days."),
-    push: bool = typer.Option(True, "--push/--no-push", help="Send to Telegram/email too; --no-push prints only."),
-    house: bool = typer.Option(False, "--house", help="Also read US House trade reports (use is restricted by 5 USC 13107)"),
-) -> None:
-    """Scan public insider filings for symbols the desk holds, watches, or reaches through a fund. Alerts only."""
+def _disclosure_cycle(held: str, since_days: int, push: bool, house: bool, holders: bool = False) -> ScanResult:
+    """One scan, built fresh each time: sources, holdings and alerter. Exits with code 2 if it cannot start."""
     from .intel.disclosures.edgar import EdgarForm4Source, SourceError
+    from .intel.disclosures.holders import EdgarHoldersSource
     from .intel.disclosures.house import HousePtrSource
     from .intel.disclosures.runner import CombinedSource, scan_once
 
@@ -673,13 +672,65 @@ def disclosures_scan(
 
     alerter = build_alerter(settings) if push else Alerter(AlertConfig())
     raw = Path(settings.state_dir) / "disclosures" / "raw"
-    combined = CombinedSource([source, HousePtrSource(cache_dir=raw / "house")] if house else [source])
+    sources: list[Any] = [source]
+    if house:
+        sources.append(HousePtrSource(cache_dir=raw / "house"))
+    if holders:
+        sources.append(EdgarHoldersSource(cache_dir=raw / "13dg"))
+    combined = CombinedSource(sources)
     result = scan_once(settings, combined, alerter, holdings, since_days=since_days)
     result.errors.extend(combined.errors)
+    return result
+
+
+_O_HELD = typer.Option("", "--held", help="Comma-separated symbols to treat as held, if the broker cannot be read.")
+_O_PUSH = typer.Option(True, "--push/--no-push", help="Send to Telegram/email too; --no-push prints only.")
+_O_HOUSE = typer.Option(False, "--house", help="Also read US House trade reports (use is restricted by 5 USC 13107)")
+_O_HOLDERS = typer.Option(False, "--holders", help="Also read Schedule 13D/G stake notices from EDGAR's daily index")
+
+
+@app.command("disclosures-scan")
+def disclosures_scan(
+    held: str = _O_HELD,
+    since_days: int = typer.Option(14, "--since-days", min=1, help="Read filings made in the last N days."),
+    push: bool = _O_PUSH,
+    house: bool = _O_HOUSE,
+    holders: bool = _O_HOLDERS,
+) -> None:
+    """Scan public insider filings for symbols the desk holds, watches, or reaches through a fund. Alerts only."""
+    result = _disclosure_cycle(held, since_days, push, house, holders)
     console.print(f"scanned {len(result.scanned)} symbols; observed {result.observed} new filings; "
                   f"alerted {result.alerted}; skipped {result.skipped or 'none'}")
     for err in result.errors:
         console.print(f"[yellow]{err}[/yellow]")
+
+
+@app.command("disclosures-watch")
+def disclosures_watch(
+    every: float = typer.Option(60.0, "--every-minutes", min=5.0, help="Minutes between scans (at least 5)."),
+    since_days: int = typer.Option(14, "--since-days", min=1, help="Read filings made in the last N days."),
+    cycles: int = typer.Option(0, "--cycles", min=0, help="Stop after N scans; 0 runs until Ctrl-C."),
+    held: str = _O_HELD,
+    push: bool = _O_PUSH,
+    house: bool = _O_HOUSE,
+    holders: bool = _O_HOLDERS,
+) -> None:
+    """Run disclosures-scan on an interval in this terminal until Ctrl-C. Alerts only; it is not a daemon."""
+    from .intel.disclosures.schedule import watch
+
+    def cycle() -> tuple[int, int, list[str]]:
+        r = _disclosure_cycle(held, since_days, push, house, holders)
+        return r.observed, r.alerted, r.errors
+
+    def report(n: int, observed: int, alerted: int, errors: list[str]) -> None:
+        console.print(f"cycle {n}: observed {observed} new filings; alerted {alerted}")
+        for err in errors:
+            console.print(f"[yellow]{err}[/yellow]")
+
+    console.print(f"Scanning every {every:g} minutes. Ctrl-C stops it.")
+    done = watch(cycle, interval_minutes=every, max_cycles=cycles or None, report=report)
+    console.print(f"stopped after {done.cycles} scans ({done.failed_cycles} failed); "
+                  f"{done.observed} new filings, {done.alerted} alerts")
 
 
 @app.command("disclosures-weights")
