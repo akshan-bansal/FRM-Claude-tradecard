@@ -1,4 +1,4 @@
-"""FastAPI app for the TradeCard approval shim.
+"""FastAPI app for the TradeCard WebHUD.
 
 Same wire surface as the previous stdlib handler, same OpenAPI 3.1 shape,
 plus native async plumbing for the SSE/WebSocket push path that a later
@@ -27,18 +27,24 @@ Route surface (same as before this port):
     POST   /v1/basket/propose   (desk: queue a basket for the card; approves nothing)
     GET    /v1/ib/access        (desk: which IB ports answer right now)
     GET    /v1/meters/snapshot  (desk: atlas readings from the journals)
+    GET    /v1/atlas/bindings   (desk: each meter's chart kind and BI function)
+    GET    /v1/atlas/meters/{meter_id} (desk: one meter's journal series and BI figures)
+    GET    /v1/atlas/query      (desk: a plain-words chart request; 422 with candidates when unread)
     GET    /v1/desk/page        (desk: the built QuantPort.io page)
     GET    /v1/device           (HUD: this host's CPU, memory, storage, temperature, links; read scope)
     GET    /v1/hud/page         (HUD: the Port.os page; read scope)
+    GET    /v1/bridge/prompts   (Port.os bridge: the queue as the card shows it; bridge scope)
   Scrape target (unversioned by Prometheus convention; read scope):
     GET    /metrics
   Public shells (unversioned, carry no data):
     GET    /desk
     GET    /hud
 
-Two scopes when ``auth_token`` is set. The full token opens every route. The optional
+Three scopes when ``auth_token`` is set. The full token opens every route. The optional
 ``metrics_token`` opens only the read scope (/metrics, /v1/device, /v1/hud/page): what Prometheus and
 a wall-mounted HUD hold, so neither carries a token that can register a card or answer a prompt.
+The optional ``bridge_token`` opens only /v1/bridge/prompts: what the Port.os device agent holds to show
+the queue beside the card (contracts/portos_bridge.v1.json). Neither narrow token opens the other's routes.
 
 Legacy (unversioned) callers of the /v1 routes still resolve during the
 deprecation window; a middleware rewrites the scope path and logs a
@@ -54,7 +60,7 @@ import secrets
 import socket
 import sys
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -64,12 +70,17 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..brokers.models import OrderAction
 from ..intel.vs_engine import DEFAULT_WRITEUP_DIR
+from .portos_bridge import PromptViews, prompt_views
 from .router import OrderIntent
 
 # 1.1.0 (2026-12-04): GET /v1/intents/pending takes optional `since` and `limit` and answers with
 # `cursor` and `more` beside `prompts`. Additive: a 1.0 client sends neither and is served as before.
-SPEC_VERSION = "1.1.0"
-# 1.1.0 also: an optional tenth canonical field, the limit of a marketable_limit entry.
+# 1.2.0 (2026-12-09): GET /v1/bridge/prompts, the read-only queue view for the Port.os agent, behind its own
+# bridge token (contracts/portos_bridge.v1.json). Additive: no existing route or body changes.
+# 1.3.0 (2026-12-09): GET /v1/atlas/bindings, /v1/atlas/meters/{meter_id} and /v1/atlas/query, the ATLAS
+# tab's per-meter charts and BI and its plain-words chart query. Additive and read-only.
+SPEC_VERSION = "1.3.0"
+# 1.1.0 also added an optional tenth canonical field, the limit of a marketable_limit entry.
 DEFAULT_DESK_PAGE = Path(__file__).resolve().parents[3] / "pwa" / "desk.html"
 DEFAULT_HUD_PAGE = Path(__file__).resolve().parents[3] / "OS-InvestmentIntelligenceDashboard" / "Port.os Desktop.html"
 
@@ -92,9 +103,9 @@ _VENUE_ASSET_CLASS = {"questrade": "equity", "kraken": "crypto", "ib": "multi", 
 
 @dataclass(frozen=True)
 class BookRef:
-    """One book a shim reports on: which venue, which journal session, in which currency.
+    """One book a WebHUD reports on: which venue, which journal session, in which currency.
 
-    A single shim can serve several (one port, three brokers). Books are never summed: see
+    A single WebHUD can serve several (one port, three brokers). Books are never summed: see
     ``/v1/books``.
     """
 
@@ -266,12 +277,12 @@ class StatsBody(BaseModel):
     """Real-time operational intelligence for the BI dashboard."""
     session_id: str | None = Field(
         default=None,
-        description="Trader session identifier. Null when the shim has no session context — see "
+        description="Trader session identifier. Null when the WebHUD has no session context — see "
                     "`placeholders`.")
     starting_equity: float | None = Field(
         default=None,
         description="Session opening capital, from the journal's peak for this session. Null when "
-                    "the shim cannot identify the session or it has not marked yet.")
+                    "the WebHUD cannot identify the session or it has not marked yet.")
     session_equity: float | None = Field(
         default=None,
         description="Equity at the session's latest journalled mark, read from "
@@ -299,7 +310,7 @@ class StatsBody(BaseModel):
     last_gate_reason: str = Field(default="", description="Most recent gate rejection reason")
     overlay_scalar: float | None = Field(
         default=None, ge=0, le=1,
-        description="Current risk overlay scalar (0-1). NULL when the shim has no live overlay "
+        description="Current risk overlay scalar (0-1). NULL when the WebHUD has no live overlay "
                     "feed — it is never a stand-in value, so a client must render null as unknown "
                     "rather than as low risk.")
     overlay_risk_zone: str | None = Field(default=None, description="Asset class risk zone, or null.")
@@ -346,14 +357,17 @@ def create_app(
     auth_token: str | None = None,
     desk_page: Path | None = None,    # built desk panel; None -> DEFAULT_DESK_PAGE
     state_dir: Path | None = None,    # journals the desk routes read
-    session_id: str | None = None,    # the book this shim is attached to
+    session_id: str | None = None,    # the book this WebHUD is attached to
     session_started_at: datetime | None = None,   # scopes the live strip's prompt counts
     account_currency: str = "USD",
-    books: list[BookRef] | None = None,   # every book this shim reports on (one port, N brokers)
+    books: list[BookRef] | None = None,   # every book this WebHUD reports on (one port, N brokers)
     journal=None,                # Optional OrderJournal for metrics
     router=None,                 # Optional Router for metrics
     metrics_token: str | None = None,   # read scope only: /metrics, /v1/device, /v1/hud/page
     hud_page: Path | None = None,       # Port.os page; None -> DEFAULT_HUD_PAGE
+    bridge_token: str | None = None,    # bridge scope only: /v1/bridge/prompts
+    app_store=None,                     # WebAppStore: prefs, layouts, onboarding (no trading fact)
+    web_app_dir: Path | None = None,    # built web app; None -> webhud/dist or TRADECARD_WEB_APP
 ) -> FastAPI:
     """Build the FastAPI app. Store + registry are injected so tests (and
     the ``wire_card_approval`` helper) can swap in the SQLite variants."""
@@ -365,12 +379,12 @@ def create_app(
     device_reader = DeviceReader(storage_path=Path(state_dir) if state_dir is not None else Path("/"))
 
     app = FastAPI(
-        title="TradeCard Approval Shim",
+        title="TradeCard WebHUD",
         version=SPEC_VERSION,
         description=(
             "REST wire between the trading engine's ApprovalRouter and a "
             "physical (or simulated) Ed25519 approval card. The card signs "
-            "the Prompt.canonical bytes; the shim verifies against a pubkey "
+            "the Prompt.canonical bytes; the WebHUD verifies against a pubkey "
             "registered under card_id. See NEXT_SESSION.md §11 for sequencing."
         ),
         openapi_url=None,        # served by our custom handler for ETag caching
@@ -382,8 +396,13 @@ def create_app(
     # auth                                                               #
     # ------------------------------------------------------------------ #
 
-    _PUBLIC_PATHS = {"/healthz", "/openapi.json", "/desk", "/hud"}
+    _PUBLIC_PATHS = {"/healthz", "/openapi.json", "/desk", "/hud", "/v1/app/whoami"}
     _UNVERSIONED_PATHS = {"/metrics"}     # not public (read scope), but never rewritten to /v1
+    # The web app's pages (contracts/webhud_routes.v1.json) and its hashed assets: static, public, never
+    # rewritten. They carry no journal data; every figure they show comes from a /v1 route behind auth.
+    from .webhud_app import app_paths as _app_paths
+    _APP_PATHS = _app_paths()
+    _APP_ASSETS = "/assets/"
     _VERSIONED_PREFIX = "/v1"
 
     def require_auth(
@@ -416,6 +435,20 @@ def create_app(
 
     ReadAuth = Depends(require_read)
 
+    def require_bridge(authorization: Annotated[str | None, Header()] = None) -> None:
+        """Bridge scope: the full token, or the bridge token. The bridge token opens nothing else."""
+        if auth_token is None:
+            return
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "auth required")
+        presented = authorization[len("Bearer "):].strip()
+        full = hmac.compare_digest(presented, auth_token)
+        bridge = bridge_token is not None and hmac.compare_digest(presented, bridge_token)
+        if not (full or bridge):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "auth required")
+
+    BridgeAuth = Depends(require_bridge)
+
     # ------------------------------------------------------------------ #
     # legacy-path rewrite (deprecation window)                           #
     # ------------------------------------------------------------------ #
@@ -423,13 +456,14 @@ def create_app(
     @app.middleware("http")
     async def normalize_legacy_paths(request: Request, call_next):
         path = request.url.path
-        if path in _PUBLIC_PATHS or path in _UNVERSIONED_PATHS:
+        if path in _PUBLIC_PATHS or path in _UNVERSIONED_PATHS or path in _APP_PATHS \
+                or path.startswith(_APP_ASSETS):
             return await call_next(request)
         if path.startswith(_VERSIONED_PREFIX + "/") or path == _VERSIONED_PREFIX:
             return await call_next(request)
         # Legacy — rewrite scope path, log deprecation.
         sys.stderr.write(
-            f"[approval-shim] DEPRECATED path {path} — clients should use "
+            f"[webhud] DEPRECATED path {path} — clients should use "
             f"{_VERSIONED_PREFIX}{path} (SPEC_VERSION {SPEC_VERSION}); "
             "legacy paths will be removed in a future release.\n"
         )
@@ -543,6 +577,25 @@ def create_app(
         return {"prompts": [p.to_dict() for p in page.prompts], "cursor": page.cursor,
                 "more": page.more}
 
+    @app.get("/v1/bridge/prompts", response_model=PromptViews,
+             responses={401: {"model": ErrorBody}}, dependencies=[BridgeAuth],
+             tags=["bridge"])
+    def bridge_prompts(
+        since: str | None = Query(default=None, max_length=64, description=(
+            "The `cursor` from the previous poll: only prompts published since come back.")),
+        limit: int | None = Query(default=None, ge=1, le=500, description=(
+            "At most this many prompts, oldest first; `more` says whether others wait.")),
+    ) -> PromptViews:
+        """What the card is being asked to sign, cut from the signed bytes, for a screen beside the card.
+
+        Read-only: no canonical string, no nonce, no thesis or risk figures (contracts/portos_bridge.v1.json).
+        """
+        paged = getattr(store, "pending_page", None)
+        if paged is None:
+            return prompt_views(store.pending())
+        page = paged(since=since, limit=limit)
+        return prompt_views(page.prompts, cursor=page.cursor, more=page.more)
+
     @app.get("/v1/intents/{intent_id}", response_model=PromptOut,
              responses={404: {"model": ErrorBody}, 401: {"model": ErrorBody}},
              dependencies=[Auth], tags=["intents"])
@@ -640,7 +693,7 @@ def create_app(
 
         from .approval_metrics import ApprovalMetrics
         from .journal import OrderJournal as _J
-        return ApprovalMetrics(store, _J(Path(_tmp.gettempdir()) / "frm-shim-nojournal"),
+        return ApprovalMetrics(store, _J(Path(_tmp.gettempdir()) / "frm-webhud-nojournal"),
                                router).get_conviction_matrix()
 
 
@@ -663,7 +716,7 @@ def create_app(
 
     def _basket_files() -> tuple[Path, Path]:
         if state_dir is None:
-            raise HTTPException(503, "this shim has no state dir, so it cannot read or write baskets")
+            raise HTTPException(503, "this WebHUD has no state dir, so it cannot read or write baskets")
         return Path(state_dir) / "baskets.jsonl", Path(state_dir) / "basket_proposals.jsonl"
 
     @app.get("/v1/basket", dependencies=[Auth], tags=["desk"])
@@ -712,7 +765,7 @@ def create_app(
         """Atlas readings from the journals, in the same schema an uploaded snapshot uses."""
         if state_dir is None:
             return JSONResponse({"schema_version": 1, "mode": "NO STATE DIR", "readings": {},
-                                 "notes": ["This shim was started without a state directory, so it "
+                                 "notes": ["This WebHUD was started without a state directory, so it "
                                            "has no journals to read readings from."]})
         from .desk_feed import meters_snapshot as _snapshot
         try:
@@ -722,7 +775,58 @@ def create_app(
             return JSONResponse({"schema_version": 1, "mode": "UNREADABLE", "readings": {},
                                  "notes": [f"{type(exc).__name__}: {exc}"]}, status_code=409)
 
-    # Serving the built panel from the shim is what makes it live: its fetches become same-origin,
+    # Each meter's bound chart and BI function, and the plain-words chart query, over the same journals.
+    # Read-only like the snapshot: they read state/ and approval.db (read-only URI) and write nothing.
+    def _journals() -> Path | None:
+        return Path(state_dir) if state_dir is not None else None
+
+    @app.get("/v1/atlas/bindings", dependencies=[Auth], tags=["desk"])
+    def atlas_bindings():
+        from .desk_feed import meter_bindings
+        cat_id, _, binds = meter_bindings()
+        return {"catalog": cat_id, "bindings": [b.to_dict() for b in binds.values()]}
+
+    @app.get("/v1/atlas/meters/{meter_id}", dependencies=[Auth], tags=["desk"])
+    def atlas_meter(meter_id: str, since: str | None = None,
+                    window_s: Annotated[float | None, Query(gt=0, le=366 * 86400)] = None):
+        """One meter's chart series (every point carries its journal row) and its BI figures."""
+        from ..atlas.meter_bi import JournalError
+        from .desk_feed import meter_chart
+        now = datetime.now(UTC)
+        start = None
+        if since is not None:
+            try:
+                start = datetime.fromisoformat(since.replace("Z", "+00:00"))
+            except ValueError:
+                raise HTTPException(422, "since is not an ISO time") from None
+            start = start.replace(tzinfo=UTC) if start.tzinfo is None else start
+            if start > now:
+                raise HTTPException(422, "since is in the future")
+        elif window_s is not None:
+            start = now - timedelta(seconds=window_s)
+        try:
+            out = meter_chart(_journals(), meter_id, session_id=session_id, since=start, now=now)
+        except JournalError as exc:
+            return JSONResponse({"meter": meter_id, "status": "UNREADABLE", "reason": str(exc)}, status_code=409)
+        if out is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"the atlas has no meter {meter_id!r}")
+        return out
+
+    @app.get("/v1/atlas/query", dependencies=[Auth], tags=["desk"])
+    def atlas_query(q: Annotated[str, Query(min_length=1, max_length=300)]):
+        """A plain-words chart request. Refused with candidates (422) rather than guessed."""
+        from ..atlas.chart_query import QueryRefused
+        from ..atlas.meter_bi import JournalError
+        from .desk_feed import chart_query
+        try:
+            return chart_query(_journals(), q, session_id=session_id)
+        except QueryRefused as exc:
+            return JSONResponse(exc.to_dict(), status_code=422)
+        except JournalError as exc:
+            return JSONResponse({"refused": f"a journal could not be read: {exc}", "candidates": []},
+                                status_code=409)
+
+    # Serving the built panel from the WebHUD is what makes it live: its fetches become same-origin,
     # so no CORS hole is opened and the token never travels in a URL. The split is deliberate:
     #
     #   GET /desk            public, carries no data: a shell that asks for the token if needed
@@ -731,73 +835,151 @@ def create_app(
     # The page is journal-derived (equity, fills, P&L), so reaching the port must not be enough to
     # read it. The shell keeps the token in sessionStorage and writes the page into the document.
 
-    def _shell(*, title: str, brand: str, page_url: str, cfg: dict[str, object], need_token: str) -> Response:
+    # The shell's look follows the page it opens: QuantPort's carbon and cyan for the desk, Port.os's
+    # steel greys (light, with its own dark variant) for the HUD. One interactive colour each.
+    shell_themes = {
+        "quantport": (
+            ":root{color-scheme:dark;--bg:#111318;--surface:#1A202B;--field:#222B3A;--line:#2B3547;"
+            "--ink:#F9FAFB;--ink-2:#B4BED0;--accent:#22D3EE;--on-accent:#111318;--err:#FF7A70;"
+            "--display:'Sora','IBM Plex Sans',system-ui,sans-serif}"
+        ),
+        "portos": (
+            ":root{color-scheme:light dark;--bg:#E9EBEE;--surface:#F6F7F8;--field:#FFFFFF;--line:#B3B8BF;"
+            "--ink:#1E2227;--ink-2:#4A525C;--accent:#1F5FA8;--on-accent:#FFFFFF;--err:#C2362F;"
+            "--display:'IBM Plex Sans',system-ui,sans-serif}"
+            "@media (prefers-color-scheme:dark){:root{--bg:#111316;--surface:#1A1D21;--field:#22262B;"
+            "--line:#2A2E34;--ink:#E3E6EA;--ink-2:#9AA2AD;--accent:#5B9BE6;--on-accent:#0B0D10;--err:#F0857E}}"
+        ),
+    }
+    shell_css = (
+        "[hidden]{display:none!important}*{box-sizing:border-box}"
+        "body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--bg);"
+        "color:var(--ink);font:400 16px/1.5 'IBM Plex Sans',system-ui,-apple-system,sans-serif;"
+        "padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}"
+        "main{width:min(400px,100%);display:grid;gap:12px}"
+        ".card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px;display:grid;gap:16px}"
+        ".mark{font:600 20px/1.2 var(--display);letter-spacing:-.02em}.mark span{color:var(--accent)}"
+        ".mark em{font-style:normal;color:var(--ink-2)}"
+        "h1{margin:0;font-size:16px;font-weight:600;line-height:1.25}"
+        "#msg{margin:0;color:var(--ink-2);min-height:24px}#msg[data-kind=err]{color:var(--ink)}"
+        "form{display:grid;gap:8px}label{font-size:14px;font-weight:500}"
+        "input,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);"
+        "border-radius:8px;min-height:44px;padding:8px 12px;width:100%}"
+        "input[aria-invalid=true]{border-color:var(--err)}"
+        "textarea{font:400 14px/1.5 'IBM Plex Mono',ui-monospace,Menlo,monospace;min-height:96px}"
+        ".help{margin:0;font-size:14px;color:var(--ink-2)}.err{margin:0;font-size:14px;color:var(--err)}"
+        "button{font:600 16px/1.2 'IBM Plex Sans',system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;"
+        "cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent)}"
+        "button.quiet{background:transparent;color:var(--ink);border-color:var(--line)}"
+        "form button{margin-top:8px}#acts{display:flex;gap:8px;flex-wrap:wrap}"
+        ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
+        ".foot{margin:0;font-size:12px;color:var(--ink-2);text-align:center}"
+    )
+    # Scoped: document.write hands the document to the built page but keeps this Window, so a name
+    # declared here would still be declared when the page's own script runs, and two `const $` in
+    # one scope is a SyntaxError that kills the whole page. Copy follows the house rules: say what
+    # happened and the next step, never blame the reader, and keep the raw status behind a button.
+    shell_js = (
+        "<script>(function(){\n"
+        "const CFG=__CFG__;const KEY='tc.webhud.token';const PAGE=__PAGE__;const NEED=__NEED__;\n"
+        "const $=(i)=>document.getElementById(i);\n"
+        "let held=null,detail='';\n"
+        "const getTok=()=>{try{return sessionStorage.getItem(KEY)||sessionStorage.getItem('tc.shim.token');}catch(e){return held;}};\n"
+        "const setTok=(v)=>{held=v;try{v?sessionStorage.setItem(KEY,v):sessionStorage.removeItem(KEY);}catch(e){}};\n"
+        "function say(text,kind){const m=$('msg');m.textContent=text;m.dataset.kind=kind||'';}\n"
+        "function fieldError(text){$('te').textContent=text;$('te').hidden=!text;"
+        "$('t').setAttribute('aria-invalid',text?'true':'false');}\n"
+        "function trouble(text,info){detail=info;say(text,'err');$('acts').hidden=false;$('dt').hidden=true;"
+        "$('copy').textContent='Copy error details';$('retry').focus();}\n"
+        "async function load(busy){\n"
+        "  $('acts').hidden=true;$('dt').hidden=true;\n"
+        "  const tok=getTok();\n"
+        "  const wait=setTimeout(()=>say(busy),150);\n"
+        "  let r;\n"
+        "  try{ r=await fetch(PAGE,{headers:tok?{Authorization:'Bearer '+tok}:{},cache:'no-store'}); }\n"
+        "  catch(e){ clearTimeout(wait); trouble('The WebHUD is not answering. Check that the session is still"
+        " running, then try again.','GET '+PAGE+' failed: '+e.message); return; }\n"
+        "  clearTimeout(wait);\n"
+        "  if(r.status===401){ setTok(null); $('f').hidden=false; $('t').value='';\n"
+        "    say(tok?'The WebHUD did not accept that token. Paste the token the session printed at launch.':NEED);\n"
+        "    $('t').focus(); return; }\n"
+        "  if(!r.ok){ const body=(await r.text()).slice(0,600);\n"
+        "    trouble(r.status===404?'This WebHUD has no page to serve yet. Build the page on the host, then try"
+        " again.':'The WebHUD could not serve the page. Try again in a moment.',"
+        "'GET '+PAGE+' returned '+r.status+'\\n'+body); return; }\n"
+        "  const html=await r.text();\n"
+        "  const pre='<scr'+'ipt>window.__WEBHUD__=window.__SHIM__='+JSON.stringify(CFG)+';</scr'+'ipt>';\n"
+        "  document.open(); document.write(pre+html); document.close();\n"
+        "}\n"
+        "$('t').addEventListener('blur',()=>{ if(!$('f').hidden&&!$('t').value.trim()) fieldError('Paste the"
+        " WebHUD token to unlock.'); });\n"
+        "$('t').addEventListener('focus',()=>fieldError(''));\n"
+        "$('t').addEventListener('input',()=>fieldError(''));\n"
+        "$('f').addEventListener('submit',(e)=>{ e.preventDefault(); const v=$('t').value.trim();\n"
+        "  if(!v){ $('t').focus(); fieldError('Paste the WebHUD token to unlock.'); return; }\n"
+        "  setTok(v); $('f').hidden=true; say(''); load('Unlocking…'); });\n"
+        "$('retry').addEventListener('click',()=>{ say(''); load('Connecting to the WebHUD…'); });\n"
+        "$('copy').addEventListener('click',async()=>{\n"
+        "  try{ await navigator.clipboard.writeText(detail); $('copy').textContent='Copied'; }\n"
+        "  catch(e){ const d=$('dt'); d.hidden=false; d.value=detail; d.focus(); d.select(); } });\n"
+        "load('Connecting to the WebHUD…');\n"
+        "})();</script>"
+    )
+
+    def _shell(*, title: str, brand: str, heading: str, unlock: str, page_url: str, cfg: dict[str, object],
+               need_token: str, help_text: str, foot: str, theme: str) -> Response:
         """A public page that carries no data: it fetches ``page_url`` with the token held in this
         tab's sessionStorage and writes the page into the document."""
+        js = (shell_js.replace("__CFG__", json.dumps(cfg)).replace("__PAGE__", json.dumps(page_url))
+              .replace("__NEED__", json.dumps(need_token)))
         shell = (
-            "<!doctype html><meta charset=utf-8>"
-            "<meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<!doctype html><html lang=en><meta charset=utf-8>"
+            "<meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>"
             f"<title>{title}</title>"
-            "<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0b1417;"
-            "color:#e6eef0;font:13px ui-monospace,Menlo,monospace}"
-            "form{display:none;gap:8px;margin-top:14px}form.on{display:flex}"
-            "input,button{font:inherit;color:#e6eef0;background:#172c35;border:1px solid #213d48;"
-            "border-radius:2px;padding:8px 10px}button{cursor:pointer}"
-            "p{color:#7d99a3;letter-spacing:.1em}</style>"
-            f"<main><div style='letter-spacing:.14em'>{brand}"
-            "</div><p id=msg>CONNECTING TO THE SHIM…</p>"
-            "<form id=f><input id=t type=password placeholder='shim token' autocomplete='off'>"
-            "<button>UNLOCK</button></form></main>"
-            # Scoped: document.write hands the document to the built page but keeps this Window, so
-            # a name declared here would still be declared when the page's own script runs, and two
-            # `const $` in one scope is a SyntaxError that kills the whole page.
-            "<script>(function(){\n"
-            f"const CFG={json.dumps(cfg)};const KEY='tc.shim.token';\n"
-            "const $=(i)=>document.getElementById(i);\n"
-            "async function load(){\n"
-            "  const tok=sessionStorage.getItem(KEY);\n"
-            "  let r;\n"
-            f"  try{{ r=await fetch('{page_url}',{{headers:tok?{{Authorization:'Bearer '+tok}}:{{}}}});}}\n"
-            "  catch(e){ $('msg').textContent='SHIM UNREACHABLE — '+e.message; return; }\n"
-            "  if(r.status===401){ sessionStorage.removeItem(KEY);\n"
-            f"    $('msg').textContent='{need_token}';\n"
-            "    $('f').className='on'; $('t').focus(); return; }\n"
-            "  if(!r.ok){ $('msg').textContent='SHIM RETURNED '+r.status+' — '+(await r.text()).slice(0,160); return; }\n"
-            "  const html=await r.text();\n"
-            "  const pre='<scr'+'ipt>window.__SHIM__='+JSON.stringify(CFG)+';</scr'+'ipt>';\n"
-            "  document.open(); document.write(pre+html); document.close();\n"
-            "}\n"
-            "$('f').addEventListener('submit',(e)=>{e.preventDefault();\n"
-            "  sessionStorage.setItem(KEY,$('t').value.trim()); $('f').className='';\n"
-            "  $('msg').textContent='UNLOCKING…'; load();});\n"
-            "load();\n"
-            "})();</script>"
+            "<link rel=stylesheet href='https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&"
+            "family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@600&display=swap'>"
+            f"<style>{shell_themes[theme]}{shell_css}</style>"
+            f"<main><div class=card><div class=mark>{brand}</div><h1>{heading}</h1>"
+            "<p id=msg role=status aria-live=polite></p>"
+            "<form id=f hidden novalidate><label for=t>WebHUD token</label>"
+            "<input id=t type=password autocomplete=off spellcheck=false aria-describedby='th te'>"
+            f"<p id=th class=help>{help_text}</p><p id=te class=err hidden></p>"
+            f"<button>{unlock}</button></form>"
+            "<div id=acts hidden><button type=button id=retry>Try again</button>"
+            "<button type=button id=copy class=quiet>Copy error details</button></div>"
+            "<textarea id=dt readonly hidden aria-label='Error details'></textarea></div>"
+            f"<p class=foot>{foot}</p></main>"
+            f"{js}"
         )
         return Response(shell, media_type="text/html; charset=utf-8",
                         headers={"Cache-Control": "no-store"})
 
     @app.get("/desk", include_in_schema=False)
     def desk_shell() -> Response:
-        return _shell(title="QuantPort.io", brand="QUANTPORT<span style='color:#3fb8c4'>.IO</span>",
-                      page_url="/v1/desk/page",
+        return _shell(title="QuantPort.io", brand="Quant<span>Port</span><em>.io</em>", heading="Desk panel",
+                      unlock="Unlock desk", page_url="/v1/desk/page", theme="quantport",
                       cfg={"spec": SPEC_VERSION, "auth_required": auth_token is not None, "poll_seconds": 2},
-                      need_token="THIS SHIM NEEDS ITS TOKEN. The session printed it at launch.")
+                      need_token="This desk is locked. Paste the WebHUD token to open it.",
+                      help_text="The session printed it when it started. It is kept in this tab only.",
+                      foot="The panel only reads. A prompt is answered on the card, where it is signed.")
 
     # The Port.os HUD rides the same pattern. Its page is static; what makes it live is /v1/device,
-    # which the page polls once it finds window.__SHIM__. Opened as a file it shows labelled samples.
+    # which the page polls once it finds window.__WEBHUD__. Opened as a file it shows labelled samples.
 
     @app.get("/hud", include_in_schema=False)
     def hud_shell() -> Response:
-        return _shell(title="Port.os", brand="PORT<span style='color:#3fb8c4'>.OS</span>",
-                      page_url="/v1/hud/page",
+        return _shell(title="Port.os", brand="Port<span>.os</span>", heading="Device HUD",
+                      unlock="Unlock HUD", page_url="/v1/hud/page", theme="portos",
                       cfg={"spec": SPEC_VERSION, "auth_required": auth_token is not None, "device_seconds": 5},
-                      need_token="THIS SHIM NEEDS A TOKEN. The read-only metrics token is enough.")
+                      need_token="This HUD is locked. Paste a WebHUD token to open it.",
+                      help_text="The read-only metrics token is enough. It is kept in this tab only.",
+                      foot="Read scope: this host's device card, the HUD page and the metrics.")
 
     @app.get("/v1/hud/page", include_in_schema=False, dependencies=[ReadAuth])
     def hud_page_route() -> Response:
         page = hud_page if hud_page is not None else DEFAULT_HUD_PAGE
         if not page.exists():
-            return JSONResponse({"error": "the Port.os page is not where this shim looks",
+            return JSONResponse({"error": "the Port.os page is not where this WebHUD looks",
                                  "expected": str(page)}, status_code=404)
         return Response(page.read_text(encoding="utf-8"), media_type="text/html; charset=utf-8",
                         headers={"Cache-Control": "no-store"})
@@ -809,7 +991,7 @@ def create_app(
 
     @app.get("/metrics", include_in_schema=False, dependencies=[ReadAuth])
     def metrics() -> Response:
-        from .shim_metrics import CONTENT_TYPE, exposition
+        from .webhud_metrics import CONTENT_TYPE, exposition
         body = exposition(store=store, registry=registry, state_dir=state_dir,
                           spec_version=SPEC_VERSION, started_at=started_at)
         return Response(body, media_type=CONTENT_TYPE)
@@ -822,7 +1004,7 @@ def create_app(
     # desk panel (unversioned shell + versioned page)                    #
     # ------------------------------------------------------------------ #
     #
-    # Serving the built panel from the shim is what makes it live: its fetches become same-origin,
+    # Serving the built panel from the WebHUD is what makes it live: its fetches become same-origin,
     # so no CORS hole has to be opened and no token ever travels in a URL. The split is deliberate.
     #
     #   GET /desk            public, carries no data — a shell that asks for the token if needed
@@ -838,7 +1020,7 @@ def create_app(
 
 
     def _books() -> list[BookRef]:
-        """Every book this shim reports on, newest declaration wins for a repeated session."""
+        """Every book this WebHUD reports on, newest declaration wins for a repeated session."""
         if books:
             return list(books)
         if session_id:
@@ -849,7 +1031,7 @@ def create_app(
     def books_snapshot() -> Response:
         """Per-book readings, denormalized by brokerage and asset class — panel #1's feed.
 
-        One shim can carry several books (QT equities, Kraken crypto, IB derivatives). This route
+        One WebHUD can carry several books (QT equities, Kraken crypto, IB derivatives). This route
         does NOT aggregate them: a single equity number across a CAD equity book and a USD crypto
         book would be a currency-mixed fiction. Each book carries its own venue, asset class,
         currency and meter readings, each reading carrying the file it came from — and a book whose
@@ -859,7 +1041,7 @@ def create_app(
         if state_dir is None or not refs:
             return JSONResponse({
                 "schema_version": 1, "books": [],
-                "notes": ["This shim was started without books or a state directory, so it cannot "
+                "notes": ["This WebHUD was started without books or a state directory, so it cannot "
                           "say which books a reading would describe."]})
         from ..audit.meters import snapshot as _snapshot
         out: list[dict] = []
@@ -906,17 +1088,31 @@ def create_app(
             "type": "http", "scheme": "bearer",
             "description": ("Shared secret minted by the paper script when "
                             "--require-card is on, or supplied to "
-                            "scripts/approval_shim.py via --auth-token."),
+                            "scripts/webhud.py via --auth-token."),
         }
         schema["security"] = [{"BearerAuth": []}]
         app.openapi_schema = schema
         return schema
 
     app.openapi = _customize_openapi
+
+    # ------------------------------------------------------------------ #
+    # the web app: /v1/app/* and the built pages (webhud_app.py)          #
+    # ------------------------------------------------------------------ #
+    import os as _os
+
+    from .webhud_app import mount_web_app
+    env_dir = _os.environ.get("TRADECARD_WEB_APP")
+    mount_web_app(app, store=store, registry=registry, state_dir=state_dir, session_id=session_id,
+                  books=_books, app_store=app_store,
+                  web_app_dir=web_app_dir if web_app_dir is not None else (Path(env_dir) if env_dir else None),
+                  auth_token=auth_token, metrics_token=metrics_token, spec_version=SPEC_VERSION,
+                  desk_page=_desk_file, hud_page=hud_page if hud_page is not None else DEFAULT_HUD_PAGE,
+                  auth=Auth, read_auth=ReadAuth)
     return app
 
 
 def mint_auth_token() -> str:
-    """256 bits of URL-safe entropy — shared secret between the shim thread
+    """256 bits of URL-safe entropy — shared secret between the WebHUD thread
     and the card / simulator paired with it."""
     return secrets.token_urlsafe(32)

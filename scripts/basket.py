@@ -9,7 +9,7 @@ Signing shows the basket and its fingerprint the way a card screen would, then s
 SIMULATED card's key (state/card_sim/card-sim-001.pem). Physical card firmware cannot sign baskets
 yet: it reads only the nine-field trade canonical and would refuse this one. The signature is
 verified against the card paired in state/approval.db before anything is written, so a key the
-shim does not know is refused here instead of being stored as an approval that never verifies.
+WebHUD does not know is refused here instead of being stored as an approval that never verifies.
 """
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def _sign(venue: str, symbols: list[str], analysis: object, auto: bool) -> int:
         print("declined; nothing written")
         return 1
     if not registry_verifier(STATE / "approval.db")(CARD_ID, canon, __import__("base64").b64decode(row["signature"])):
-        print(f"refused: {CARD_ID} is not paired in {STATE / 'approval.db'} (start a shim and pair the sim card)")
+        print(f"refused: {CARD_ID} is not paired in {STATE / 'approval.db'} (start a WebHUD and pair the sim card)")
         return 2
     append_row(row, STATE / "baskets.jsonl")
     print(f"signed and stored ({row['nonce']})")

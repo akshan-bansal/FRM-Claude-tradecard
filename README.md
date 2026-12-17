@@ -165,6 +165,11 @@ uv run trading audit archive D:/audit-vault      # retention copy with a verifie
 
 # 11. Spectral VaR gate (BSM_Spectral engine): off by default, entries only, trims or rejects.
 python scripts/paper_kraken.py --spectral-var-cap 0.005    # 99% 1-day VaR <= 0.5% of equity
+
+# 12. The WebHUD and its web app (read-only desk; deploy/README.md section 5). Build the app once,
+#     then open http://127.0.0.1:8787/signup to walk through setup, or /app with the full token.
+(cd webhud && npm ci && npm run build)
+uv run --extra webhud --extra quant --extra graph webhud --state-dir state --db state/approval.db --auth-token-file secrets/webhud_token
 ```
 
 ## How configuration is split

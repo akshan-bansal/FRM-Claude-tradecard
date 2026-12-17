@@ -39,7 +39,7 @@ it needs the token. No money session has been run.
 | Execution | One feed across venues, session-aware queueing, 24-hour book | `brokers/routed.py`, `execution/scheduler.py`, `scripts/paper_global.py` |
 | Execution | Commodity futures book, rolls | `futures.py`, `curves.py`, `scripts/discover_futures.py`, `screen_futures.py` |
 | Runner | Warm-up cadence, flatten on exit, stop by sentinel, `--resume-session`, `--close-symbols`, `--trim-to-slots`, `--mute-alerts`, `--max-positions` | `monitor/live_loop.py`, `brokers/paper.py`, runners |
-| Card and desk | One shim port for three brokers (`--card-attach`, `--card-shim-host`), metrics and stats endpoints, 8-inch panel | `execution/approval_asgi.py`, `approval_metrics.py`, `audit/meters.py`, `docs/DESK_PANELS.md` |
+| Card and desk | One WebHUD port for three brokers (`--card-attach`, `--card-shim-host`), metrics and stats endpoints, 8-inch panel | `execution/approval_asgi.py`, `approval_metrics.py`, `audit/meters.py`, `docs/DESK_PANELS.md` |
 | Policy | Which class trades on which broker, enforced | `desk_policy.py` |
 | Intel | Graph-weighted interpretation, thesis intensity | `intel/graph_interpret.py`, `thesis_intensity.py` |
 | Research (by name) | Factors, factor edges, RMT, spectral filters, curvature, edge tails, effect size, LSTM-Transformer study, Quantpedia client, sweeps | `analysis/*`, `models/*`, `integrations/*`, `scripts/*` |
@@ -84,7 +84,7 @@ stays as a thin layer over it, or is kept beside it when they do different jobs.
 | Strategy parameters | Sleeve only | `analysis/params.py` | Theirs, behind `--params` |
 | The ledger | Same origin (2026-09-24), extended here | Same origin | Mine is the base; any later additions of theirs are folded in |
 | Society influence | None | Optional multiplier on the Router; can only reduce | Theirs added, off unless a view is supplied |
-| Desk panel | Rebuilt 2026-10-31 | 8-inch panel, 2026-09-30 | Mine is the page. Their endpoints are in the shim; their page is kept beside it, not yet folded in (see below) |
+| Desk panel | Rebuilt 2026-10-31 | 8-inch panel, 2026-09-30 | Mine is the page. Their endpoints are in the WebHUD; their page is kept beside it, not yet folded in (see below) |
 | Runner flags | Session builder | Flags on each runner | Their flags become `SessionOptions` and `trading.yaml` knobs, so paper and money both get them |
 
 ## Default changes to expect

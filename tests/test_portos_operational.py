@@ -189,7 +189,11 @@ def test_an_empty_host_reads_as_missing_everywhere_never_as_zero(tmp_path: Path)
 # ------------------------------------------------------------------------------------------ shim token scopes
 
 FULL, READ = "full-token", "read-token"
-PUBLIC = {"/healthz", "/openapi.json", "/desk", "/hud"}
+from trading_live_claude.execution.webhud_app import app_paths  # noqa: E402
+
+# The web app's page shells are static and public by design (execution/approval_asgi.py): they carry no journal
+# data, and every figure on them comes from a /v1 route behind auth. A new route must be listed here or refuse.
+PUBLIC = {"/healthz", "/openapi.json", "/desk", "/hud", "/v1/app/whoami"} | set(app_paths())
 READ_SCOPE = {"/metrics", "/v1/device", "/v1/hud/page"}
 
 

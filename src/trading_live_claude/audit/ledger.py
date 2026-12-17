@@ -69,6 +69,7 @@ LedgerEvent = Literal[
     "SHADOW_VAR",              # a book's next-day VaR under each method, in shadow: stream `var-shadow`, acts on nothing
     "VAR_FORECAST",            # the spectral VaR gate's forecast for a symbol's completed bar: stream `var-feedback`
     "VAR_MATURED",             # that forecast against the realised loss, and the symbol's feedback factor after it
+    "THESIS_FILED", "THESIS_UPDATED",   # an analyst's research thesis and its dated updates: stream `thesis`, acts on nothing
     "FORCED_EXIT",             # the monitor closing a position on Router.check_forced_exits
     "RISK_CHECK", "RISK_TRIMMED", "RISK_REJECTED",
     "KILL_SWITCH_TRIPPED", "KILL_SWITCH_CLEARED",

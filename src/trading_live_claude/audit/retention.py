@@ -6,7 +6,7 @@ second copy somewhere the operator chooses. This writes one snapshot directory p
 
 * every *closed* ledger day file (today's is still being written and is left for the next run);
 * the anchors file, the journals, the FX cache;
-* ``approval.db`` through SQLite's backup API, so a copy taken while a shim runs is consistent;
+* ``approval.db`` through SQLite's backup API, so a copy taken while a WebHUD runs is consistent;
 * ``manifest.json`` with each file's SHA-256, re-read from the copy, not from the source.
 
 Nothing in ``state/`` is moved or deleted. The destination is never chosen here.

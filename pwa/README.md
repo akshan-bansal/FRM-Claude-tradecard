@@ -1,6 +1,6 @@
 # TradeCard PWA
 
-Static companion app for the TradeCard approval shim. Published from
+Static companion app for the TradeCard WebHUD. Published from
 `.github/workflows/pages.yml` to GitHub Pages on every push to `main`;
 also usable from `file://` or any static server on the LAN.
 
@@ -18,11 +18,11 @@ also usable from `file://` or any static server on the LAN.
 
 ## What it deliberately does not do
 
-- **No vendor request path.** Every call is browser → user's own shim
+- **No vendor request path.** Every call is browser → user's own WebHUD
   on their LAN. GitHub Pages serves the HTML and JS; that's the entire
   vendor footprint (see `NEXT_SESSION.md` §11: zero-vendor-infra).
 - **No auth tokens persisted across tabs.** The Bearer token lives in
-  `sessionStorage` — closing the tab drops it. Only the shim URL
+  `sessionStorage` — closing the tab drops it. Only the WebHUD URL
   survives in `localStorage`, since it's not a secret.
 - **No analytics, no telemetry, no font requests.** All CSS + fonts +
   icons are inline. Open Wireshark, verify.
@@ -30,10 +30,10 @@ also usable from `file://` or any static server on the LAN.
 
 ## Wiring it up
 
-1. Deploy the shim on your LAN (see `deploy/README.md`).
+1. Deploy the WebHUD on your LAN (see `deploy/README.md`).
 2. Open the Pages URL for this repo (or `pwa/index.html` from a local
    clone).
-3. Paste the shim URL and the bearer token it printed at startup.
+3. Paste the WebHUD URL and the bearer token it printed at startup.
 4. Click Connect.
 
 The `Add to Home Screen` gesture on iOS / Android installs it as a
@@ -42,12 +42,12 @@ it opens instantly on subsequent visits (API calls are never cached).
 
 ## When it stops working
 
-Every failure is a shim-side or LAN-side issue, not a PWA issue:
-- **Status: error 401** — auth token missing or wrong; the shim is up.
-- **Status: error 404 /v1/…** — you're running an older shim; the PWA
+Every failure is a WebHUD-side or LAN-side issue, not a PWA issue:
+- **Status: error 401** — auth token missing or wrong; the WebHUD is up.
+- **Status: error 404 /v1/…** — you're running an older WebHUD; the PWA
   points at the `/v1/` routes and expects `SPEC_VERSION` 1.x.
-- **Status: error TypeError: Failed to fetch** — the shim isn't
+- **Status: error TypeError: Failed to fetch** — the WebHUD isn't
   reachable from this browser at the URL you typed. Common causes:
   wrong port, wrong host, no LAN route, or the browser blocked mixed
   content (loading `http://…` from an `https://…` page — either serve
-  the shim over TLS or serve the PWA over HTTP for LAN use).
+  the WebHUD over TLS or serve the PWA over HTTP for LAN use).

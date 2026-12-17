@@ -1,7 +1,7 @@
 {
   "name": "TradeCard",
   "short_name": "TradeCard",
-  "description": "Approval-card companion — pending prompts + passbook, from your own shim.",
+  "description": "Approval-card companion — pending prompts + passbook, from your own WebHUD.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#fbfaf6",

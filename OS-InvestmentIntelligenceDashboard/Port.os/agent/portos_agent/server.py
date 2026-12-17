@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from portos_agent import __version__, contract, system
+from portos_agent import __version__, bridge, card_check, contract, system
 from portos_agent.logic import control, intent, security, sensors
 from portos_agent.state import DeviceState
 from portos_agent.tokens import Tokens
@@ -74,8 +74,10 @@ def _text(body: dict, key: str, pattern: re.Pattern | None = None, max_len: int 
 
 class Agent:
     def __init__(self, state: DeviceState, tokens: Tokens, actuator: system.Actuator,
-                 ollama_url: str = "http://127.0.0.1:11434", log_buffer: LogBuffer | None = None):
+                 ollama_url: str = "http://127.0.0.1:11434", log_buffer: LogBuffer | None = None,
+                 webhud: bridge.WebHUDClient | None = None):
         self.state, self.tokens, self.actuator = state, tokens, actuator
+        self.webhud = webhud                  # the TradeCard WebHUD's read-only bridge; None when not configured
         self.ollama_url = ollama_url.rstrip("/")
         self.log_buffer = log_buffer or LogBuffer()
         self.started = time.time()
@@ -100,6 +102,8 @@ class Agent:
             "/v1/diagnostics/run": {"POST": (self.diagnostics, "operator", 200)},
             "/v1/models": {"GET": (self.models, "viewer", 200)},
             "/v1/voice/test": {"POST": (self.voice_test, "operator", 200)},
+            "/v1/bridge/prompts": {"GET": (self.bridge_prompts, "viewer", 200)},
+            "/v1/bridge/check": {"POST": (self.bridge_check, "viewer", 200)},
         }
         self.patterns = [
             (re.compile(r"^/v1/apps/(?P<app>[a-z][a-z0-9_]{1,40})$"),
@@ -408,6 +412,43 @@ class Agent:
             self.state.process["state"] = verdict["state"]
         log.warning("process %s -> %s by %s (%s)", current, verdict["state"], role, command)
         return {"from": current, **verdict, "actuation": run}
+
+    # ── TradeCard bridge (read-only) ─────────────────────────────────────────
+    def _webhud(self) -> bridge.WebHUDClient:
+        if self.webhud is None:
+            raise ApiError(503, "no TradeCard WebHUD is configured; start the agent with --webhud-url and the "
+                                "bridge token in PORTOS_WEBHUD_TOKEN or --webhud-token-file")
+        return self.webhud
+
+    def bridge_prompts(self, req):
+        since = (req.query.get("since") or [None])[0]
+        limit = (req.query.get("limit") or [None])[0]
+        if since is not None and (not since or len(since) > 64):
+            raise ApiError(400, "since must be a cursor of at most 64 characters")
+        if limit is not None and (not limit.isdigit() or not 1 <= int(limit) <= 500):
+            raise ApiError(400, "limit must be between 1 and 500")
+        webhud = self._webhud()
+        try:
+            page = webhud.prompts(since=since, limit=int(limit) if limit else None)
+        except bridge.BridgeError as err:
+            raise ApiError(502, str(err), webhud=webhud.base_url) from None
+        return {**page.to_dict(), "webhud": webhud.base_url, "shim": webhud.base_url}   # "shim": its key before 2026-12-10
+
+    def bridge_check(self, req):
+        try:
+            reading = card_check.CardReading.from_dict(req.body)
+        except card_check.ReadingError as err:
+            raise ApiError(400, str(err)) from None
+        webhud = self._webhud()
+        try:
+            pending = webhud.pending()
+        except bridge.BridgeError as err:
+            raise ApiError(502, str(err), webhud=webhud.base_url) from None
+        result = card_check.check_card(reading, pending)
+        if not result.ok:
+            log.warning("card check failed: %s (closest %s, differs on %s)", result.reason, result.closest,
+                        ", ".join(result.mismatches) or "nothing")
+        return {**result.to_dict(), "webhud": webhud.base_url, "shim": webhud.base_url}
 
     # ── decision logic ───────────────────────────────────────────────────────
     def logic(self, req):

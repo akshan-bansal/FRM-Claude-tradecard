@@ -1,17 +1,17 @@
-# Prometheus for deploy/compose.yaml. Scrapes the shim's /metrics with the read-only token (it can
+# Prometheus for deploy/compose.yaml. Scrapes the WebHUD's /metrics with the read-only token (it can
 # read the scrape and nothing else) and node_exporter for the host.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: tradecard-shim
+  - job_name: webhud
     metrics_path: /metrics
     authorization:
       type: Bearer
       credentials_file: /run/secrets/metrics_token
     static_configs:
-      - targets: ["shim:8787"]
+      - targets: ["webhud:8787"]
 
   - job_name: node
     static_configs:

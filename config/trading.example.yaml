@@ -66,7 +66,7 @@ intel_refresh_seconds: 900
 require_card: false
 card_shim_port: 8787
 card_shim_host: 127.0.0.1         # a LAN address reaches the card or desk from a device
-card_attach: false                # wrap for the card but bind no port: a shim is already running
+card_attach: false                # wrap for the card but bind no port: a WebHUD is already running
 card_ttl_seconds: 90
 require_basket: null              # null: on whenever require_card is on
 flatten_on_exit: true             # paper only: close the book on stop. A money session never closes itself

@@ -7,7 +7,7 @@ holds.
 
 ``state/paper_equity.csv`` is ground truth for equity, cash, positions value, peak and drawdown:
 ``PaperBroker`` writes a row per mark, and the repo's standing rule is that ``state/`` files are
-read, not re-derived. Before 2026-09-28 the shim instead walked the Router journal's fills and
+read, not re-derived. Before 2026-09-28 the WebHUD instead walked the Router journal's fills and
 started from a hard-coded ``starting_equity = 100_000.0``, subtracting the whole cost of every BUY
 from equity without ever adding the position back — so a panel attached to a live session showed
 the untouched default and called it session equity.

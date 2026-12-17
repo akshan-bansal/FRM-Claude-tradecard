@@ -59,7 +59,7 @@ def test_the_shape_matches_the_specified_format() -> None:
 
 
 def test_it_is_derived_from_the_signed_bytes_not_the_json_fields() -> None:
-    """A shim that displays one trade and has the card sign another must produce a mismatch."""
+    """A WebHUD that displays one trade and has the card sign another must produce a mismatch."""
     shown = canonical_bytes(broker="ib", action="Buy", symbol="AAPL", shares=100, entry=245.50,
                             notional_usd=24550.0, account="acct", intent_id="iid", nonce="n1")
     swapped = canonical_bytes(broker="kraken", action="Buy", symbol="AAPL", shares=100,

@@ -23,7 +23,7 @@ from trading_live_claude.execution.router import OrderIntent, Router
 
 class _StubBroker:
     name = "stub"
-    venue = "questrade"  # a card prompt must name a venue the shim knows (see card_broker)
+    venue = "questrade"  # a card prompt must name a venue the WebHUD knows (see card_broker)
 
     def __init__(self) -> None:
         self.placed: list = []
@@ -331,7 +331,7 @@ def test_publish_carries_broker_and_thesis(paper_router: Router, store):
 # --------------------------------------------------------------------------- #
 
 def test_a_paper_session_names_the_venue_it_fills_against(tmp_path: Path, store) -> None:
-    """A paper Kraken session published broker="paper", which the shim's response model refuses, so every
+    """A paper Kraken session published broker="paper", which the WebHUD's response model refuses, so every
     GET /v1/intents/pending was a 500 and the card could approve nothing."""
     from trading_live_claude.brokers.paper import PaperBroker
     from trading_live_claude.execution.approval_asgi import PromptOut
@@ -380,7 +380,7 @@ def test_a_broker_the_card_cannot_name_fails_at_construction(tmp_path: Path, sto
 # --- broker tag sourcing (2026-09-17) --------------------------------------
 # ApprovalRouter published ``broker.name``, but the wire vocabulary is ``broker.venue``:
 # IBBroker.name is "interactive-brokers" and IBWebBroker.name is "interactive-brokers-web",
-# neither of which the shim's Broker literal accepts. Prompts from those adapters would fail
+# neither of which the WebHUD's Broker literal accepts. Prompts from those adapters would fail
 # response validation the same way "paper" did.
 
 class _VenueBroker(_StubBroker):
@@ -428,13 +428,13 @@ def test_publish_uses_broker_venue_not_name(tmp_path: Path, store):
 
 
 def test_a_broker_the_wire_cannot_name_fails_at_start(tmp_path: Path, store):
-    """Publishing a name the shim's response model refuses made every pending read a 500."""
+    """Publishing a name the WebHUD's response model refuses made every pending read a 500."""
     with pytest.raises(ValueError, match="cannot name broker"):
         _published_broker_tag(_NamedOnlyBroker(), tmp_path, store)
 
 
 def test_published_tag_is_accepted_by_the_wire_schema(tmp_path: Path, store):
-    """The tag a real paper session publishes must survive the shim's response model."""
+    """The tag a real paper session publishes must survive the WebHUD's response model."""
     from typing import get_args
 
     from trading_live_claude.execution.approval_asgi import Broker

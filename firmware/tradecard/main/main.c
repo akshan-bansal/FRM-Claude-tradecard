@@ -60,9 +60,9 @@
 
 #define WIFI_SSID           CONFIG_TRADECARD_WIFI_SSID
 #define WIFI_PSK            CONFIG_TRADECARD_WIFI_PSK
-#define SHIM_URL_BASE       CONFIG_TRADECARD_SHIM_URL
+#define WEBHUD_URL_BASE       CONFIG_TRADECARD_SHIM_URL
 #define CARD_ID             CONFIG_TRADECARD_CARD_ID
-#define SHIM_TOKEN          CONFIG_TRADECARD_SHIM_TOKEN
+#define WEBHUD_TOKEN          CONFIG_TRADECARD_SHIM_TOKEN
 
 #define POLL_INTERVAL_MS    1500
 #define PENDING_PAGE        16      /* prompts per poll: 16 x ~0.6 KB sits well inside HTTP_RX_BUF */
@@ -72,7 +72,7 @@
 #define PASSBOOK_LINE_LEN   40
 #define CANON_MAX           256
 #define TTL_FALLBACK_S      60
-#define TTL_NET_MARGIN_S    3   /* leave time for the signed response to reach the shim */
+#define TTL_NET_MARGIN_S    3   /* leave time for the signed response to reach the WebHUD */
 
 /* GPIO — 5-key D-pad + center */
 #define GPIO_UP             GPIO_NUM_4
@@ -366,8 +366,8 @@ static esp_err_t http_event(esp_http_client_event_t *evt) {
 
 static void set_auth_header(esp_http_client_handle_t h) {
     static char auth[256];
-    if (SHIM_TOKEN[0] == '\0') return;
-    snprintf(auth, sizeof(auth), "Bearer %s", SHIM_TOKEN);
+    if (WEBHUD_TOKEN[0] == '\0') return;
+    snprintf(auth, sizeof(auth), "Bearer %s", WEBHUD_TOKEN);
     esp_http_client_set_header(h, "Authorization", auth);
 }
 
@@ -375,13 +375,13 @@ static void set_auth_header(esp_http_client_handle_t h) {
  * One client handle for the card's whole session, so register, polls and responses ride one
  * HTTP/1.1 keep-alive connection instead of a TCP handshake and teardown per request (ESP-IDF's
  * persistent-connection pattern: set_url / set_method / perform on the same handle). Measured
- * 2026-12-04 against the shim with the laptop simulator, ACKs included: a poll went from 10-12
+ * 2026-12-04 against the WebHUD with the laptop simulator, ACKs included: a poll went from 10-12
  * packets to 3-4, and each request cost one network round trip instead of two.
  *
  * The handle is rebuilt after any transport error, and before a request when the connection has
- * sat idle longer than KEEPALIVE_IDLE_MS. That limit sits under the shim's 5 s keep-alive timeout
+ * sat idle longer than KEEPALIVE_IDLE_MS. That limit sits under the WebHUD's 5 s keep-alive timeout
  * (uvicorn's default), so the signed response after a long think never goes out on a connection
- * the shim has already closed. Polls every POLL_INTERVAL_MS keep it warm in between.
+ * the WebHUD has already closed. Polls every POLL_INTERVAL_MS keep it warm in between.
  */
 #define KEEPALIVE_IDLE_MS   4000
 
@@ -446,7 +446,7 @@ static void register_if_needed(void) {
     cJSON_AddStringToObject(root, "card_id", CARD_ID);
     cJSON_AddStringToObject(root, "pubkey_pem", pem);
     char *body = cJSON_PrintUnformatted(root);
-    char url[256]; snprintf(url, sizeof(url), "%s/v1/card/register", SHIM_URL_BASE);
+    char url[256]; snprintf(url, sizeof(url), "%s/v1/card/register", WEBHUD_URL_BASE);
     char rxbuf[512] = {0}; rx_t rx = { .buf = rxbuf, .cap = sizeof(rxbuf) };
     int status = http_post_json(url, body, &rx);
     ESP_LOGI(TAG, "register: %d %s", status, rxbuf);
@@ -509,7 +509,7 @@ enum {
 
 /* Everything the user is shown about the order comes from the exact bytes
  * that get signed, never from the prompt's separate JSON fields — otherwise
- * a shim could display one trade and have the card sign another.
+ * a WebHUD could display one trade and have the card sign another.
  * Splits buf in place; returns 1 only for exactly CANON_FIELDS non-empty fields. */
 static int parse_canonical(char *buf, char *fields[CANON_FIELDS]) {
     int n = 0;
@@ -533,7 +533,7 @@ static int iso_to_epoch(const char *s, double *out) {
 
 /* Prompt window from the server's own issued_at/expires_at, so no NTP is needed.
  * The countdown starts at receipt, so poll latency can still make a tap late;
- * the shim refuses late responses, which fails safe. */
+ * the WebHUD refuses late responses, which fails safe. */
 static int prompt_ttl_seconds(cJSON *p) {
     double issued, expires;
     if (!iso_to_epoch(cJSON_GetStringValue(cJSON_GetObjectItem(p, "issued_at")), &issued) ||
@@ -631,7 +631,7 @@ static void sign_and_respond(const char *intent_id, const char *canonical,
     cJSON_AddStringToObject(root, "signature", sig_b64);
     char *body = cJSON_PrintUnformatted(root);
     char url[320];
-    snprintf(url, sizeof(url), "%s/v1/intents/%s/response", SHIM_URL_BASE, intent_id);
+    snprintf(url, sizeof(url), "%s/v1/intents/%s/response", WEBHUD_URL_BASE, intent_id);
     char rxbuf[256] = {0}; rx_t rx = { .buf = rxbuf, .cap = sizeof(rxbuf) };
     int status = http_post_json(url, body, &rx);
     ESP_LOGI(TAG, "respond %s: %d %s", intent_id, status, rxbuf);
@@ -666,7 +666,7 @@ static void handle_prompt(cJSON *p) {
     /* Tick the countdown against a fixed deadline. The previous loop called
      * wait_key(ttl_ms) again after any non-decision key, which handed the
      * prompt a fresh full TTL on every stray CENTER/UP/DOWN press and could
-     * hold it open past the window the shim granted. The deadline is computed
+     * hold it open past the window the WebHUD granted. The deadline is computed
      * once, so keypresses can no longer extend it. */
     const int ttl_s = prompt_ttl_seconds(p);
     const TickType_t deadline = xTaskGetTickCount() + pdMS_TO_TICKS(ttl_s * 1000);
@@ -707,7 +707,7 @@ static void handle_prompt(cJSON *p) {
 /* poll + idle loop                                                      */
 /* --------------------------------------------------------------------- */
 
-/* A cursor the shim minted: `<hex epoch>.<digits>`, short enough for the buffer. Anything else is
+/* A cursor the WebHUD minted: `<hex epoch>.<digits>`, short enough for the buffer. Anything else is
    dropped rather than pasted into a URL. */
 static int cursor_ok(const char *c) {
     if (!c || !c[0] || strlen(c) >= CURSOR_MAX) return 0;
@@ -724,9 +724,9 @@ static void poll_loop(void) {
     /*
      * Poll cursor (SPEC 1.1). The whole queue used to come back on every poll, ~0.57 KB per waiting
      * prompt, and 29 waiting prompts overflowed HTTP_RX_BUF so the card dropped them all. Now the
-     * card sends back the shim's `cursor` and gets only prompts published since, at most
+     * card sends back the WebHUD's `cursor` and gets only prompts published since, at most
      * PENDING_PAGE at a time; `more` means fetch the next page now. An empty cursor (first poll,
-     * or a 1.0 shim that sends none) asks for the whole queue, a page at a time.
+     * or a 1.0 WebHUD that sends none) asks for the whole queue, a page at a time.
      */
     char cursor[CURSOR_MAX] = "";
     char url[320];
@@ -735,7 +735,7 @@ static void poll_loop(void) {
     render_passbook(pb_cursor);
 
     while (1) {
-        snprintf(url, sizeof(url), "%s/v1/intents/pending?limit=%d%s%s", SHIM_URL_BASE,
+        snprintf(url, sizeof(url), "%s/v1/intents/pending?limit=%d%s%s", WEBHUD_URL_BASE,
                  PENDING_PAGE, cursor[0] ? "&since=" : "", cursor);
         memset(rxbuf, 0, HTTP_RX_BUF);
         rx_t rx = { .buf = rxbuf, .cap = HTTP_RX_BUF };
@@ -744,7 +744,7 @@ static void poll_loop(void) {
         int more = 0;
 
         if (status == 401) {
-            ESP_LOGE(TAG, "shim rejected auth — set TRADECARD_SHIM_TOKEN in menuconfig");
+            ESP_LOGE(TAG, "WebHUD rejected auth — set TRADECARD_SHIM_TOKEN in menuconfig");
         } else if (status == 200 && rx.truncated) {
             ESP_LOGE(TAG, "pending list exceeded %d bytes; prompts dropped", HTTP_RX_BUF);
         } else if (status == 200) {
@@ -774,7 +774,7 @@ static void poll_loop(void) {
             }
         }
 
-        if (more) continue;   /* the shim held prompts back: fetch them before idling */
+        if (more) continue;   /* the WebHUD held prompts back: fetch them before idling */
 
         if (!handled_any) {
             /* passbook nav while idle */

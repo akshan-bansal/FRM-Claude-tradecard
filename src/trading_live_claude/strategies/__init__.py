@@ -17,6 +17,8 @@ from .examples.mean_reversion import BbRsiCombo, Rsi2Connors, ZScoreOU
 from .examples.momentum import DualMa, High52wBreakout, TsMomentum
 from .examples.momentum_breakout import DonchianBreakout
 from .examples.arima_garch import ArimaGarchTrend
+from .examples.ols_cubic import OlsCubicTrend
+from .examples.ols_trend import OlsTrendExit
 from .examples.pairs import KalmanPairs, PairsZScore
 from .examples.rsi_meanrevert import RsiMeanRevert
 from .examples.seasonality import DayOfWeek, MonthOfYear, TurnOfMonth
@@ -34,6 +36,8 @@ STRATEGIES: dict[str, type[Strategy]] = {
     "pairs": PairsZScore,
     "kalman_pairs": KalmanPairs,
     "arima_garch": ArimaGarchTrend,
+    "ols_trend": OlsTrendExit,
+    "ols_cubic": OlsCubicTrend,
     "composite": DefaultComposite,
     # mean-reversion (advanced)
     "rsi2_connors": Rsi2Connors,

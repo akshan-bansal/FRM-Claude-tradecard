@@ -27,7 +27,7 @@ Skeleton firmware for the approval card. Speaks the same REST protocol as
 |---|---|
 | `main/main.c` | Wi-Fi bring-up, Ed25519 keys (NVS), passbook, PCD8544 driver, text rendering, 5-key input, long-poll, sign + respond |
 | `main/font5x7.h` | 5×7 column-major bitmap font, ASCII 0x20–0x7E (475 bytes of `.rodata`) |
-| `main/Kconfig.projbuild` | menuconfig entries for SSID / PSK / shim URL / shim token / card_id |
+| `main/Kconfig.projbuild` | menuconfig entries for SSID / PSK / WebHUD URL / WebHUD token / card_id |
 | `main/CMakeLists.txt` | Component deps: `esp_http_client`, `json`, `libsodium`, `driver`, `nvs_flash` |
 | `main/idf_component.yml` | Pins ESP-IDF v5.2.3 and declares libsodium (exact version lands in `dependencies.lock`) |
 | `sdkconfig.defaults` | Target esp32s3, 8MB flash, TLS via mbedTLS |
@@ -80,13 +80,13 @@ idf.py build flash monitor
 ## Protocol contract (must match `src/trading_live_claude/execution/approval.py`)
 
 - Auth: every `/v1` call carries `Authorization: Bearer <token>` — set
-  `TRADECARD_SHIM_TOKEN` in menuconfig to the token the shim prints at startup.
-  Without it the default shim answers 401 to register, poll and respond.
+  `TRADECARD_SHIM_TOKEN` in menuconfig to the token the WebHUD prints at startup.
+  Without it the default WebHUD answers 401 to register, poll and respond.
 - Register: `POST /v1/card/register` with `{card_id, pubkey_pem}` — Ed25519 SPKI PEM.
 - Poll: `GET /v1/intents/pending?limit=16[&since=<cursor>]` → `{prompts: [Prompt], cursor, more}`
   (SPEC 1.1). Send back the last `cursor` and only prompts published since come back; `more` means
   `limit` held some back, so poll again at once. No cursor, or one from a restarted or recreated
-  store, gets the whole queue a page at a time. A 1.0 shim ignores both parameters and sends no
+  store, gets the whole queue a page at a time. A 1.0 WebHUD ignores both parameters and sends no
   cursor, and the card then reads the whole queue every poll, as before.
 - Sign: exactly the `canonical` string field of the prompt, as bytes.
   Canonical order is `broker|action|symbol|shares|entry|notional|account|intent_id|nonce`;
@@ -100,7 +100,7 @@ idf.py build flash monitor
 - Respond: `POST /v1/intents/{id}/response` with
   `{decision: "ACCEPT"|"DECLINE", card_id, signature: base64(ed25519_sig)}`.
 
-The shim rejects unknown cards, bad signatures, expired intents, and replays.
+The WebHUD rejects unknown cards, bad signatures, expired intents, and replays.
 
 ## Screen layout (14 columns x 6 rows)
 
@@ -129,7 +129,7 @@ reads as the whole one.
 Row 5 alternates every three seconds between the key legend and the `thesis`,
 which is unsigned context and usually wider than the panel, so it pans one
 step at a time. The countdown ticks against a fixed deadline, so no keypress
-can extend the window the shim granted.
+can extend the window the WebHUD granted.
 
 Non-ASCII bytes render as `?`. A thesis carrying a UTF-8 em dash therefore
 shows three of them — the VS engine emits one today, so prefer ASCII
@@ -156,17 +156,17 @@ a glance which brokerage the trade went to.
   any of it. The font table and the screen layouts were checked by porting
   `lcd_puts_ex` / `fit` to a host harness and rendering real canonical strings.
 - Not TLS-pinned. Add `esp_transport_ssl_set_client_cert_data` and pin the
-  shim's cert if the card ever crosses an untrusted network.
+  WebHUD's cert if the card ever crosses an untrusted network.
 - Not power-managed. Real card needs `esp_pm_lock` and deep-sleep between
   polls to hit a card-form-factor battery budget.
-- One keep-alive connection to the shim (`g_http` in `main.c`), rebuilt after a
-  transport error or 4 s idle, under the shim's 5 s keep-alive timeout. Deep
+- One keep-alive connection to the WebHUD (`g_http` in `main.c`), rebuilt after a
+  transport error or 4 s idle, under the WebHUD's 5 s keep-alive timeout. Deep
   sleep between polls would drop it every time; the idle rule then reconnects,
   so weigh the battery saving against a handshake per poll.
 - Not tamper-hardened. Storing `g_sk` in NVS is fine for breadboard; move
   it to ATECC608A or the ESP32-S3 DS peripheral for production.
 - Center-button detail view is not yet implemented (renders the same
-  screen; hook it up to fetch `intel_ref` from the shim and paginate the
+  screen; hook it up to fetch `intel_ref` from the WebHUD and paginate the
   thesis).
 
 ## End-to-end without silicon

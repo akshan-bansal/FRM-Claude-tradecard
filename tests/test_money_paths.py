@@ -470,13 +470,13 @@ def test_a_bad_intent_still_gets_a_thesis() -> None:
     assert seen["market"].r_multiple is None
 
 
-def test_a_card_session_binds_a_shim_unless_attached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_card_session_binds_a_webhud_unless_attached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sess, "venue_weight_bias", lambda *_a, **_k: None)
     asked: list[dict[str, Any]] = []
 
     def wire(router: Any, **kw: Any) -> Any:
         asked.append(kw)
-        return SimpleNamespace(router=router, shim_url="http://x", auth_token="t", desk_url="http://x/desk")
+        return SimpleNamespace(router=router, webhud_url="http://x", auth_token="t", desk_url="http://x/desk")
 
     monkeypatch.setattr(sess, "wire_card_approval", wire)
     settings = _settings(tmp_path)
@@ -484,14 +484,14 @@ def test_a_card_session_binds_a_shim_unless_attached(tmp_path: Path, monkeypatch
     book = _book()
     build_session(settings, _plan(settings, "kraken", options=SessionOptions(require_card=True, sizing_v2=False, card_shim_host="10.0.0.2")),
                   feed=_Feed(), book=book, emit=lines.append)  # type: ignore[arg-type]
-    assert asked[0]["start_shim"] is True and asked[0]["shim_host"] == "10.0.0.2"
+    assert asked[0]["start_webhud"] is True and asked[0]["webhud_host"] == "10.0.0.2"
     ref = asked[0]["books"][0]
     assert (ref.venue, ref.currency, ref.asset_class) == ("kraken", "CAD", "crypto")
-    assert any("approval shim" in x for x in lines) and any("desk panel" in x for x in lines)
+    assert any("WebHUD" in x for x in lines) and any("desk panel" in x for x in lines)
     lines.clear()
     build_session(settings, _plan(settings, "kraken", options=SessionOptions(require_card=True, sizing_v2=False, card_attach=True)),
                   feed=_Feed(), book=book, emit=lines.append)  # type: ignore[arg-type]
-    assert asked[1]["start_shim"] is False and asked[1]["books"] is None and any("ATTACHED" in x for x in lines)
+    assert asked[1]["start_webhud"] is False and asked[1]["books"] is None and any("ATTACHED" in x for x in lines)
 
 
 # ---------------------------------------------------------------- allocators

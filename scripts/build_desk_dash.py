@@ -3,7 +3,7 @@
 Why baked in rather than fetched: the panel can be opened as a static file, and a fetch would mean an
 endpoint that exposes the whole journal. This script reads ``state/`` directly, computes every figure
 the panel draws, and injects one JSON blob into ``pwa/desk.template.html``. Re-run it whenever the
-numbers should catch up. Served from a running session's shim (``/desk``), the page adds a live layer
+numbers should catch up. Served from a running session's WebHUD (``/desk``), the page adds a live layer
 on top: pending prompts, the session strip, baskets, the IB probe and live atlas readings.
 
 The output is journal-derived, so ``pwa/desk.html`` is gitignored and never committed.
@@ -127,7 +127,7 @@ def last_prompt(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The most recent prompt that actually reached a card, for the panel's replay view.
 
     The real record, not a specimen: one row of ``intents``, shown with the verdict it was actually
-    given. Its fingerprint is derived from the stored canonical bytes by the same function the shim
+    given. Its fingerprint is derived from the stored canonical bytes by the same function the WebHUD
     serves with every prompt, so the abbreviations can be compared.
     """
     from trading_live_claude.execution.approval import fingerprint
@@ -354,15 +354,15 @@ def integrity_model(state: Path, orders: list[dict[str, Any]]) -> dict[str, Any]
     card_rej = sum(1 for r in rejected if any(str(x).startswith("card:") for x in r.get("reasons") or []))
     verdicts = collections.Counter(str(p["verdict"]) for p in prompts if p["verdict"])
     funnel = [
-        ["PROMPTS PUT TO THE CARD", len(prompts), "approval.db"],
-        ["CARD ACCEPT", verdicts["ACCEPT"], "approval.db"],
-        ["CARD DECLINE", verdicts["DECLINE"], "approval.db"],
-        ["EXPIRED UNANSWERED", verdicts["EXPIRED"], "approval.db"],
-        ["GATE REFUSALS", len(rejected) - card_rej, "rejected.jsonl"],
-        ["CARD REFUSALS", card_rej, "rejected.jsonl"],
-        ["ORDERS ROUTED", len(orders), "orders.jsonl"],
-        ["ORDERS ACCEPTED", sum(1 for r in orders if r.get("accepted")), "orders.jsonl"],
-        ["FILLS", len(fills), "paper_fills.jsonl"],
+        ["Prompts put to the card", len(prompts), "approval.db"],
+        ["Card accept", verdicts["ACCEPT"], "approval.db"],
+        ["Card decline", verdicts["DECLINE"], "approval.db"],
+        ["Expired unanswered", verdicts["EXPIRED"], "approval.db"],
+        ["Gate refusals", len(rejected) - card_rej, "rejected.jsonl"],
+        ["Card refusals", card_rej, "rejected.jsonl"],
+        ["Orders routed", len(orders), "orders.jsonl"],
+        ["Orders accepted", sum(1 for r in orders if r.get("accepted")), "orders.jsonl"],
+        ["Fills", len(fills), "paper_fills.jsonl"],
     ]
     tape: list[tuple[str, str, str, str]] = []
     for p in prompts:
@@ -574,7 +574,7 @@ def atlas(state: Path) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, 
     if not meters:
         return [], {}, {}
     snaps: dict[str, Any] = {}
-    pin = {"text": f"CATALOGUE {cat_id} · {DESK_CATALOG.as_posix()} — what the atlas defines. Every "
+    pin = {"text": f"Catalogue {cat_id} · {DESK_CATALOG.as_posix()} — what the atlas defines. Every "
                    "reading on this tab comes from a snapshot of the journals, or from nothing."}
     try:
         snap = meters_snapshot(state, ROOT)
@@ -592,6 +592,29 @@ def atlas(state: Path) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, 
     return meters, snaps, pin
 
 
+def atlas_bi(state: Path, meters: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Every meter's chart binding, and its chart series and BI figures over the newest session.
+
+    The same functions the WebHUD serves live (atlas/meter_bi.py), run once over ``state/`` so a page
+    opened as a file still shows each meter's chart. A contradictory journal bakes no figures at all.
+    """
+    if not meters:
+        return [], {}
+    from trading_live_claude.atlas.meter_bi import meter_report
+    from trading_live_claude.execution.desk_feed import meter_bindings
+    _, rows, binds = meter_bindings(ROOT)
+    now = datetime.now(UTC)
+    support = {r["id"]: r["support"] for r in rows}
+    out: dict[str, Any] = {}
+    try:
+        for mid, b in binds.items():
+            out[mid] = meter_report(b, state, until=now, support=support.get(mid, ""), now=now, max_points=240)
+    except Exception as exc:           # a contradictory journal is reported, not rounded off
+        print(f"[dash] atlas BI: no figures baked, {type(exc).__name__}: {exc}")
+        out = {}
+    return [b.to_dict() for b in binds.values()], out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--state-dir", type=Path, default=ROOT / "state")
@@ -601,6 +624,7 @@ def main() -> int:
 
     data = build(args.state_dir)
     data["meters"], data["meter_snapshots"], data["meters_pin"] = atlas(args.state_dir)
+    data["meter_bindings"], data["meter_bi"] = atlas_bi(args.state_dir, data["meters"])
     data["built_at"] = datetime.now(UTC).isoformat()
     page = args.template.read_text(encoding="utf-8")
     if "__DATA__" not in page:
@@ -615,6 +639,9 @@ def main() -> int:
     a, t, sc, g = data["approvals"], data["trades"], data["scope"], data["graph"]
     print(f"[dash] atlas: {len(data['meters'])} defined meters · snapshots: "
           f"{', '.join(data['meter_snapshots']) or 'none'}")
+    observed = sum(1 for r in data["meter_bi"].values() if r["status"] == "OBSERVED")
+    print(f"[dash] atlas BI: {len(data['meter_bindings'])} meters bound to a chart and a BI function · "
+          f"{observed} with journal readings")
     print(f"[dash] {data['fill_count']} fills · {sc['sessions_used']} of {sc['sessions_seen']} "
           f"sessions fit to aggregate · {len(data['symbols'])} symbols")
     for reason, n in sc["excluded"]:

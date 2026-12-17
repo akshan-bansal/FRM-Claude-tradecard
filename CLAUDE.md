@@ -68,6 +68,8 @@ If any check fails, stop and report — do not edit the .env to make it pass.
 - IB access (one broker over TWS, Client Portal and the connector, by region): `src/trading_live_claude/brokers/ib_access.py`
 - Kraken client: `src/trading_live_claude/brokers/kraken.py`
 - Which broker trades what: `src/trading_live_claude/desk_policy.py`
+- WebHUD (card wire, desk, HUD, web app routes): `src/trading_live_claude/execution/approval_asgi.py`,
+  `execution/webhud_app.py`; the web app: `webhud/`; its pages: `contracts/webhud_routes.v1.json`
 
 ## Two trading modes — pick the right one
 
@@ -135,9 +137,9 @@ opt-in per-run via `--require-card` on any runner but the daemon, or `require_ca
   (overlay risk clauses have priority over user-supplied notes during truncation) and
   persists a full writeup to `state/intel_writeups/{intel_ref}.json`. Framing is
   research not advice — clauses describe observed signal state, never issue directives.
-- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.1.0).
+- **URL versioning.** Every non-public route lives under `/v1/…` (SPEC_VERSION 1.3.0).
   `/healthz` and `/openapi.json` stay unversioned so a fresh client can bootstrap.
-  Legacy unversioned paths still work during the deprecation window; the shim logs a
+  Legacy unversioned paths still work during the deprecation window; the WebHUD logs a
   warning on every hit.
 
 Layout:
@@ -146,7 +148,7 @@ Layout:
   `wire_card_approval()` helper.
 - `src/trading_live_claude/execution/approval_server.py` — stdlib HTTP surface (kept out
   of `execution.approval` so the module dependency arrow points inward).
-- `scripts/approval_shim.py` — thin CLI wrapper for running the shim as a standalone
+- `scripts/webhud.py` — thin CLI wrapper for running the WebHUD as a standalone
   process rather than a daemon thread beside the paper loop.
 - `scripts/approval_card_sim.py` — laptop-side fake card that speaks the wire protocol
   end-to-end (register / poll / sign / respond). Real firmware in `firmware/tradecard/`
@@ -154,17 +156,17 @@ Layout:
 
 To exercise without silicon (verified end to end 2026-09-18, Kraken is 24/7):
 ```
-# 1. The paper script boots the shim itself on --card-shim-port and prints the card's bearer token.
+# 1. The paper script boots the WebHUD itself on --card-shim-port and prints the card's bearer token.
 python scripts/paper_kraken.py --interval 20 --iterations 2 --require-card --card-shim-port 8787 --card-ttl 120
 # 2. In a second shell, pair the simulated card with that token.
-python scripts/approval_card_sim.py --shim http://127.0.0.1:8787 --auto accept --poll 1 --auth-token <token>
+python scripts/approval_card_sim.py --webhud http://127.0.0.1:8787 --auto accept --poll 1 --auth-token <token>
 ```
 `--require-card` exists on `scripts/paper_kraken.py`, `scripts/paper_ib.py` and `cli signal --paper`
 (any venue, with `--card-shim-host/--card-shim-port/--card-ttl`).
-`scripts/approval_shim.py` runs the shim standalone, for a loop that doesn't boot its own.
+`scripts/webhud.py` runs the WebHUD standalone, for a loop that doesn't boot its own.
 Note: with the card on, the flatten-on-exit sells also need an ACCEPT.
 
-**The desk panel rides on the same shim.** Whatever boots the shim also serves the built panel:
+**The desk panel rides on the same WebHUD.** Whatever boots the WebHUD also serves the built panel:
 
 - `GET /desk` — public unlock shell, carries no journal data and never the token.
 - `GET /v1/desk/page` — the built page, behind the same auth as every other `/v1` route.
@@ -177,12 +179,71 @@ signature made on the device. Without a link it shows no queue at all rather tha
 Rebuild the page with `python scripts/build_desk_dash.py` (writes `pwa/desk.html` and the copy in
 `OS-InvestmentIntelligenceDashboard/`).
 
+**The ATLAS tab charts every meter from the journals.** `atlas/meter_bi.py` binds each of the 120 catalogue
+meters to a chart kind and a BI function by its catalogue columns (status → timeline, bounded → band, counts →
+step, the rest → line) and measures headroom against the limits the Router reads. `GET /v1/atlas/meters/{id}`
+draws one from the journals, every point naming its row; a meter no journal carries is drawn empty, never as
+zero. `GET /v1/atlas/query?q=` reads a request in plain words (`atlas/chart_query.py`) or refuses it with 422
+and candidates, never guessing; mixed units become small multiples, never a second axis. Both are read-only
+and behind the full token. `scripts/desk_session.py` records a paper session to try them on (never into the
+repo's `state/`); the Port.os beta's Desk Panel rows run on such recordings and drive the built page in Chromium.
+
 **So do the Port.os HUD and the scrape target.** `GET /hud` (public shell) loads `/v1/hud/page`, whose
 device card polls `GET /v1/device` (this host's CPU, memory, storage, temperature, links; a missing
 sensor is null, never a number). `GET /metrics` is Prometheus text: queue, cards, kill-switch sentinels,
 journal ages; read-only, it never touches a sentinel. These three are the **read scope**: the full token
 or the separate `--metrics-token` opens them, and that token opens nothing else. Opened as a file,
 Port.os fetches nothing and labels its device readings as samples.
+
+**The Port.os bridge is read-only.** `GET /v1/bridge/prompts` shows the queue as the card shows it, cut
+from the signed bytes, to the Port.os agent (`portos_agent/bridge.py`, `card_check.py`), which holds a
+third, separate `--bridge-token` that opens nothing else. Both sides test against
+`contracts/portos_bridge.v1.json`; change it there first and bump its version for anything not additive.
+Nothing that reads the bridge may answer, hold or publish a prompt: a write needs its own scoped token
+and a `LedgerEvent` first. See `docs/PORTOS_BRIDGE.md`.
+
+**The WebHUD was the approval shim until 2026-12-10.** Every old name still works as an alias: the
+`shim` extra and `tradecard-shim` script, `scripts/approval_shim.py`, `run_shim`/`start_shim_thread`,
+the `--card-shim-*`/`--shim` flags, `PORTOS_SHIM_*`, the `tc.shim.token` tab key, `ShimClient`. Keep them.
+The recorded fields stay `card_shim_port`/`card_shim_host` (`webhud_port`/`webhud_host` are accepted
+in trading.yaml and mapped to them): they feed the settings fingerprint, so renaming them would restart
+every AQO paper count. Firmware Kconfig stays `TRADECARD_SHIM_*`.
+
+**The web app is one contract with the WebHUD.** `webhud/` (React, Vite, TypeScript, exact pins and a
+lockfile) is the QuantPort frontend from the Emergent zip, rebuilt on the WebHUD's own routes: no
+Emergent auth, no Mongo, no simulated execution. `contracts/webhud_routes.v1.json` lists its 48 pages
+with each one's scope and the `/v1` routes and meters it reads; the server serves `index.html` for
+exactly those paths and the app builds its router from the same file (`tests/test_webhud_routes.py`).
+Add a page there first. A page may not sit on the legacy alias of a `/v1` route (the zip's `/device`
+became `/tradecard`). The trade desk is read-only: it shows the queue and the signed bytes, and the
+decision stays a signature on the card. Live mode, clearing a halt and placing an order are never app
+routes. The app's only writes are its own state (`/v1/app/prefs`, `/v1/app/layouts/{id}`,
+`/v1/app/onboarding/{step}`) in the app database (`execution/webhud_store.py`, SQLAlchemy Core,
+checksummed migrations): SQLite `webhud.db` beside the approval database by default, Postgres by
+`--app-db-url` with the password in a pgpass file, never the URL (`deploy/compose.postgres.yaml`). It
+never holds a trading fact. `GET /v1/app/whoami` is public and answers only the scope a token opens.
+
+**Day outside, space inside; a vertical list inside.** The public site and the sign-in and onboarding pages draw in
+the Day (light) theme and the app draws in Space (dark), by the server stamping `data-theme` into `index.html`
+from the contract (`space_paths`): app pages and every non-public access page are dark, the rest light. The
+Settings preference (Space, Day, System) applies to the app only; the public site is always Day. The site keeps its
+horizontal bar; the app's navigation is one vertical list of the contract's modules (`shell/AppNav.tsx`), the
+current module opening to its pages: a rail from 1024px, a slide-over sheet below.
+
+**The Command centre carries the WebHUD's own surfaces as panels** (`app/Hud.tsx`): approvals with their
+fingerprints, the passbook, ledger integrity, refusals and breaks, the atlas in plain words (`app/AtlasAsk.tsx`,
+`GET /v1/atlas/query`, refused with candidates, never guessed), this host's readings, books, meters and the analyst
+desk. All read-only; a saved layout keeps working when panels are added.
+
+**The AI analyst paper desk is research, never an order path.** `intel/analyst_desk.py`: analysts (Claude sessions
+using the equity-research skills) file falsifiable theses and dated updates with `trading analyst file|update|list`.
+Each is a hash-chained row (`THESIS_FILED`, `THESIS_UPDATED`) in the ledger's `thesis` stream beside the shadow
+book, which reads only its own event. The scorecard, status, flags, roster and catalyst calendar are derived on
+every read, never stored. `GET /v1/analysts` and `/v1/analysts/catalysts` are read-only and full scope; the pages
+are `/app/analysts` and `/app/analysts/catalysts`. A filing needs 3 to 5 pillars, 3 to 5 risks, an exit trigger and
+a source; an exit names its outcome. Nothing on the order path may import or read the desk (a test fails if it
+does), a thesis never lowers a gate, and a desk with no filings is shown empty, never with specimens. The skill is
+`.claude/skills/analyst-desk`.
 
 Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 
@@ -271,6 +332,7 @@ Gap-closure objectives live in `NEXT_SESSION.md` section 11.
 - `live-signal-monitor` — polling loop, alerts only, never orders
 - `order-execution` — signal → risk gate → order on IB or Kraken (own skill)
 - `claude-trader` — LLM-driven trading decisions (`/trade-check`); algorithms are helpers
+- `analyst-desk` — AI analyst research theses (`trading analyst file|update|list`); research only, places nothing
 
 `.claude/commands/`:
 - `/autonomous status|start|stop|tail` — manage the autonomous daemon

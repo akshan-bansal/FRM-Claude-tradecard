@@ -11,7 +11,7 @@ CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
 
 # HTTP client with TLS. Set your CA bundle path if you terminate TLS at a
-# tunnel (Cloudflare / Tailscale). For a loopback / LAN shim over plain HTTP
+# tunnel (Cloudflare / Tailscale). For a loopback / LAN WebHUD over plain HTTP
 # these can stay defaulted.
 CONFIG_ESP_TLS_USING_MBEDTLS=y
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y

@@ -27,7 +27,7 @@ loopback, a service sets `EXECUTION_MODE`, or CI stops installing from the lock.
 
 `uv.lock` was re-locked on 2026-12-08: it predated the `graph` extra, so `uv sync --frozen --extra graph`
 could not have worked. The re-lock changed no package version, only that extra and some environment
-markers. The image's default extras are CI's (`shim quant graph`): `shim` alone cannot start the shim,
+markers. The image's default extras are CI's plus two (`webhud quant graph postgres`; compose adds `ib`): `webhud` alone cannot start the WebHUD,
 because its import chain reaches statsmodels.
 
 ## Not pinned yet, and why
@@ -36,7 +36,7 @@ because its import chain reaches statsmodels.
 |---|---|---|
 | GitHub Actions | On tags (`actions/checkout@v4`, …). A tag can be moved; a commit cannot. | Run `python scripts/pin_actions.py` on a machine that reaches github.com and commit the result. `--check` (offline) fails until then. The session that pinned the rest could not read repositories outside this one. |
 | libsodium (firmware) | `^1.0.20` in `idf_component.yml` | The first `idf.py reconfigure` writes `firmware/tradecard/dependencies.lock` with the exact version and hash; commit it. The component registry was not reachable when this was pinned. |
-| OS and kernel of the host | Whatever the box runs | Out of the repo's reach. Record the distro release and kernel (`uname -r`) beside the box; the Port.os device card shows the running kernel when served by the shim. |
+| OS and kernel of the host | Whatever the box runs | Out of the repo's reach. Record the distro release and kernel (`uname -r`) beside the box; the Port.os device card shows the running kernel when served by the WebHUD. |
 
 ## Noted, not adopted yet
 
@@ -55,8 +55,8 @@ across sessions that pandas loads too slowly.
 
 ### A React/TypeScript HUD, after the token scopes are fixed
 
-Port.os is one static HTML file the shim serves. A typed, componentised build is worth it once the HUD
-grows past a single screen, but only after the shim's tokens are scoped. The read scope added on
+Port.os is one static HTML file the WebHUD serves. A typed, componentised build is worth it once the HUD
+grows past a single screen, but only after the WebHUD's tokens are scoped. The read scope added on
 2026-12-08 is the first step; still open from the Port.os beta run: one token registers and overwrites
 any card's key, the desk panel holds that full token, and the card's signature does not bind the
 decision. A React/TypeScript build would need a pinned Node toolchain and lockfile, built into the image

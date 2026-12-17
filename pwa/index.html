@@ -140,8 +140,8 @@
 <main>
   <div class="setup">
     <div>
-      <label for="shim-url">Shim URL</label>
-      <input id="shim-url" type="text" placeholder="http://192.168.1.20:8787" />
+      <label for="WebHUD-url">WebHUD URL</label>
+      <input id="WebHUD-url" type="text" placeholder="http://192.168.1.20:8787" />
     </div>
     <div>
       <label for="auth-token">Auth token</label>
@@ -162,9 +162,9 @@
 </main>
 
 <footer>
-  Static PWA served from GitHub Pages. Connects to <em>your</em> shim on
+  Static PWA served from GitHub Pages. Connects to <em>your</em> WebHUD on
   <em>your</em> LAN — no vendor infrastructure in the request path. Every
-  route the shim exposes is documented in
+  route the WebHUD exposes is documented in
   <a href="#" id="spec-link">/openapi.json</a>.
   &middot; <a href="https://github.com/akshan-bansal/FRM-Claude">source</a>
 </footer>
@@ -178,7 +178,7 @@ const store = {
 };
 
 const $ = (id) => document.getElementById(id);
-$("shim-url").value = store.base;
+$("WebHUD-url").value = store.base;
 if (store.token) $("auth-token").value = store.token;
 $("spec-link").href = store.base ? store.base + "/openapi.json" : "#";
 
@@ -270,10 +270,10 @@ async function refresh() {
 }
 
 $("connect").addEventListener("click", async () => {
-  const base = $("shim-url").value.trim().replace(/\/+$/, "");
+  const base = $("WebHUD-url").value.trim().replace(/\/+$/, "");
   const token = $("auth-token").value.trim();
   if (!base) {
-    setStatus("enter a shim URL", "err");
+    setStatus("enter a WebHUD URL", "err");
     return;
   }
   store.base = base;

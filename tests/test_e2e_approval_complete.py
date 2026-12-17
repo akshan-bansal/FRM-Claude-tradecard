@@ -1,4 +1,4 @@
-"""End-to-end tests: InvestmentEngine → ApprovalRouter → Shim → Card Simulator.
+"""End-to-end tests: InvestmentEngine → ApprovalRouter → WebHUD → Card Simulator.
 
 This test suite validates the complete approval system from thesis generation
 through hardware gate decision-making, identifying critical gaps and testing
@@ -466,7 +466,7 @@ class TestNovelSolutions:
     def test_fault_tolerant_approval_with_replay_journal(
         self, tmp_path: Path, card_keypair
     ) -> None:
-        """Novel: Approval decisions survive a shim crash and cannot be replayed.
+        """Novel: Approval decisions survive a WebHUD crash and cannot be replayed.
 
         The SQLite store is the replay journal: a verdict recorded before the
         restart is visible afterwards, and re-sending the signed response is refused.
@@ -556,7 +556,7 @@ def test_summary_report(capsys) -> None:
 
     3. Fault-Tolerant Replay Journal
        → All approval decisions logged for audit and replay
-       → Shim crash doesn't lose decisions
+       → WebHUD crash doesn't lose decisions
        → Deterministic replay path on recovery
 
     4. Conviction-Based Approval Weighting
@@ -565,7 +565,7 @@ def test_summary_report(capsys) -> None:
        → Thesis encodes signal strength for card UI
 
     NEXT PHASE (Phase 2):
-    • Deploy PWA to GitHub Pages; run the shim on the LAN
+    • Deploy PWA to GitHub Pages; run the WebHUD on the LAN
     • Wire /v1/stats and /v1/conviction-matrix endpoints
     • Implement decision replay journal in SQLite store
     • Add conviction display to card firmware (next PCB)

@@ -1,8 +1,8 @@
 """One port, three brokers: a shared SQLite store, attach-mode wiring, and the per-book feed.
 
-Before 2026-09-29 each paper loop booted its own shim and all three defaulted to port 8787, so
-running QT + Kraken with ``--require-card`` collided; and ``scripts/approval_shim.py`` built an
-in-memory store, so a standalone shim could not see the prompts the loops wrote to
+Before 2026-09-29 each paper loop booted its own WebHUD and all three defaulted to port 8787, so
+running QT + Kraken with ``--require-card`` collided; and ``scripts/webhud.py`` built an
+in-memory store, so a standalone WebHUD could not see the prompts the loops wrote to
 ``state/approval.db``.
 """
 from __future__ import annotations
@@ -68,7 +68,7 @@ def test_books_route_without_context_explains_itself(tmp_path: Path) -> None:
 
 
 def test_a_single_session_id_still_yields_one_book(tmp_path: Path) -> None:
-    """Back-compat: a shim started the old way (one session) keeps working."""
+    """Back-compat: a WebHUD started the old way (one session) keeps working."""
     store, registry = _store(tmp_path / "approval.db")
     app = create_app(store, registry, auth_token=None, state_dir=tmp_path,
                      session_id="legacy-session", account_currency="CAD")
@@ -101,18 +101,18 @@ def test_attach_mode_binds_no_port_and_still_gates(tmp_path: Path) -> None:
 
     inner = Router(mode="paper", broker=_B(), journal=OrderJournal(tmp_path),  # type: ignore[arg-type]
                    kill_switch=KillSwitch(tmp_path), heat=PortfolioHeat(cap_pct=0.05))
-    wiring = wire_card_approval(inner, db_path=tmp_path / "approval.db", start_shim=False,
+    wiring = wire_card_approval(inner, db_path=tmp_path / "approval.db", start_webhud=False,
                                state_dir=tmp_path, session_id="attached")
-    assert wiring.shim_thread is None                 # nothing was bound
+    assert wiring.webhud_thread is None                 # nothing was bound
     assert wiring.router is not inner                 # but the card gate is in the path
     assert wiring.store is not None
 
 
 def test_two_loops_sharing_one_db_see_each_others_prompts(tmp_path: Path) -> None:
-    """The point of the shared store: one shim answers for prompts written by another process."""
+    """The point of the shared store: one WebHUD answers for prompts written by another process."""
     db = tmp_path / "approval.db"
     writer_store, writer_registry = _store(db)          # stands in for the Kraken loop
-    reader_store, reader_registry = _store(db)          # stands in for the standalone shim
+    reader_store, reader_registry = _store(db)          # stands in for the standalone WebHUD
     app = create_app(reader_store, reader_registry, auth_token=None, state_dir=tmp_path,
                      books=[BookRef("kraken", "kr", "USD")])
     before = TestClient(app).get("/v1/intents/pending").json()["prompts"]

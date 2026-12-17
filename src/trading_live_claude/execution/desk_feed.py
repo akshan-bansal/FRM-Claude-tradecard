@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import socket
 import sqlite3
 import statistics
@@ -21,7 +22,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# Where the desk's data files (the meter catalogue) are found: the checkout, or, where the package is
+# installed as a wheel (the WebHUD image), the directory TRADECARD_ASSET_ROOT names. Without it an image
+# resolved the catalogue inside site-packages, found none, and served an atlas of 0 meters.
+REPO_ROOT = Path(os.environ.get("TRADECARD_ASSET_ROOT") or Path(__file__).resolve().parents[3])
 OVERLAY_MAX_AGE_S = 3600.0   # the live overlay refreshes every 15 min; an older row is not "current"
 # The ATLAS tab's 120 meters, the ids audit.meters reports against. config/meter_catalog.csv belongs to
 # scripts/atlas.py and reports/atlas.html; the page refuses a whole snapshot over an id it does not define.
@@ -66,7 +70,7 @@ def session_stats(store: Any, state_dir: Path | None, session_id: str | None,
 
     Prompt counts come from ``state/approval.db`` (which carries ``issued_at``, so response time is
     measured, not asserted), scoped to prompts issued since ``started_at``: when the session wired its
-    card. A shim that was not told (a standalone one) falls back to the session's first equity mark,
+    card. A WebHUD that was not told (a standalone one) falls back to the session's first equity mark,
     which can miss a prompt issued before the first poll marked, and ``prompt_scope`` says which.
     Without either the counts cover the whole store.
     """
@@ -185,6 +189,42 @@ def meters_snapshot(state_dir: Path, root: Path = REPO_ROOT, *, session_id: str 
     state = Path(state_dir)
     return snapshot(state, session_id or _newest_session(state), currency or get_settings().account_currency,
                     now=now)
+
+
+def meter_bindings(root: Path = REPO_ROOT) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+    """(catalogue hash, rows, bindings): every desk meter bound to its chart and BI function.
+
+    Limits a meter's headroom is read against (the kill-switch drawdown, the heat cap, the card TTL) come
+    from the settings this process runs with, so the desk measures against the limits the Router enforces.
+    """
+    from ..atlas.meter_bi import bindings, limits_from_settings
+    from ..config.settings import get_settings
+    cat_id, rows = catalog_rows(root)
+    return cat_id, rows, bindings(rows, limits_from_settings(get_settings()))
+
+
+def meter_chart(state_dir: Path | None, meter_id: str, root: Path = REPO_ROOT, *,
+                session_id: str | None = None, since: datetime | None = None,
+                now: datetime | None = None) -> dict[str, Any] | None:
+    """One meter's chart series and BI figures from the journals; None for an id the atlas lacks."""
+    from ..atlas.meter_bi import meter_report
+    _, rows, binds = meter_bindings(root)
+    b = binds.get(meter_id)
+    if b is None:
+        return None
+    support = next((str(r["support"]) for r in rows if r["id"] == meter_id), "")
+    now = now or datetime.now(UTC)
+    return meter_report(b, Path(state_dir) if state_dir is not None else None, session_id=session_id,
+                        since=since, until=now, support=support, now=now)
+
+
+def chart_query(state_dir: Path | None, text: str, root: Path = REPO_ROOT, *,
+                session_id: str | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """A plain-words chart request drawn from the journals. Raises ``QueryRefused`` rather than guess."""
+    from ..atlas.chart_query import parse, run
+    _, rows, binds = meter_bindings(root)
+    q = parse(text, rows, now=now or datetime.now(UTC))
+    return run(q, rows, binds, Path(state_dir) if state_dir is not None else None, session_id=session_id)
 
 
 # --------------------------------------------------------------------------- IB access
