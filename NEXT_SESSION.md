@@ -875,7 +875,21 @@ Original plan:
 3. Interference check: where two sources overlap (two sectors shocked together), compare the sum of the
    modes to the realised joint move. No coupling that fails `||J||_2 < 1` (contractive) is accepted.
 
-**Step 3: Geometric algo tendencies (curvature and flow).**
+**Step 3: Geometric algo tendencies (curvature and flow).** 🟡 **Built 2026-12-18, not frozen, not run.** Module
+`analysis/graph_curvature.py` (Forman-Ricci primary, Ollivier-Ricci with a transport memory for later),
+11 tests; draft pre-registration `docs/FIELD_STEP3_CURVATURE_PREREG.md`. Your choices: run later on unseen
+bars, two-sided, the real forecaster B as baseline (its two inputs, GJR stand-in for the vol index), B's
+terciles kept.
+- The baseline also carries the current cross-cluster level: without it, curvature beat B on pure noise
+  by proxying the target's mean reversion.
+- **Low power, recorded rather than designed away:** a planted precursor moved Forman by about one sd
+  but never survived into a tercile forecast end to end, so the round-trip test is split (curvature
+  separates the precursor; a target that follows curvature is found). A fail will say little.
+- Ollivier: about 75x slower than Forman, weaker on the precursor (effect 0.2 against 1.0), memory hit 0.9%.
+- Removing the market mode erases cluster structure when there is no market factor (synthetic only).
+- Before freezing: the unseen bars and test length, window/horizon (lead must match horizon), and when
+  Ollivier takes over.
+Original plan:
 1. Edge curvature (Ollivier or Forman Ricci) on the same graph, from `analysis/curvature.py`'s
    conventions where they apply. Negative curvature marks bridge edges where contagion crosses
    clusters, positive marks tight clusters.
@@ -921,7 +935,7 @@ the same weeks. Output stays in shadow for 12+ weeks, then the §17 promotion ga
    from `analysis/graph_adapter.py` as the graph instead of correlation. Fresh data only: the 720 panel
    bars are spent. The only unseen daily bars are those after 2026-09-20 (about 88 by 2026-12-17), too
    few for a test on their own; accrue first, per the data-first rule.
-5. **Step 2 run 2026-12-18 (FAIL, above); Steps 3 and 4 not started.**
+5. **Step 2 run 2026-12-18 (FAIL, above); Step 3 built, not frozen (above); Step 4 not started.**
    - **Step 1's lesson applies to them.** They read the same graph, and the plain correlation graph of
      this basket is nearly uniform (98% of pairs linked, every half-life 0.70-0.71). Its low modes are
      the market and little else. Pre-register them on the market-mode-removed graph, and on fresh bars
