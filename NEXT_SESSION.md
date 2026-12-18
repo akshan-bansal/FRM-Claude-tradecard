@@ -850,7 +850,23 @@ flagged). Denoised graph, t = 1, mean per-bar IC with 95% block-bootstrap interv
    correlation? Pre-register t, the horizons and the metric before the first look. Under 2 years of data,
    flag overfitting risk.
 
-**Step 2: Laplacian waves (spectral modes and propagation).**
+**Step 2: Laplacian waves (spectral modes and propagation).** ❌ **Failed its pre-registered test,
+2026-12-18** (`reports/field_models/step2_2026-12-18/report.md`). Frozen in `docs/FIELD_STEP2_WAVES_PREREG.md`
+and committed (`c0b5642`) before the look, run once by `scripts/field_step2_waves.py` on the equities
+panel (37 assets, train 2020-09 to 2024-03, test 2024-04 to 2026-08). Raw graph, market mode removed:
+- Met: **dispersion**, Spearman +0.44 [+0.07, +0.59]. Smooth modes persisted and rough modes reversed
+  in the order `omega_k = c sqrt(lambda_k)` predicts (c = 1.58, crossover at lambda 0.99).
+- Not met: wave IC +0.008 [-0.016, +0.030]; wave minus own-lag +0.003 [-0.015, +0.020]; wave minus free
+  AR(2) lower end -0.027, below the -0.01 bar. No forecast on the page, baselines included, had an IC
+  interval above zero.
+- So the ordering is real but too weak to forecast with: damping r = 0.035, every predicted lag-1
+  autocorrelation under 0.07 in size, 29 of 37 modes indistinguishable from white noise.
+- The cross-mode coupling was not contractive (||J||_2 = 1.08) and was refused. Interference intervals
+  included zero. The denoised graph (context) gave the same picture (dispersion +0.28 [+0.03, +0.43]).
+- 680 zero-return cells (repeated closes where Canadian and US holidays differ) were left in, as frozen.
+- Never re-tune on these bars. Lead, as a new pre-registration on fresh data: the dispersion ordering
+  alone, as a mode-energy feature for Step 4, rather than as a forecast.
+Original plan:
 1. Eigendecompose `L` (reuse the `analysis/rmt.py` spectrum). Low modes are market-wide and sector
    moves, high modes are idiosyncratic. Report mode energy through time.
 2. Wave form `u_tt = -c^2 L u` per mode, so each mode has a frequency `omega_k = c sqrt(lambda_k)`.
@@ -905,7 +921,7 @@ the same weeks. Output stays in shadow for 12+ weeks, then the §17 promotion ga
    from `analysis/graph_adapter.py` as the graph instead of correlation. Fresh data only: the 720 panel
    bars are spent. The only unseen daily bars are those after 2026-09-20 (about 88 by 2026-12-17), too
    few for a test on their own; accrue first, per the data-first rule.
-5. **Steps 2, 3 and 4: not started.** Step 2 reuses `DiffusionFit.eigenvalues` and `.eigenvectors`.
+5. **Step 2 run 2026-12-18 (FAIL, above); Steps 3 and 4 not started.**
    - **Step 1's lesson applies to them.** They read the same graph, and the plain correlation graph of
      this basket is nearly uniform (98% of pairs linked, every half-life 0.70-0.71). Its low modes are
      the market and little else. Pre-register them on the market-mode-removed graph, and on fresh bars
