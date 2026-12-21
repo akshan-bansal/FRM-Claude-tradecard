@@ -1,0 +1,241 @@
+{
+  "about": "Academy tasks for /academy, checked in the browser against these keys. tests/test_academy_tasks.py runs the code so a wrong key fails CI. An order task lists its lines in the canonical order; alsoAccept holds every other order that runs and prints the same thing.",
+  "tracks": [
+    { "id": "market", "title": "Market data", "idea": "State and encapsulation: what belongs to the class, and what belongs to each object." },
+    { "id": "signal", "title": "Signals", "idea": "Abstraction, and never letting a bar see itself." },
+    { "id": "analysis", "title": "Analysis", "idea": "Composition: small nodes with one interface, combined into bigger ones." },
+    { "id": "risk", "title": "Risk", "idea": "Invariants, guard clauses, and the order in which checks run." },
+    { "id": "execution", "title": "Execution", "idea": "Dependency injection, and records you can reconcile." }
+  ],
+  "tasks": [
+    {
+      "id": "market-shared-state",
+      "track": "market",
+      "type": "choice",
+      "title": "Whose list is it?",
+      "prompt": "What does this print?",
+      "code": "class Feed:\n    bars = []\n\n    def __init__(self, symbol):\n        self.symbol = symbol\n\n    def add(self, price):\n        self.bars.append(price)\n\na, b = Feed(\"A\"), Feed(\"B\")\na.add(10)\nb.add(20)\nprint(len(a.bars), len(b.bars))",
+      "options": ["1 1", "2 2", "1 2", "AttributeError"],
+      "answer": 1,
+      "hint": "Where is bars created, and how many times does that line run?",
+      "explain": "bars is a class attribute, so there is one list shared by every Feed. Assign self.bars = [] in __init__ to give each object its own."
+    },
+    {
+      "id": "market-property",
+      "track": "market",
+      "type": "order",
+      "title": "A read-only last price",
+      "prompt": "Put the lines in order so the program prints 5 and last is a read-only property.",
+      "lines": [
+        "class Series:",
+        "    def __init__(self, closes):",
+        "        self._closes = list(closes)",
+        "    @property",
+        "    def last(self):",
+        "        return self._closes[-1]",
+        "print(Series([3, 4, 5]).last)"
+      ],
+      "start": [4, 6, 2, 0, 5, 3, 1],
+      "alsoAccept": [[0, 3, 4, 5, 1, 2, 6]],
+      "expect": "5",
+      "hint": "A decorator sits directly above the function it decorates.",
+      "explain": "The data is stored under a private name and exposed through a property with no setter, so callers can read it but not replace it. The two methods can go in either order."
+    },
+    {
+      "id": "market-setter",
+      "track": "market",
+      "type": "fill",
+      "title": "Guard the invariant",
+      "prompt": "Fill the blank so a negative share count is refused, even from __init__.",
+      "code": "class Position:\n    def __init__(self, shares):\n        self.shares = shares\n\n    @property\n    def shares(self):\n        return self._shares\n\n    @shares.____\n    def shares(self, value):\n        if value < 0:\n            raise ValueError(\"long only\")\n        self._shares = value\n\ntry:\n    Position(-5)\nexcept ValueError as e:\n    print(e)",
+      "answers": ["setter"],
+      "expect": "long only",
+      "hint": "Which part of a property runs on assignment?",
+      "explain": "__init__ assigns self.shares, so it goes through the setter too. The rule is enforced in one place."
+    },
+    {
+      "id": "signal-lookahead",
+      "track": "signal",
+      "type": "choice",
+      "title": "Which average peeked?",
+      "prompt": "What does this print?",
+      "code": "closes = [10, 11, 12, 22]\n\ndef sma_leaky(i, n=3):\n    return sum(closes[i - n + 1 : i + 1]) / n\n\ndef sma_safe(i, n=3):\n    return sum(closes[i - n : i]) / n\n\nprint(sma_leaky(3), sma_safe(3))",
+      "options": ["15.0 11.0", "11.0 15.0", "15.0 15.0", "11.0 11.0"],
+      "answer": 0,
+      "hint": "A slice stops before its end index.",
+      "explain": "sma_leaky includes bar 3 itself, so comparing closes[3] with it compares a price with an average that already contains it. sma_safe uses only earlier bars."
+    },
+    {
+      "id": "signal-abstract",
+      "track": "signal",
+      "type": "order",
+      "title": "A strategy contract",
+      "prompt": "Put the lines in order so Momentum fulfils the abstract Strategy and the program prints buy.",
+      "given": "from abc import ABC, abstractmethod",
+      "lines": [
+        "class Strategy(ABC):",
+        "    @abstractmethod",
+        "    def signal(self, closes): ...",
+        "class Momentum(Strategy):",
+        "    def signal(self, closes):",
+        "        return \"buy\" if closes[-1] > closes[0] else \"hold\"",
+        "print(Momentum().signal([1, 2, 3]))"
+      ],
+      "start": [3, 5, 1, 6, 0, 4, 2],
+      "expect": "buy",
+      "hint": "The base class has to exist before a class can inherit from it.",
+      "explain": "The abstract method states what every strategy must provide. Python refuses to construct a subclass that leaves it out."
+    },
+    {
+      "id": "signal-registry",
+      "track": "signal",
+      "type": "fill",
+      "title": "Self-registering strategies",
+      "prompt": "Fill the blank so every subclass registers under its own name.",
+      "code": "class Strategy:\n    registry = {}\n\n    def __init_subclass__(cls, **kwargs):\n        super().__init_subclass__(**kwargs)\n        cls.registry[cls.____] = cls\n\nclass EmaCross(Strategy):\n    name = \"ema\"\n\nclass Rsi(Strategy):\n    name = \"rsi\"\n\nprint(sorted(Strategy.registry))",
+      "answers": ["name"],
+      "expect": "['ema', 'rsi']",
+      "hint": "Each subclass defines one string attribute.",
+      "explain": "__init_subclass__ runs when a subclass is defined, so adding a strategy needs no edit to a central list."
+    },
+    {
+      "id": "analysis-composite",
+      "track": "analysis",
+      "type": "choice",
+      "title": "A graph of averages",
+      "prompt": "What does this print?",
+      "code": "class Leaf:\n    def __init__(self, value):\n        self.value = value\n\n    def compute(self):\n        return self.value\n\nclass Average:\n    def __init__(self, *inputs):\n        self.inputs = inputs\n\n    def compute(self):\n        return sum(n.compute() for n in self.inputs) / len(self.inputs)\n\nroot = Average(Leaf(1), Average(Leaf(3), Leaf(5)))\nprint(root.compute())",
+      "options": ["3.0", "2.5", "4.5", "2.0"],
+      "answer": 1,
+      "hint": "Work out the inner node first.",
+      "explain": "The inner node gives 4.0, then the outer node averages it with 1. Leaves and combiners share one interface, so any node can be an input. It is not the mean of the three leaves."
+    },
+    {
+      "id": "analysis-memo",
+      "track": "analysis",
+      "type": "order",
+      "title": "Compute a shared node once",
+      "prompt": "Put the lines in order to evaluate a node graph, reusing results, and print 3.",
+      "given": "class Node:\n    def __init__(self, name, *inputs):\n        self.name, self.inputs = name, inputs\n\nleaf = Node(\"leaf\")",
+      "lines": [
+        "def evaluate(node, memo):",
+        "    if node.name not in memo:",
+        "        upstream = [evaluate(child, memo) for child in node.inputs]",
+        "        memo[node.name] = 1 + sum(upstream)",
+        "    return memo[node.name]",
+        "print(evaluate(Node(\"root\", leaf, leaf), {}))"
+      ],
+      "start": [2, 4, 0, 5, 3, 1],
+      "expect": "3",
+      "hint": "Inputs are needed before the node's own value.",
+      "explain": "The memo means a node used twice is computed once. This is how a compute graph avoids repeating work."
+    },
+    {
+      "id": "analysis-wrapper",
+      "track": "analysis",
+      "type": "fill",
+      "title": "Wrap any node",
+      "prompt": "Fill the blank so Scale works around any node, including another Scale.",
+      "code": "class Scale:\n    def __init__(self, child, factor):\n        self.child = child\n        self.factor = factor\n\n    def compute(self):\n        return self.factor * self.child.____()\n\nclass Constant:\n    def compute(self):\n        return 4\n\nprint(Scale(Scale(Constant(), 0.5), 3).compute())",
+      "answers": ["compute"],
+      "expect": "6.0",
+      "hint": "Every node answers the same method.",
+      "explain": "A node that takes a node and is a node can be stacked to any depth. That is what makes it higher order."
+    },
+    {
+      "id": "risk-order",
+      "track": "risk",
+      "type": "choice",
+      "title": "Which reason is reported?",
+      "prompt": "The order is both halted and too big. What does this print?",
+      "code": "class Gate:\n    def __init__(self, *checks):\n        self.checks = checks\n\n    def run(self, order):\n        for check in self.checks:\n            reason = check(order)\n            if reason:\n                return reason\n        return \"ok\"\n\nhalted = lambda o: \"halted\" if o[\"halted\"] else None\ntoo_big = lambda o: \"too big\" if o[\"notional\"] > 100 else None\n\norder = {\"halted\": True, \"notional\": 500}\nprint(Gate(too_big, halted).run(order))",
+      "options": ["halted", "too big", "ok", "halted too big"],
+      "answer": 1,
+      "hint": "The loop returns as soon as one check gives a reason.",
+      "explain": "The first failing check wins. Put the check you most want to see in the log, such as a kill switch, first."
+    },
+    {
+      "id": "risk-sizing",
+      "track": "risk",
+      "type": "order",
+      "title": "Size a position safely",
+      "prompt": "Put the lines in order so sizing respects the notional cap and a zero stop returns 0. It prints 100 0.",
+      "lines": [
+        "def size(budget, stop_distance, price, cap):",
+        "    if stop_distance <= 0:",
+        "        return 0",
+        "    shares = budget / stop_distance",
+        "    shares = min(shares, cap / price)",
+        "    return int(shares)",
+        "print(size(1000, 4, 50, 5000), size(1000, 0, 50, 5000))"
+      ],
+      "start": [3, 6, 5, 1, 0, 4, 2],
+      "expect": "100 0",
+      "hint": "Which line would crash if the stop distance were zero?",
+      "explain": "The guard clause has to come before the division. The cap is applied after the risk budget has set the size."
+    },
+    {
+      "id": "risk-drawdown",
+      "track": "risk",
+      "type": "fill",
+      "title": "Track the peak",
+      "prompt": "Fill the blank so the kill switch measures drawdown from the highest equity seen.",
+      "code": "class RiskManager:\n    def __init__(self, equity):\n        self.peak = equity\n        self.halted = False\n\n    def mark(self, equity):\n        self.peak = ____(self.peak, equity)\n        if 1 - equity / self.peak >= 0.2:\n            self.halted = True\n\nr = RiskManager(100)\nfor e in (120, 110, 95):\n    r.mark(e)\nprint(r.peak, r.halted)",
+      "answers": ["max"],
+      "expect": "120 True",
+      "hint": "A peak never goes down.",
+      "explain": "From a peak of 120, 95 is a 20.8% fall. halted is only ever set to True, so a recovery does not clear it."
+    },
+    {
+      "id": "execution-injection",
+      "track": "execution",
+      "type": "choice",
+      "title": "Swap the broker",
+      "prompt": "The same router must drive a paper broker today and another adapter later, without editing Router. Which design does that?",
+      "options": [
+        "Router creates a PaperBroker inside __init__",
+        "Router receives an object with an execute method",
+        "Router checks the mode before every order",
+        "A second router copies Router and changes send"
+      ],
+      "answer": 1,
+      "hint": "Who should decide which broker is used?",
+      "explain": "The caller injects the broker and the router depends only on the method it calls. Tests can pass a fake the same way."
+    },
+    {
+      "id": "execution-router",
+      "track": "execution",
+      "type": "order",
+      "title": "Check before you send",
+      "prompt": "Put the lines in order so the router rejects an empty order and fills a real one.",
+      "given": "class PaperBroker:\n    def execute(self, shares):\n        return f\"filled {shares}\"",
+      "lines": [
+        "class Router:",
+        "    def __init__(self, broker):",
+        "        self.broker = broker",
+        "    def send(self, shares):",
+        "        if shares <= 0:",
+        "            return \"rejected\"",
+        "        return self.broker.execute(shares)",
+        "print(Router(PaperBroker()).send(0), Router(PaperBroker()).send(5))"
+      ],
+      "start": [5, 2, 7, 0, 6, 3, 1, 4],
+      "alsoAccept": [[0, 3, 4, 5, 6, 1, 2, 7]],
+      "expect": "rejected filled 5",
+      "hint": "Nothing should reach the broker before the check.",
+      "explain": "The check sits in front of the broker call, so no path reaches the broker without it. The two methods can go in either order."
+    },
+    {
+      "id": "execution-reconcile",
+      "track": "execution",
+      "type": "fill",
+      "title": "Reconcile the journal",
+      "prompt": "Fill the blank so the journal reports the net position.",
+      "code": "class Journal:\n    def __init__(self, fills):\n        self.fills = fills\n\n    def net_shares(self):\n        return sum(q if side == \"BUY\" else ____ for side, q in self.fills)\n\nprint(Journal([(\"BUY\", 10), (\"SELL\", 4), (\"BUY\", 1)]).net_shares())",
+      "answers": ["-q", "(-q)", "0-q", "-1*q", "q*-1"],
+      "expect": "7",
+      "hint": "A sell takes shares away.",
+      "explain": "Position is derived from the fills, so it can be checked against what the book says it holds."
+    }
+  ]
+}
