@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import type { RouteSpec } from "../lib/contract";
 import Home from "../site/Home";
 import { AboutPage, DevicePage, ModulesPage, PlatformPage, PricingPage, ResearchPage, SecurityPage, UseCasesPage } from "../site/pages";
+import AcademyPage from "../academy/AcademyPage";
 import Connect from "../access/Connect";
 import Onboarding from "../access/Onboarding";
 import { ForgotToken, ResetToken } from "../access/Password";
@@ -27,6 +28,7 @@ export const PAGES: Record<string, ComponentType<PageProps>> = {
   "site/pages.tsx#ModulesPage": ModulesPage,
   "site/pages.tsx#UseCasesPage": UseCasesPage,
   "site/pages.tsx#ResearchPage": ResearchPage,
+  "academy/AcademyPage.tsx": AcademyPage,
   "site/PricingPage.tsx": PricingPage,
   "site/DevicePage.tsx": DevicePage,
   "site/pages.tsx#SecurityPage": SecurityPage,

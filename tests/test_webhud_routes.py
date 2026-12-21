@@ -62,7 +62,7 @@ def _client(tmp_path: Path, dist: Path | None = None, *, store: bool = True, aut
 def test_contract_shape() -> None:
     routes = CONTRACT["routes"]
     assert CONTRACT["contract"] == "webhud-routes" and re.match(r"^\d+\.\d+\.\d+$", CONTRACT["version"])
-    assert len(routes) == 48
+    assert len(routes) == 49
     paths = [r["path"] for r in routes]
     assert len(set(paths)) == len(paths), "a page is listed twice"
     modules = {m["id"] for m in CONTRACT["modules"]}

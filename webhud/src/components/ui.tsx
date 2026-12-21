@@ -165,7 +165,7 @@ export function Tabs<T extends string>({ label, value, tabs, onChange }: { label
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const idx = tabs.findIndex((t) => t.id === value);
   return (
-    <div role="tablist" aria-label={label} className="scroll-thin mb-4 flex gap-1 overflow-x-auto border-b border-line"
+    <div role="tablist" aria-label={label} className="scroll-thin mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line"
       onKeyDown={(e) => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
         const n = (idx + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
