@@ -25,6 +25,11 @@ Every coefficient is itself a jet, so L P is a jet again, two orders shorter. Th
 * the horizon expansion E[P(t + h)] = P + h L P + h^2/2 L^2 P (Dynkin), and the variance from the
   same series applied to P^2, under any of the state dynamics below.
 
+Fifth order and skew (section 6): the jet class takes any degree, so ``greeks(..., deg=5)`` adds the
+fifth-order names in ``GREEKS5``; ``skew_jet`` makes the smile skew a fourth jet variable, so skew
+sensitivities and their cross terms come out of the same tensors; ``taylor_pnl`` evaluates a jet's
+Taylor polynomial truncated at a chosen order, for P&L-explain tests of what each order adds.
+
 Calendar convention: tau is in years and t = T - tau, so a greek in calendar time is the tau
 derivative with its sign flipped. Theta here is per year.
 """
@@ -50,6 +55,14 @@ GREEKS = {
     # more time derivatives at order 4 are not included.
     'dS4': (4, 0, 0), 'dS3_dv': (3, 1, 0), 'dS2_dv2': (2, 2, 0), 'dS_dv3': (1, 3, 0), 'dv4': (0, 4, 0),
     'dS3_dt': (3, 0, 1), 'dS2_dv_dt': (2, 1, 1), 'dS_dv2_dt': (1, 2, 1), 'dv3_dt': (0, 3, 1),
+}
+
+# Order 5, kept separate so callers that iterate GREEKS are unchanged. Spot and vol complete at order 5,
+# and one time derivative at order 5.
+GREEKS5 = {
+    'dS5': (5, 0, 0), 'dS4_dv': (4, 1, 0), 'dS3_dv2': (3, 2, 0), 'dS2_dv3': (2, 3, 0), 'dS_dv4': (1, 4, 0),
+    'dv5': (0, 5, 0),
+    'dS4_dt': (4, 0, 1), 'dS3_dv_dt': (3, 1, 1), 'dS2_dv2_dt': (2, 2, 1), 'dS_dv3_dt': (1, 3, 1), 'dv4_dt': (0, 4, 1),
 }
 
 
@@ -109,9 +122,11 @@ def spacetime_jet(model, S, v, tau, deg=be.DEG):
 
 
 def greeks(model, S, v, tau, deg=be.DEG):
-    """Named greeks from one jet. Time greeks are per year of calendar time (d/dt = -d/dtau)."""
+    """Named greeks from one jet. Time greeks are per year of calendar time (d/dt = -d/dtau).
+    With deg=5 the fifth-order names in ``GREEKS5`` are added."""
     J, _ = spacetime_jet(model, S, v, tau, deg)
-    return {name: J.derivative(e) * (-1) ** e[T_] for name, e in GREEKS.items() if sum(e) <= deg}
+    names = {**GREEKS, **GREEKS5} if deg >= 5 else GREEKS
+    return {name: J.derivative(e) * (-1) ** e[T_] for name, e in names.items() if sum(e) <= deg}
 
 
 def tensors(model, S, v, tau, deg=be.DEG):
@@ -348,7 +363,39 @@ def monte_carlo_moments(model, S, v, tau, dyn, h, **kw):
 
 
 # ---------------------------------------------------------------------------
-# 6. Command line
+# 6. Fifth order, skew as a state, and P&L explain
+# ---------------------------------------------------------------------------
+
+def skew_jet(model, S, v, tau, skew=None, deg=5):
+    """A ``BSMDigital`` as a jet in (S, v, tau, skew): the smile skew joins the state, so
+    d/dskew and its crosses with spot, vol and time come out of the same tensors."""
+    if not isinstance(model, be.BSMDigital):
+        raise TypeError('skew_jet takes a BSMDigital')
+    k0 = model.skew if skew is None else skew
+    X = be.JetN.variables((float(S), float(v), float(tau), float(k0)), deg)
+    S_j, v_j, t_j, k_j = X
+    F = S_j * be._exp((model.rate - model.dividend) * t_j)
+    lnFK = be._log(F / model.strike)
+    sig = v_j - k_j * lnFK
+    sq = _sqrt(t_j)
+    d2 = (lnFK - 0.5 * sig * sig * t_j) / (sig * sq)
+    return be._exp(-model.rate * t_j) * (be._ncdf(d2) - be._npdf(d2) * sq * k_j), X
+
+
+def taylor_pnl(J, dx, order):
+    """The jet's Taylor polynomial at displacements dx (m x n), truncated at total degree ``order``,
+    minus the base value: the P&L that orders 1..order explain."""
+    monos = be._tables(J.n, J.deg)[0]
+    dx = np.atleast_2d(np.asarray(dx, dtype=float))
+    out = np.zeros(len(dx))
+    for k, mono in enumerate(monos):
+        if 0 < sum(mono) <= order and J.c[k]:
+            out += J.c[k] * np.prod(dx ** np.array(mono), axis=1)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 7. Command line
 # ---------------------------------------------------------------------------
 
 def _models():
@@ -384,6 +431,15 @@ def selftest():
                 abs(g['gamma'] - math.exp(-q * tau) * pdf / (S * v * math.sqrt(tau))),
                 abs(g['theta'] - theta))
     check('flat-smile call greeks have their closed forms', worst < 1e-10, f'max absolute error {worst:.1e}')
+    J5, _ = spacetime_jet(skewed, *point, deg=5)
+    h_ = 1e-3
+    fd = (spacetime_jet(skewed, point[0] + h_, *point[1:], deg=4)[0].derivative((4, 0, 0))
+          - spacetime_jet(skewed, point[0] - h_, *point[1:], deg=4)[0].derivative((4, 0, 0))) / (2 * h_)
+    err5 = abs(J5.derivative((5, 0, 0)) - fd) / abs(fd)
+    check('fifth spot derivative matches a difference of the fourth', err5 < 1e-5, f'relative error {err5:.1e}')
+    Js, _ = skew_jet(skewed, *point)
+    check('skew jet value equals the engine price', abs(Js.value - skewed.price(*point)) < 1e-14,
+          f'{Js.value:.6g}')
     resid = ito_residual(call, *point)
     check("Ito residual is zero for a Black-Scholes-consistent price", abs(resid) < 1e-8, f'L P - r P = {resid:.1e}')
     print(f'\n{"All checks passed." if not failures else "FAILED: " + ", ".join(failures)}')
